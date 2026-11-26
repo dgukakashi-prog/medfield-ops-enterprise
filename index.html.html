@@ -103,7 +103,7 @@
                 <h2>Create a team</h2><p class="hint">Add a team to the Medfield organization.</p>
                 <form id="createTeamForm" class="admin-form">
                   <div><label for="newTeamName">Team name *</label><input id="newTeamName" required maxlength="100" placeholder="e.g. Team 6"></div>
-                  <div><label for="newTeamMeeting">Normal meeting day *</label><select id="newTeamMeeting"><option value="0">Sunday</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option></select></div>
+                  <div><label for="newTeamMeeting">Normal meeting day *</label><select id="newTeamMeeting"><option value="0">Sunday</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5" disabled>Friday — weekly holiday</option><option value="6">Saturday</option></select></div>
                   <div class="wide"><label for="newTeamDescription">Description</label><textarea id="newTeamDescription" maxlength="500" placeholder="Optional team description"></textarea></div>
                   <div class="wide"><button class="action-btn" type="submit">Create team</button></div>
                 </form>
@@ -113,7 +113,7 @@
                 <form id="editTeamForm" class="admin-form">
                   <div class="wide"><label for="editTeamSelect">Select team</label><select id="editTeamSelect" required><option value="">Loading teams…</option></select></div>
                   <div><label for="editTeamName">Team name *</label><input id="editTeamName" required maxlength="100"></div>
-                  <div><label for="editTeamMeeting">Normal meeting day *</label><select id="editTeamMeeting"><option value="0">Sunday</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option></select></div>
+                  <div><label for="editTeamMeeting">Normal meeting day *</label><select id="editTeamMeeting"><option value="0">Sunday</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5" disabled>Friday — weekly holiday</option><option value="6">Saturday</option></select></div>
                   <div class="wide"><label for="editTeamDescription">Description</label><textarea id="editTeamDescription" maxlength="500"></textarea></div>
                   <div class="wide"><button class="action-btn" type="submit">Save team changes</button></div>
                 </form>
@@ -379,13 +379,13 @@
     }
 
     byId("createTeamForm").addEventListener("submit",async e=>{
-      e.preventDefault();const button=e.submitter;setButtonBusy(button,true);
+      e.preventDefault();const button=e.submitter;if(Number(byId("newTeamMeeting").value)===5){showAdminMessage("Friday is the weekly holiday and cannot be selected as a team meeting day.","error");return;}setButtonBusy(button,true);
       try {await callAdminRpc("admin_create_team",{p_name:byId("newTeamName").value.trim(),p_description:byId("newTeamDescription").value.trim()||null,p_normal_meeting_day:Number(byId("newTeamMeeting").value)},"Team created successfully.");byId("createTeamForm").reset();}
       catch(err){showAdminMessage(err.message,"error");}finally{setButtonBusy(button,false);}
     });
     byId("editTeamSelect").addEventListener("change",loadEditTeamDetails);
     byId("editTeamForm").addEventListener("submit",async e=>{
-      e.preventDefault();const button=e.submitter;setButtonBusy(button,true);
+      e.preventDefault();const button=e.submitter;if(Number(byId("editTeamMeeting").value)===5){showAdminMessage("Friday is the weekly holiday. Please choose another meeting day before saving.","error");return;}setButtonBusy(button,true);
       try {await callAdminRpc("admin_update_team_details",{p_team_id:byId("editTeamSelect").value,p_name:byId("editTeamName").value.trim(),p_description:byId("editTeamDescription").value.trim()||null,p_normal_meeting_day:Number(byId("editTeamMeeting").value)},"Team details updated successfully.");}
       catch(err){showAdminMessage(err.message,"error");}finally{setButtonBusy(button,false);}
     });
