@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#10243a">
   <title>Medfield Ops Enterprise</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
     :root{--navy:#10243a;--navy2:#18344f;--teal:#0f8b83;--bg:#f3f6fa;--card:#fff;--ink:#172b40;--muted:#718096;--line:#e4eaf0;--shadow:0 12px 34px rgba(16,36,58,.08)}
     *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -39,8 +40,11 @@
     @media(max-width:850px){.admin-grid{grid-template-columns:1fr}.admin-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
     @media(max-width:560px){.admin-stats{grid-template-columns:1fr}.admin-form{grid-template-columns:1fr}.admin-form .wide{grid-column:auto}.admin-card{padding:14px}}
 
+
+    .doctor-wrap{display:grid;gap:18px}.doctor-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.doctor-stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px}.doctor-stat small{display:block;color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase}.doctor-stat strong{display:block;font-size:24px;margin-top:5px}.doctor-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.doctor-card{background:#fff;border:1px solid var(--line);border-radius:13px;padding:19px;min-width:0}.doctor-card h2{font-size:16px;margin:0 0 5px}.doctor-card .hint{font-size:12px;color:var(--muted);margin:0 0 14px}.doctor-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}.doctor-form .wide{grid-column:1/-1}.doctor-form label{margin:0 0 5px}.doctor-form input,.doctor-form select,.doctor-form textarea{width:100%;padding:10px 11px;border:1px solid #d9e2ea;border-radius:8px;background:#fff;color:var(--ink);font:inherit;font-size:13px}.doctor-form select[multiple]{min-height:100px}.doctor-form textarea{min-height:64px;resize:vertical}.doctor-message{padding:10px 12px;border-radius:8px;font-size:12px;margin:0 0 12px;display:none}.doctor-message.show{display:block}.doctor-message.error{background:#fff0ef;color:#a52b23;border:1px solid #ffd8d4}.doctor-message.success{background:#e8f7f1;color:#08734f;border:1px solid #c9ebdd}.doctor-toolbar{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.doctor-toolbar input{max-width:320px;padding:9px 11px;border:1px solid #d9e2ea;border-radius:8px;font:inherit;font-size:13px}.doctor-note{padding:10px 12px;background:#f5f8fb;border:1px solid #e4eaf0;border-radius:9px;color:#607286;font-size:12px;margin-top:12px}
+
     @media(max-width:950px){.grid{grid-template-columns:repeat(2,1fr)}.shell{grid-template-columns:210px 1fr}.content{padding:26px 22px}}
-    @media(max-width:680px){.loginpage{grid-template-columns:1fr}.loginvisual{display:none}.shell{display:block}aside{padding:12px 14px;gap:12px}.brand{padding:0}.brand small,.navlabel,.sidefoot{display:none}nav{display:flex;overflow:auto}.navitem{white-space:nowrap;padding:9px}.navitem .ico{display:none}.topbar{height:64px;padding:0 16px}.content{padding:22px 15px}.grid{gap:10px}.card{padding:15px}.metric-value{font-size:23px}.usertext{display:none}.heading{display:block}.heading .pill{margin-top:12px}}
+    @media(max-width:680px){.doctor-stats{grid-template-columns:repeat(2,1fr)}.doctor-grid{grid-template-columns:1fr}.doctor-form{grid-template-columns:1fr}.loginpage{grid-template-columns:1fr}.loginvisual{display:none}.shell{display:block}aside{padding:12px 14px;gap:12px}.brand{padding:0}.brand small,.navlabel,.sidefoot{display:none}nav{display:flex;overflow:auto}.navitem{white-space:nowrap;padding:9px}.navitem .ico{display:none}.topbar{height:64px;padding:0 16px}.content{padding:22px 15px}.grid{gap:10px}.card{padding:15px}.metric-value{font-size:23px}.usertext{display:none}.heading{display:block}.heading .pill{margin-top:12px}}
   </style>
 </head>
 <body>
@@ -161,6 +165,77 @@
             </section>
           </div>
         </div>
+        <div id="doctorsManagementPage" class="hidden">
+          <div id="doctorNotice" class="doctor-message" role="status"></div>
+          <div class="doctor-wrap">
+            <div class="doctor-stats">
+              <div class="doctor-stat"><small>Active doctors</small><strong id="doctorStatActive">—</strong></div>
+              <div class="doctor-stat"><small>Pending approval</small><strong id="doctorStatPending">—</strong></div>
+              <div class="doctor-stat"><small>Locations</small><strong id="doctorStatLocations">—</strong></div>
+              <div class="doctor-stat"><small>Current assignments</small><strong id="doctorStatAssignments">—</strong></div>
+            </div>
+            <div class="doctor-grid">
+              <section class="doctor-card" id="doctorCreateCard">
+                <h2>Add a doctor</h2><p class="hint" id="doctorCreateHint">Submit a doctor for approval.</p>
+                <form id="doctorCreateForm" class="doctor-form">
+                  <div class="wide"><label for="doctorName">Doctor full name *</label><input id="doctorName" required maxlength="180" placeholder="Doctor name"></div>
+                  <div><label for="doctorSpecialty">Specialty</label><input id="doctorSpecialty" maxlength="160" placeholder="e.g. Cardiology"></div>
+                  <div><label for="doctorClassification">Classification</label><select id="doctorClassification"><option value="">No classification</option></select></div>
+                  <div class="wide"><label for="doctorLocations">Locations * (select one or more)</label><select id="doctorLocations" multiple required></select></div>
+                  <div class="wide"><label for="doctorNotes">Notes</label><textarea id="doctorNotes" maxlength="2000"></textarea></div>
+                  <div class="wide"><button class="action-btn" type="submit" id="doctorCreateButton">Submit doctor</button></div>
+                </form>
+                <div class="doctor-note" id="doctorApprovalNote">Supervisor submissions remain pending until approved by a Platform Administrator.</div>
+              </section>
+              <section class="doctor-card" id="doctorAssignCard">
+                <h2>Assign doctor to member</h2><p class="hint">A doctor may be assigned to multiple members. Supervisors can manage only their personally assigned members.</p>
+                <form id="doctorAssignForm" class="doctor-form">
+                  <div class="wide"><label for="assignDoctorSelect">Active doctor *</label><select id="assignDoctorSelect" required><option value="">Select doctor</option></select></div>
+                  <div class="wide"><label for="assignDoctorMember">Active member *</label><select id="assignDoctorMember" required><option value="">Select member</option></select></div>
+                  <div class="wide"><button class="action-btn" type="submit">Assign doctor</button></div>
+                </form>
+              </section>
+              <section class="doctor-card" id="doctorLocationCard">
+                <h2>Manage locations</h2><p class="hint">Platform Admin only. Locations can be linked to multiple doctors.</p>
+                <form id="locationCreateForm" class="doctor-form">
+                  <div><label for="newLocationName">Location name *</label><input id="newLocationName" required maxlength="160"></div>
+                  <div><label for="newLocationAddress">Address</label><input id="newLocationAddress" maxlength="300"></div>
+                  <div class="wide"><button class="action-btn" type="submit">Add location</button></div>
+                </form>
+                <div id="locationsList" class="doctor-note">Loading locations…</div>
+              </section>
+              <section class="doctor-card" id="doctorClassificationCard">
+                <h2>Manage classifications</h2><p class="hint">Platform Admin only. Maintain the doctor classification list.</p>
+                <form id="classificationCreateForm" class="doctor-form">
+                  <div class="wide"><label for="newClassificationName">Classification name *</label><input id="newClassificationName" required maxlength="120"></div>
+                  <div class="wide"><button class="action-btn" type="submit">Add classification</button></div>
+                </form>
+                <div id="classificationsList" class="doctor-note">Loading classifications…</div>
+              </section>
+            </div>
+            <section class="doctor-card" id="doctorImportCard">
+              <h2>Bulk import doctors</h2><p class="hint">Platform Admin only. Import an Excel workbook or CSV using columns for doctor name, specialty, classification, location and notes.</p>
+              <form id="doctorImportForm" class="doctor-form">
+                <div class="wide"><label for="doctorImportFile">Doctor list file (.xlsx, .xls or .csv) *</label><input id="doctorImportFile" type="file" accept=".xlsx,.xls,.csv" required></div>
+                <div class="wide"><button class="action-btn" type="submit" id="doctorImportButton">Import doctor list</button></div>
+              </form>
+              <div class="doctor-note">Required: Doctor Name and Location. Location names must already exist in Manage Locations. Classification is matched by name; unknown classifications are reported rather than created automatically.</div>
+              <div id="doctorImportResult" class="doctor-note hidden"></div>
+            </section>
+            <section class="doctor-card" id="doctorApprovalCard">
+              <div class="doctor-toolbar"><div><h2>Doctor approval queue</h2><p class="hint" style="margin:4px 0 0">Review doctors submitted by supervisors.</p></div><span class="status-tag pending">Platform Admin</span></div>
+              <div id="doctorPendingTable" class="admin-table-wrap"><div class="admin-empty">Loading…</div></div>
+            </section>
+            <section class="doctor-card">
+              <div class="doctor-toolbar"><div><h2>Doctor directory</h2><p class="hint" style="margin:4px 0 0">Approved doctors and their locations.</p></div><input id="doctorSearch" type="search" placeholder="Search doctor, specialty or location"></div>
+              <div id="doctorDirectoryTable" class="admin-table-wrap"><div class="admin-empty">Loading doctors…</div></div>
+            </section>
+            <section class="doctor-card" id="doctorAssignmentsCard">
+              <div class="doctor-toolbar"><div><h2>Current doctor assignments</h2><p class="hint" style="margin:4px 0 0">Assignment history is retained when an assignment is removed.</p></div></div>
+              <div id="doctorAssignmentsTable" class="admin-table-wrap"><div class="admin-empty">Loading assignments…</div></div>
+            </section>
+          </div>
+        </div>
         <div id="modulePage" class="hidden"><div class="panel"><h2 id="moduleHeading" style="margin-top:0">Module</h2><div class="empty">This module will be enabled as its operational database workflows and permissions are implemented.</div></div></div>
       </div>
     </main>
@@ -272,10 +347,14 @@
       document.getElementById("pageTitle").textContent = label;
       document.getElementById("pageSubtitle").textContent = page === "overview" ? "Your operational workspace at a glance." : page === "teams" ? "Manage teams, supervisor assignments and member accounts." : "Medfield operational workspace";
       document.getElementById("overviewPage").classList.toggle("hidden", page !== "overview");
-      document.getElementById("teamsManagementPage").classList.toggle("hidden", page !== "teams" || currentProfile?.role !== "platform_admin");
-      document.getElementById("modulePage").classList.toggle("hidden", page === "overview" || (page === "teams" && currentProfile?.role === "platform_admin"));
+      const canManageTeams = page === "teams" && currentProfile?.role === "platform_admin";
+      const canOpenDoctors = page === "doctors";
+      document.getElementById("teamsManagementPage").classList.toggle("hidden", !canManageTeams);
+      document.getElementById("doctorsManagementPage").classList.toggle("hidden", !canOpenDoctors);
+      document.getElementById("modulePage").classList.toggle("hidden", page === "overview" || canManageTeams || canOpenDoctors);
       document.getElementById("moduleHeading").textContent = label;
       if (page === "teams" && currentProfile?.role === "platform_admin") { clearAdminMessage(); await loadOrganizationData(); }
+      if (page === "doctors") { clearDoctorMessage(); await loadDoctorsData(); }
     });
 
 
@@ -444,6 +523,203 @@
         const loaded = await loadOrganizationData();
         if (loaded) showAdminMessage("Medfield profile created. Assign the new member or supervisor to a team when appropriate.");
       }catch(err){showAdminMessage(err.message,"error");}finally{setButtonBusy(button,false);}
+    });
+
+
+    // ------------------------------------------------------------------
+    // DOCTORS MODULE
+    // ------------------------------------------------------------------
+    let doctorData = {doctors:[],locations:[],classifications:[],doctorLocations:[],assignments:[],members:[]};
+    function clearDoctorMessage(){const el=byId("doctorNotice");el.textContent="";el.className="doctor-message";}
+    function showDoctorMessage(message,type="success"){
+      const el=byId("doctorNotice");el.textContent=message;el.className=`doctor-message show ${type}`;
+      el.scrollIntoView({behavior:"smooth",block:"nearest"});
+    }
+    function doctorLocationNames(doctorId){
+      const ids=doctorData.doctorLocations.filter(x=>x.doctor_id===doctorId).map(x=>x.location_id);
+      return doctorData.locations.filter(x=>ids.includes(x.id)).map(x=>x.name);
+    }
+    function doctorClassificationName(id){return doctorData.classifications.find(x=>x.id===id)?.name||"—";}
+    function doctorPersonName(id){return doctorData.members.find(x=>x.id===id)?.full_name||orgData.profiles?.find(x=>x.id===id)?.full_name||"Member";}
+    function fillDoctorSelect(id,rows,placeholder,label){
+      const el=byId(id);const old=el.value;
+      el.innerHTML=`<option value="">${escapeHtml(placeholder)}</option>`+rows.map(x=>`<option value="${escapeHtml(x.id)}">${escapeHtml(label(x))}</option>`).join("");
+      if(rows.some(x=>x.id===old))el.value=old;
+    }
+    async function loadDoctorsData(){
+      if(!supabaseClient||!currentProfile)return;
+      const role=currentProfile.role;
+      ["doctorDirectoryTable","doctorPendingTable","doctorAssignmentsTable"].forEach(id=>byId(id).innerHTML='<div class="admin-empty">Loading…</div>');
+      try{
+        const [doctorsRes,locationsRes,classRes,doctorLocRes,assignRes,profilesRes,memberAssignRes]=await Promise.all([
+          supabaseClient.from("doctors").select("id,full_name,specialty,classification_id,notes,status,created_by,approved_by,created_at").order("full_name"),
+          supabaseClient.from("locations").select("id,name,address,is_active").order("name"),
+          supabaseClient.from("doctor_classifications").select("id,name,is_active").order("name"),
+          supabaseClient.from("doctor_locations").select("doctor_id,location_id"),
+          supabaseClient.from("doctor_assignments").select("id,doctor_id,member_id,assigned_at,removed_at").is("removed_at",null).order("assigned_at",{ascending:false}),
+          supabaseClient.from("profiles").select("id,full_name,email,member_code,role,status").eq("role","member").eq("status","active").order("full_name"),
+          supabaseClient.from("member_team_assignments").select("member_id,supervisor_id,is_current").eq("is_current",true)
+        ]);
+        for(const r of [doctorsRes,locationsRes,classRes,doctorLocRes,assignRes,profilesRes,memberAssignRes])if(r.error)throw r.error;
+        let members=profilesRes.data||[];
+        if(role==="supervisor"){
+          const personallyAssigned=new Set((memberAssignRes.data||[]).filter(a=>a.supervisor_id===currentProfile.id).map(a=>a.member_id));
+          members=members.filter(m=>personallyAssigned.has(m.id));
+        }else if(role!=="platform_admin"){
+          members=members.filter(m=>m.id===currentProfile.id);
+        }
+        const allowedMemberIds=new Set(members.map(m=>m.id));
+        const visibleAssignments=(assignRes.data||[]).filter(a=>allowedMemberIds.has(a.member_id));
+        doctorData={doctors:doctorsRes.data||[],locations:locationsRes.data||[],classifications:classRes.data||[],doctorLocations:doctorLocRes.data||[],assignments:visibleAssignments,members};
+        renderDoctorsData();
+        return true;
+      }catch(err){
+        showDoctorMessage(`Could not load doctor data: ${err.message}`,"error");
+        ["doctorDirectoryTable","doctorPendingTable","doctorAssignmentsTable"].forEach(id=>byId(id).innerHTML='<div class="admin-empty">Data could not be loaded. Check the Stage 3 SQL migration and access policies.</div>');
+        return false;
+      }
+    }
+    function renderDoctorsData(){
+      const role=currentProfile.role;const isAdmin=role==="platform_admin";const canManage= isAdmin||role==="supervisor";
+      const active=doctorData.doctors.filter(d=>d.status==="active");
+      const pending=doctorData.doctors.filter(d=>d.status==="pending");
+      byId("doctorStatActive").textContent=active.length;
+      byId("doctorStatPending").textContent=pending.length;
+      byId("doctorStatLocations").textContent=doctorData.locations.filter(l=>l.is_active).length;
+      byId("doctorStatAssignments").textContent=doctorData.assignments.length;
+      byId("doctorCreateCard").classList.toggle("hidden",!canManage);
+      byId("doctorAssignCard").classList.toggle("hidden",!canManage);
+      byId("doctorApprovalCard").classList.toggle("hidden",!isAdmin);
+      byId("doctorImportCard").classList.toggle("hidden",!isAdmin);
+      byId("doctorLocationCard").classList.toggle("hidden",!isAdmin);
+      byId("doctorClassificationCard").classList.toggle("hidden",!isAdmin);
+      byId("doctorAssignmentsCard").classList.toggle("hidden",!canManage);
+      byId("doctorCreateHint").textContent=isAdmin?"Platform Admin additions are approved immediately.":"Supervisor submissions are sent to the Platform Admin for approval.";
+      byId("doctorCreateButton").textContent=isAdmin?"Create approved doctor":"Submit for approval";
+      byId("doctorApprovalNote").textContent=isAdmin?"Doctors created by the Platform Admin are active immediately. Supervisor submissions appear in the approval queue.":"Your doctor submission remains pending until a Platform Administrator approves it.";
+      fillDoctorSelect("doctorClassification",doctorData.classifications.filter(c=>c.is_active),"No classification",c=>c.name);
+      const activeLocations=doctorData.locations.filter(l=>l.is_active);
+      const locEl=byId("doctorLocations");const chosen=[...locEl.selectedOptions].map(o=>o.value);
+      locEl.innerHTML=activeLocations.map(l=>`<option value="${escapeHtml(l.id)}">${escapeHtml(l.name)}${l.address?" — "+escapeHtml(l.address):""}</option>`).join("");
+      [...locEl.options].forEach(o=>o.selected=chosen.includes(o.value));
+      fillDoctorSelect("assignDoctorSelect",active,"Select approved doctor",d=>`${d.full_name}${d.specialty?" · "+d.specialty:""}`);
+      fillDoctorSelect("assignDoctorMember",doctorData.members,"Select active member",m=>`${m.full_name}${m.member_code?" · "+m.member_code:""}`);
+      const locLines=doctorData.locations.map(l=>`${escapeHtml(l.name)}${l.address?" — "+escapeHtml(l.address):""} <span class="status-tag ${l.is_active?"active":"inactive"}">${l.is_active?"Active":"Inactive"}</span>`).join("<br>");
+      byId("locationsList").innerHTML=locLines||"No locations have been added yet.";
+      const clsLines=doctorData.classifications.map(c=>`${escapeHtml(c.name)} <span class="status-tag ${c.is_active?"active":"inactive"}">${c.is_active?"Active":"Inactive"}</span>`).join("<br>");
+      byId("classificationsList").innerHTML=clsLines||"No classifications have been added yet.";
+      renderDoctorPending();renderDoctorDirectory();renderDoctorAssignments();
+    }
+    function renderDoctorPending(){
+      if(currentProfile.role!=="platform_admin")return;
+      const rows=doctorData.doctors.filter(d=>d.status==="pending").map(d=>`<tr><td><strong>${escapeHtml(d.full_name)}</strong><div style="color:#718096">${escapeHtml(d.specialty||"No specialty")}</div></td><td>${escapeHtml(doctorClassificationName(d.classification_id))}</td><td>${escapeHtml(doctorLocationNames(d.id).join(", ")||"—")}</td><td>${escapeHtml(orgData.profiles?.find(p=>p.id===d.created_by)?.full_name||"Supervisor")}</td><td><button class="action-btn" data-doctor-approve="${escapeHtml(d.id)}">Approve</button> <button class="action-btn danger" data-doctor-reject="${escapeHtml(d.id)}">Reject</button></td></tr>`).join("");
+      byId("doctorPendingTable").innerHTML=rows?`<table class="admin-table"><thead><tr><th>Doctor</th><th>Classification</th><th>Locations</th><th>Submitted by</th><th>Decision</th></tr></thead><tbody>${rows}</tbody></table>`:'<div class="admin-empty">No doctors are waiting for approval.</div>';
+    }
+    function renderDoctorDirectory(){
+      const term=(byId("doctorSearch").value||"").trim().toLowerCase();
+      const rows=doctorData.doctors.filter(d=>`${d.full_name} ${d.specialty||""} ${doctorLocationNames(d.id).join(" ")} ${doctorClassificationName(d.classification_id)}`.toLowerCase().includes(term));
+      const html=rows.map(d=>{
+        const count=doctorData.assignments.filter(a=>a.doctor_id===d.id).length;
+        const status=`<span class="status-tag ${d.status=== "active"?"active":d.status=== "pending"?"pending":"inactive"}">${escapeHtml(d.status)}</span>`;
+        const action=currentProfile.role==="platform_admin"&&d.status!=="pending"?`<select class="inline-select" data-doctor-status="${escapeHtml(d.id)}"><option value="active" ${d.status==="active"?"selected":""}>Active</option><option value="inactive" ${d.status==="inactive"?"selected":""}>Inactive</option></select> <button class="action-btn secondary" data-doctor-status-save="${escapeHtml(d.id)}">Save</button>`:"—";
+        return `<tr><td><strong>${escapeHtml(d.full_name)}</strong><div style="color:#718096">${escapeHtml(d.specialty||"No specialty")}</div></td><td>${escapeHtml(doctorClassificationName(d.classification_id))}</td><td>${escapeHtml(doctorLocationNames(d.id).join(", ")||"—")}</td><td>${status}</td><td>${count}</td><td>${action}</td></tr>`;
+      }).join("");
+      byId("doctorDirectoryTable").innerHTML=html?`<table class="admin-table"><thead><tr><th>Doctor</th><th>Classification</th><th>Locations</th><th>Status</th><th>Assigned members</th><th>Admin action</th></tr></thead><tbody>${html}</tbody></table>`:'<div class="admin-empty">No doctors match your search.</div>';
+    }
+    function renderDoctorAssignments(){
+      const rows=doctorData.assignments.map(a=>{
+        const d=doctorData.doctors.find(x=>x.id===a.doctor_id);
+        return `<tr><td>${escapeHtml(d?.full_name||"Doctor")}</td><td>${escapeHtml(doctorPersonName(a.member_id))}</td><td>${new Date(a.assigned_at).toLocaleDateString()}</td><td><button class="action-btn danger" data-doctor-unassign="${escapeHtml(a.id)}">Remove</button></td></tr>`;
+      }).join("");
+      byId("doctorAssignmentsTable").innerHTML=rows?`<table class="admin-table"><thead><tr><th>Doctor</th><th>Member</th><th>Assigned</th><th>Action</th></tr></thead><tbody>${rows}</tbody></table>`:'<div class="admin-empty">No current doctor assignments.</div>';
+    }
+    async function refreshDoctorsWithMessage(message){const ok=await loadDoctorsData();if(ok&&message)showDoctorMessage(message);}
+    byId("doctorCreateForm").addEventListener("submit",async e=>{
+      e.preventDefault();const button=e.submitter;setButtonBusy(button,true);
+      try{
+        const locationIds=[...byId("doctorLocations").selectedOptions].map(o=>o.value);
+        if(!locationIds.length)throw new Error("Select at least one active location.");
+        const args={p_full_name:byId("doctorName").value.trim(),p_specialty:byId("doctorSpecialty").value.trim()||null,p_classification_id:byId("doctorClassification").value||null,p_notes:byId("doctorNotes").value.trim()||null,p_location_ids:locationIds};
+        const fn=currentProfile.role==="platform_admin"?"admin_create_doctor":"supervisor_create_doctor";
+        const {error}=await supabaseClient.rpc(fn,args);if(error)throw error;
+        byId("doctorCreateForm").reset();await refreshDoctorsWithMessage(currentProfile.role==="platform_admin"?"Doctor created and approved successfully.":"Doctor submitted successfully. It will become assignable after Platform Admin approval.");
+      }catch(err){showDoctorMessage(err.message,"error");}finally{setButtonBusy(button,false);}
+    });
+    byId("doctorAssignForm").addEventListener("submit",async e=>{
+      e.preventDefault();const button=e.submitter;setButtonBusy(button,true);
+      try{const {error}=await supabaseClient.rpc("assign_doctor_to_member",{p_doctor_id:byId("assignDoctorSelect").value,p_member_id:byId("assignDoctorMember").value});if(error)throw error;await refreshDoctorsWithMessage("Doctor assigned to the member successfully.");}
+      catch(err){showDoctorMessage(err.message,"error");}finally{setButtonBusy(button,false);}
+    });
+    byId("locationCreateForm").addEventListener("submit",async e=>{
+      e.preventDefault();const button=e.submitter;setButtonBusy(button,true);
+      try{const {error}=await supabaseClient.rpc("admin_create_location",{p_name:byId("newLocationName").value.trim(),p_address:byId("newLocationAddress").value.trim()||null});if(error)throw error;byId("locationCreateForm").reset();await refreshDoctorsWithMessage("Location added successfully.");}
+      catch(err){showDoctorMessage(err.message,"error");}finally{setButtonBusy(button,false);}
+    });
+    byId("classificationCreateForm").addEventListener("submit",async e=>{
+      e.preventDefault();const button=e.submitter;setButtonBusy(button,true);
+      try{const {error}=await supabaseClient.rpc("admin_create_doctor_classification",{p_name:byId("newClassificationName").value.trim()});if(error)throw error;byId("classificationCreateForm").reset();await refreshDoctorsWithMessage("Classification added successfully.");}
+      catch(err){showDoctorMessage(err.message,"error");}finally{setButtonBusy(button,false);}
+    });
+    byId("doctorImportForm").addEventListener("submit",async e=>{
+      e.preventDefault();
+      if(currentProfile.role!=="platform_admin"){showDoctorMessage("Only the Platform Administrator can import the master doctor list.","error");return;}
+      const file=byId("doctorImportFile").files[0];if(!file)return;
+      const button=byId("doctorImportButton");setButtonBusy(button,true,"Reading and importing…");
+      const resultBox=byId("doctorImportResult");resultBox.classList.add("hidden");resultBox.textContent="";
+      try{
+        if(!window.XLSX)throw new Error("The spreadsheet reader did not load. Check your internet connection and try again.");
+        const buffer=await file.arrayBuffer();
+        const workbook=XLSX.read(buffer,{type:"array"});
+        const sheet=workbook.Sheets[workbook.SheetNames[0]];
+        const rows=XLSX.utils.sheet_to_json(sheet,{defval:"",raw:false});
+        if(!rows.length)throw new Error("The selected file contains no data rows.");
+        const norm=s=>String(s??"").trim().toLowerCase().replace(/[ _-]+/g,"");
+        const get=(row,names)=>{const keys=Object.keys(row);const key=keys.find(k=>names.includes(norm(k)));return key?String(row[key]??"").trim():"";};
+        const locationMap=new Map(doctorData.locations.filter(l=>l.is_active).map(l=>[l.name.trim().toLowerCase(),l.id]));
+        const classMap=new Map(doctorData.classifications.filter(c=>c.is_active).map(c=>[c.name.trim().toLowerCase(),c.id]));
+        let imported=0;const failures=[];
+        for(let i=0;i<rows.length;i++){
+          const row=rows[i];const name=get(row,["doctorname","fullname","name"]);
+          const specialty=get(row,["specialty","speciality"]);
+          const classification=get(row,["classification","class"]);
+          const locationText=get(row,["location","locations"]);
+          const notes=get(row,["notes","note"]);
+          if(!name){failures.push(`Row ${i+2}: missing doctor name`);continue;}
+          const locationNames=locationText.split(/[;|]/).map(x=>x.trim()).filter(Boolean);
+          const locationIds=[...new Set(locationNames.map(n=>locationMap.get(n.toLowerCase())).filter(Boolean))];
+          if(!locationIds.length||locationIds.length!==new Set(locationNames.map(n=>n.toLowerCase())).size){failures.push(`Row ${i+2} (${name}): location missing or not found in Manage Locations`);continue;}
+          const classId=classification?classMap.get(classification.toLowerCase()):null;
+          if(classification&&!classId){failures.push(`Row ${i+2} (${name}): classification “${classification}” not found`);continue;}
+          const {error}=await supabaseClient.rpc("admin_create_doctor",{p_full_name:name,p_specialty:specialty||null,p_classification_id:classId||null,p_notes:notes||null,p_location_ids:locationIds});
+          if(error)failures.push(`Row ${i+2} (${name}): ${error.message}`);else imported++;
+        }
+        await loadDoctorsData();
+        resultBox.classList.remove("hidden");
+        resultBox.textContent=`Import finished: ${imported} doctor(s) imported and approved. ${failures.length} row(s) need attention.`+(failures.length?" Details: "+failures.slice(0,12).join(" | ")+(failures.length>12?" | …":""):"");
+        showDoctorMessage(`Doctor import completed: ${imported} imported, ${failures.length} with issues.`,failures.length?"error":"success");
+      }catch(err){showDoctorMessage(err.message,"error");}
+      finally{setButtonBusy(button,false);}
+    });
+    byId("doctorSearch").addEventListener("input",renderDoctorDirectory);
+    byId("doctorPendingTable").addEventListener("click",async e=>{
+      const approve=e.target.closest("[data-doctor-approve]");const reject=e.target.closest("[data-doctor-reject]");if(!approve&&!reject)return;
+      const id=(approve||reject).dataset.doctorApprove||(approve||reject).dataset.doctorReject;
+      const status=approve?"active":"inactive";if(!confirm(approve?"Approve this doctor and make it available for assignment?":"Reject this doctor submission?"))return;
+      setButtonBusy(approve||reject,true);
+      try{const {error}=await supabaseClient.rpc("admin_set_doctor_status",{p_doctor_id:id,p_status:status});if(error)throw error;await refreshDoctorsWithMessage(approve?"Doctor approved.":"Doctor submission rejected.");}
+      catch(err){showDoctorMessage(err.message,"error");}finally{setButtonBusy(approve||reject,false);}
+    });
+    byId("doctorDirectoryTable").addEventListener("click",async e=>{
+      const button=e.target.closest("[data-doctor-status-save]");if(!button)return;
+      const id=button.dataset.doctorStatusSave;const select=byId("doctorDirectoryTable").querySelector(`[data-doctor-status="${id}"]`);if(!select)return;
+      setButtonBusy(button,true);try{const {error}=await supabaseClient.rpc("admin_set_doctor_status",{p_doctor_id:id,p_status:select.value});if(error)throw error;await refreshDoctorsWithMessage("Doctor status updated.");}
+      catch(err){showDoctorMessage(err.message,"error");}finally{setButtonBusy(button,false);}
+    });
+    byId("doctorAssignmentsTable").addEventListener("click",async e=>{
+      const button=e.target.closest("[data-doctor-unassign]");if(!button)return;
+      if(!confirm("Remove this doctor from the member's assignment list? Assignment history will be retained."))return;
+      setButtonBusy(button,true);try{const {error}=await supabaseClient.rpc("remove_doctor_assignment",{p_assignment_id:button.dataset.doctorUnassign});if(error)throw error;await refreshDoctorsWithMessage("Doctor assignment removed. History retained.");}
+      catch(err){showDoctorMessage(err.message,"error");}finally{setButtonBusy(button,false);}
     });
 
     async function restoreSession() {
