@@ -74,6 +74,7 @@
         <button class="navitem" data-page="teams"><span class="ico">♧</span>Teams & people</button>
         <button class="navitem" data-page="doctors"><span class="ico">✚</span>Doctors</button>
         <button class="navitem" data-page="visits"><span class="ico">⌖</span>Visits & reports</button>
+        <button class="navitem" data-page="dayoff"><span class="ico">◷</span>Day-off management</button>
         <button class="navitem" data-page="inventory"><span class="ico">▤</span>Inventory</button>
         <button class="navitem" data-page="approvals"><span class="ico">✓</span>Approvals</button>
         <button class="navitem" data-page="reports"><span class="ico">▥</span>Analytics</button>
@@ -357,6 +358,35 @@
             </section>
           </div>
         </div>
+        <div id="dayOffManagementPage" class="hidden">
+          <div id="dayOffNotice" class="doctor-message" role="status"></div>
+          <div class="doctor-wrap">
+            <div class="doctor-stats">
+              <div class="doctor-stat"><small>Paid allowance</small><strong>2 / month</strong></div>
+              <div class="doctor-stat"><small>Annual allowance</small><strong>12 days</strong></div>
+              <div class="doctor-stat"><small>Same-day deadline</small><strong>Before 2 PM</strong></div>
+              <div class="doctor-stat"><small>Weekly holiday</small><strong>Friday</strong></div>
+            </div>
+            <section class="doctor-card" id="memberDayOffRequestCard">
+              <div class="doctor-toolbar"><div><h2>Request a day off</h2><p class="hint" style="margin:4px 0 0">Requests are reviewed by your supervisor. Paid requests use your 2-days-per-month and 12-days-per-year allowance. Beyond either limit, choose unpaid.</p></div></div>
+              <form id="dayOffRequestForm" class="doctor-form">
+                <div><label for="dayOffDate">Requested date *</label><input id="dayOffDate" type="date" required></div>
+                <div><label for="dayOffType">Request type *</label><select id="dayOffType" required><option value="paid">Paid day off (within allowance)</option><option value="unpaid">Unpaid day off (beyond allowance)</option></select></div>
+                <div class="wide"><label for="dayOffReason">Reason (visible to your supervisor) *</label><textarea id="dayOffReason" required maxlength="1000" placeholder="Enter the reason for your request"></textarea></div>
+                <div class="wide"><button class="action-btn" type="submit" id="dayOffSubmitButton">Submit request</button></div>
+              </form>
+              <div class="admin-note" style="margin-top:12px">Requests must be made before the day off, or on the same day before 2:00 PM. Friday is the weekly holiday and cannot be requested. Same-team overlapping requests are flagged for your attention.</div>
+            </section>
+            <section class="doctor-card" id="supervisorDayOffQueueCard">
+              <div class="doctor-toolbar"><div><h2>Requests awaiting your decision</h2><p class="hint" style="margin:4px 0 0">Review each member’s requests in earliest-requested order. Paid allowance is checked again when approving.</p></div><button class="action-btn secondary" id="refreshDayOffQueueButton" type="button">Refresh</button></div>
+              <div id="supervisorDayOffQueue" class="admin-table-wrap"><div class="admin-empty">Loading requests…</div></div>
+            </section>
+            <section class="doctor-card">
+              <div class="doctor-toolbar"><div><h2 id="dayOffCalendarTitle">Day-off calendar & request history</h2><p class="hint" style="margin:4px 0 0">Approved days are shown here for members and their supervisors.</p></div><button class="action-btn secondary" id="refreshDayOffCalendarButton" type="button">Refresh</button></div>
+              <div id="dayOffCalendarTable" class="admin-table-wrap"><div class="admin-empty">Loading day-off records…</div></div>
+            </section>
+          </div>
+        </div>
         <div id="modulePage" class="hidden"><div class="panel"><h2 id="moduleHeading" style="margin-top:0">Module</h2><div class="empty">This module will be enabled as its operational database workflows and permissions are implemented.</div></div></div>
       </div>
     </main>
@@ -461,7 +491,7 @@
       const button = event.target.closest("button[data-page]");
       if (!button) return;
       document.querySelectorAll(".navitem").forEach(item => item.classList.toggle("active", item === button));
-      const labels = {overview:"Overview",teams:"Teams & people",doctors:"Doctors",visits:"Visits & reports",inventory:"Inventory",approvals:"Approvals",reports:"Analytics"};
+      const labels = {overview:"Overview",teams:"Teams & people",doctors:"Doctors",visits:"Visits & reports",dayoff:"Day-off management",inventory:"Inventory",approvals:"Approvals",reports:"Analytics"};
       const page = button.dataset.page;
       const label = labels[page];
       document.getElementById("crumbPage").textContent = label;
@@ -472,11 +502,14 @@
       const canOpenDoctors = page === "doctors";
       const canOpenInventory = page === "inventory";
       const canOpenVisits = page === "visits";
+      const canOpenDayOff = page === "dayoff";
       document.getElementById("teamsManagementPage").classList.toggle("hidden", !canManageTeams);
       document.getElementById("doctorsManagementPage").classList.toggle("hidden", !canOpenDoctors);
       document.getElementById("inventoryManagementPage").classList.toggle("hidden", !canOpenInventory);
       document.getElementById("visitsManagementPage").classList.toggle("hidden", !canOpenVisits);
-      document.getElementById("modulePage").classList.toggle("hidden", page === "overview" || canManageTeams || canOpenDoctors || canOpenInventory || canOpenVisits);
+      document.getElementById("dayOffManagementPage").classList.toggle("hidden", !canOpenDayOff);
+      document.getElementById("modulePage").classList.toggle("hidden", page === "overview" || canManageTeams || canOpenDoctors || canOpenInventory || canOpenVisits || canOpenDayOff);
+      if (canOpenDayOff) loadDayOffPage().catch(err => showDayOffMessage(err.message,"error"));
       document.getElementById("moduleHeading").textContent = label;
       if (page === "teams" && currentProfile?.role === "platform_admin") { clearAdminMessage(); await loadOrganizationData(); }
       if (page === "doctors") { clearDoctorMessage(); await loadDoctorsData(); }
@@ -1062,6 +1095,41 @@
       const currentLocation=visitData.locations.find(l=>l.id===v.location_id);const locationName=prompt("Location name (leave blank for none):",currentLocation?.name||"");if(locationName===null)return;
       const matchedLocation=visitData.locations.find(l=>l.name.toLowerCase()===locationName.trim().toLowerCase());if(locationName.trim()&&!matchedLocation){showVisitsMessage("Please use an active location from the location list.","error");return;}
       const notes=prompt("Visit notes:",v.notes||"");if(notes===null)return;setButtonBusy(b,true,"Saving…");try{const {error}=await supabaseClient.rpc("member_correct_visit",{p_visit_id:v.id,p_doctor_id:doctorId,p_doctor_name:v.visit_type==="doctor"?(doctorId?null:doctorName.trim()):null,p_specialty:specialty?.trim()||null,p_pharmacy_name:v.visit_type==="pharmacy"?pharmacyName.trim():null,p_location_id:matchedLocation?.id||null,p_notes:notes.trim()||null});if(error)throw error;await openOrLoadVisitReport(false);showVisitsMessage("Visit details corrected within the 10-minute window. Sample quantities remain unchanged.");}catch(err){showVisitsMessage(err.message,"error");}finally{setButtonBusy(b,false);}});
+
+    function showDayOffMessage(message,type="success") {
+      const el=byId("dayOffNotice");el.textContent=message;el.className="doctor-message"+(type==="error"?" error":type==="warning"?" warning":" success");
+    }
+    function localTimezone(){try{return Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC";}catch(_){return "UTC";}}
+    function todayLocal(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;}
+    async function loadDayOffPage(){
+      const role=currentProfile?.role,isMember=role==="member",isSupervisor=role==="supervisor",isAdmin=role==="platform_admin";
+      byId("memberDayOffRequestCard").classList.toggle("hidden",!isMember);
+      byId("supervisorDayOffQueueCard").classList.toggle("hidden",!(isSupervisor||isAdmin));
+      byId("dayOffCalendarTitle").textContent=isMember?"My day-off requests": "Approved day-off calendar & request history";
+      byId("dayOffDate").min=todayLocal();
+      const {data:rows,error}=await supabaseClient.from("day_off_requests").select("id,member_id,team_id,supervisor_id,request_date,leave_type,reason,status,created_at,review_note").order("request_date",{ascending:true}).limit(300);
+      if(error)throw error;
+      const ids=[...new Set((rows||[]).map(x=>x.member_id))];
+      const {data:people,error:peopleError}=ids.length?await supabaseClient.from("profiles").select("id,full_name,member_code").in("id",ids):{data:[],error:null};if(peopleError)throw peopleError;
+      const person=id=>{const p=(people||[]).find(x=>x.id===id);return p?.full_name||"Member";};
+      if(isSupervisor||isAdmin){
+        const pending=(rows||[]).filter(x=>x.status==="pending");
+        byId("supervisorDayOffQueue").innerHTML=pending.length?`<table class="admin-table"><thead><tr><th>Requested</th><th>Member</th><th>Date off</th><th>Type</th><th>Reason</th><th>Decision</th></tr></thead><tbody>${pending.map(x=>`<tr><td>${escapeHtml(new Date(x.created_at).toLocaleDateString())}</td><td>${escapeHtml(person(x.member_id))}</td><td>${escapeHtml(x.request_date)}</td><td>${escapeHtml(x.leave_type)}</td><td>${escapeHtml(x.reason)}</td><td><button class="action-btn" data-dayoff-decision="approve" data-dayoff-id="${escapeHtml(x.id)}">Approve</button> <button class="action-btn danger" data-dayoff-decision="reject" data-dayoff-id="${escapeHtml(x.id)}">Reject</button></td></tr>`).join("")}</tbody></table>`:'<div class="admin-empty">No pending day-off requests in your supervision scope.</div>';
+      }
+      const visible=(rows||[]).filter(x=>isMember?x.member_id===currentProfile.id:x.status==="approved");
+      byId("dayOffCalendarTable").innerHTML=visible.length?`<table class="admin-table"><thead><tr><th>Date</th><th>Member</th><th>Type</th><th>Status</th><th>Reason</th><th>Review note</th></tr></thead><tbody>${visible.map(x=>`<tr><td>${escapeHtml(x.request_date)}</td><td>${escapeHtml(person(x.member_id))}</td><td>${escapeHtml(x.leave_type)}</td><td><span class="status-tag ${x.status==='approved'?'active':x.status==='rejected'?'suspended':'pending'}">${escapeHtml(x.status)}</span></td><td>${escapeHtml(x.reason)}</td><td>${escapeHtml(x.review_note||"—")}</td></tr>`).join("")}</tbody></table>`:'<div class="admin-empty">No day-off requests or approved days to display.</div>';
+    }
+    byId("dayOffRequestForm").addEventListener("submit",async e=>{
+      e.preventDefault();const date=byId("dayOffDate").value;if(!date)return;
+      const day=new Date(`${date}T12:00:00`).getDay();if(day===5){showDayOffMessage("Friday is the weekly holiday and cannot be requested.","error");return;}
+      const btn=byId("dayOffSubmitButton");setButtonBusy(btn,true,"Submitting…");
+      try{const {data,error}=await supabaseClient.rpc("member_submit_day_off_request",{p_request_date:date,p_leave_type:byId("dayOffType").value,p_reason:byId("dayOffReason").value.trim(),p_timezone:localTimezone()});if(error)throw error;
+        byId("dayOffRequestForm").reset();byId("dayOffDate").min=todayLocal();await loadDayOffPage();showDayOffMessage(data?.message||"Day-off request submitted.",data?.overlap_warning?"warning":"success");
+      }catch(err){showDayOffMessage(err.message,"error");}finally{setButtonBusy(btn,false);}
+    });
+    byId("supervisorDayOffQueue").addEventListener("click",async e=>{const btn=e.target.closest("[data-dayoff-decision]");if(!btn)return;const note=prompt("Optional review note:")||null;setButtonBusy(btn,true,"Saving…");try{const {error}=await supabaseClient.rpc("supervisor_decide_day_off_request",{p_request_id:btn.dataset.dayoffId,p_approve:btn.dataset.dayoffDecision==="approve",p_review_note:note});if(error)throw error;await loadDayOffPage();showDayOffMessage(btn.dataset.dayoffDecision==="approve"?"Day-off request approved and member notified.":"Day-off request rejected and member notified.");}catch(err){showDayOffMessage(err.message,"error");}finally{setButtonBusy(btn,false);}});
+    byId("refreshDayOffQueueButton").addEventListener("click",()=>loadDayOffPage().catch(e=>showDayOffMessage(e.message,"error")));
+    byId("refreshDayOffCalendarButton").addEventListener("click",()=>loadDayOffPage().catch(e=>showDayOffMessage(e.message,"error")));
 
     async function restoreSession() {
       if (!window.supabase || SUPABASE_URL.includes("PASTE_") || SUPABASE_ANON_KEY.includes("PASTE_")) return;
