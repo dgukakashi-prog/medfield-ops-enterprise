@@ -297,6 +297,44 @@
             </section>
           </div>
         </div>
+        <div id="visitsManagementPage" class="hidden">
+          <div id="visitsNotice" class="doctor-message" role="status"></div>
+          <div class="doctor-wrap">
+            <div class="doctor-stats">
+              <div class="doctor-stat"><small>Doctor target / day</small><strong>12</strong></div>
+              <div class="doctor-stat"><small>Report date</small><strong id="visitDateLabel">—</strong></div>
+              <div class="doctor-stat"><small>Doctor visits</small><strong id="visitDoctorCount">—</strong></div>
+              <div class="doctor-stat"><small>Pharmacy visits</small><strong id="visitPharmacyCount">—</strong></div>
+            </div>
+            <section class="doctor-card" id="memberVisitEntryCard">
+              <div class="doctor-toolbar"><div><h2>Daily field report</h2><p class="hint" style="margin:4px 0 0">Record doctor and pharmacy visits. Pharmacy visits are additional and do not count toward the 12-doctor target.</p></div></div>
+              <div class="doctor-form" style="margin-bottom:14px">
+                <div><label for="visitReportDate">Visit date</label><input id="visitReportDate" type="date"></div>
+                <div style="align-self:end"><button class="action-btn secondary" id="openVisitReportButton" type="button">Open / load daily report</button></div>
+              </div>
+              <div id="visitReportStatus" class="doctor-note">Choose today or yesterday and open your daily report.</div>
+              <form id="visitEntryForm" class="doctor-form hidden" style="margin-top:16px">
+                <div><label for="visitType">Visit type *</label><select id="visitType" required><option value="doctor">Doctor</option><option value="pharmacy">Pharmacy</option></select></div>
+                <div id="visitDoctorField"><label for="visitDoctor">Doctor *</label><select id="visitDoctor"><option value="">Select doctor</option></select></div>
+                <div id="visitPharmacyField" class="hidden"><label for="visitPharmacy">Pharmacy name *</label><input id="visitPharmacy" maxlength="180" placeholder="Pharmacy name"></div>
+                <div><label for="visitLocation">Location</label><select id="visitLocation"><option value="">Select location</option></select></div>
+                <div><label for="visitSpecialty">Specialty</label><input id="visitSpecialty" maxlength="160" placeholder="Doctor specialty"></div>
+                <div class="wide"><label for="visitNotes">Visit notes</label><textarea id="visitNotes" maxlength="2000" placeholder="Optional visit details"></textarea></div>
+                <div><label for="visitSampleProduct">Samples distributed</label><select id="visitSampleProduct"><option value="">No samples</option></select></div>
+                <div><label for="visitSampleQuantity">Sample quantity</label><input id="visitSampleQuantity" type="number" min="1" step="1" placeholder="Quantity"></div>
+                <div class="wide"><button class="action-btn" type="submit" id="addVisitButton">Save visit</button></div>
+              </form>
+              <div class="sectionhead" style="margin-top:22px"><h2>Visits in this report</h2><button class="action-btn" type="button" id="submitVisitReportButton" disabled>Submit daily report</button></div>
+              <div id="dailyVisitRows" class="admin-table-wrap"><div class="admin-empty">Open a daily report to view visits.</div></div>
+            </section>
+            <section class="doctor-card" id="supervisorReportsCard">
+              <div class="doctor-toolbar"><div><h2>Team daily reports</h2><p class="hint" style="margin:4px 0 0">Review submitted reports for members within your supervision scope.</p></div><button class="action-btn secondary" type="button" id="refreshVisitReportsButton">Refresh</button></div>
+              <div id="supervisorReportsTable" class="admin-table-wrap"><div class="admin-empty">Loading reports…</div></div>
+              <div class="doctor-form" style="margin-top:14px"><div class="wide"><label for="supervisorReviewNote">Review note (optional)</label><textarea id="supervisorReviewNote" maxlength="1000" placeholder="Feedback for the member"></textarea></div></div>
+              <div id="selectedReportVisits" class="admin-table-wrap" style="margin-top:14px"><div class="admin-empty">Select a report to view its visits.</div></div>
+            </section>
+          </div>
+        </div>
         <div id="modulePage" class="hidden"><div class="panel"><h2 id="moduleHeading" style="margin-top:0">Module</h2><div class="empty">This module will be enabled as its operational database workflows and permissions are implemented.</div></div></div>
       </div>
     </main>
@@ -411,14 +449,17 @@
       const canManageTeams = page === "teams" && currentProfile?.role === "platform_admin";
       const canOpenDoctors = page === "doctors";
       const canOpenInventory = page === "inventory";
+      const canOpenVisits = page === "visits";
       document.getElementById("teamsManagementPage").classList.toggle("hidden", !canManageTeams);
       document.getElementById("doctorsManagementPage").classList.toggle("hidden", !canOpenDoctors);
       document.getElementById("inventoryManagementPage").classList.toggle("hidden", !canOpenInventory);
-      document.getElementById("modulePage").classList.toggle("hidden", page === "overview" || canManageTeams || canOpenDoctors || canOpenInventory);
+      document.getElementById("visitsManagementPage").classList.toggle("hidden", !canOpenVisits);
+      document.getElementById("modulePage").classList.toggle("hidden", page === "overview" || canManageTeams || canOpenDoctors || canOpenInventory || canOpenVisits);
       document.getElementById("moduleHeading").textContent = label;
       if (page === "teams" && currentProfile?.role === "platform_admin") { clearAdminMessage(); await loadOrganizationData(); }
       if (page === "doctors") { clearDoctorMessage(); await loadDoctorsData(); }
       if (page === "inventory") { clearInventoryMessage(); await loadInventoryData(); }
+      if (page === "visits") { clearVisitsMessage(); await loadVisitsData(); }
     });
 
 
@@ -883,6 +924,80 @@
     });
     byId("sampleSearch").addEventListener("input",renderInventoryData);
     byId("sampleCatalogueTable").addEventListener("click",async e=>{const button=e.target.closest("[data-save-minimum]");if(!button)return;const id=button.dataset.saveMinimum;const input=byId("sampleCatalogueTable").querySelector(`[data-minimum-value="${id}"]`);setButtonBusy(button,true);try{const {error}=await supabaseClient.rpc("admin_set_sample_minimum",{p_product_id:id,p_minimum:Number(input.value)});if(error)throw error;await loadInventoryData();showInventoryMessage("Minimum stock level updated.");}catch(err){showInventoryMessage(err.message,"error");}finally{setButtonBusy(button,false);}});
+
+    // ------------------------------------------------------------------
+    // VISITS & DAILY REPORTING
+    // ------------------------------------------------------------------
+    let visitData={doctors:[],locations:[],products:[],report:null,visits:[],reports:[],profiles:[]};
+    const todayISO=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);};
+    function clearVisitsMessage(){const el=byId("visitsNotice");el.textContent="";el.className="doctor-message";}
+    function showVisitsMessage(message,type="success"){const el=byId("visitsNotice");el.textContent=message;el.className=`doctor-message show ${type}`;}
+    function renderVisitCounts(){const doctors=visitData.visits.filter(v=>v.visit_type==="doctor").length;const pharmacies=visitData.visits.filter(v=>v.visit_type==="pharmacy").length;byId("visitDoctorCount").textContent=doctors;byId("visitPharmacyCount").textContent=pharmacies;}
+    function renderVisitRows(){
+      const rows=visitData.visits.map(v=>`<tr><td>${escapeHtml(v.visit_type)}</td><td>${escapeHtml(v.doctor_name_snapshot||v.pharmacy_name||"—")}</td><td>${escapeHtml(v.specialty_snapshot||"—")}</td><td>${escapeHtml(visitData.locations.find(x=>x.id===v.location_id)?.name||"—")}</td><td>${escapeHtml(v.notes||"—")}</td></tr>`).join("");
+      byId("dailyVisitRows").innerHTML=rows?`<table class="admin-table"><thead><tr><th>Type</th><th>Name</th><th>Specialty</th><th>Location</th><th>Notes</th></tr></thead><tbody>${rows}</tbody></table>`:'<div class="admin-empty">No visits have been added to this report yet.</div>';
+      renderVisitCounts();byId("submitVisitReportButton").disabled=!visitData.report||visitData.report.status!=="open"||visitData.visits.length===0;
+    }
+    async function loadVisitsData(){
+      if(!supabaseClient||!currentProfile)return;
+      const isMember=currentProfile.role==="member";
+      byId("memberVisitEntryCard").classList.toggle("hidden",!isMember);
+      byId("supervisorReportsCard").classList.toggle("hidden",isMember);
+      try{
+        const [docRes,locRes,prodRes]=await Promise.all([
+          supabaseClient.from("doctors").select("id,full_name,specialty,status").eq("status","active").order("full_name"),
+          supabaseClient.from("locations").select("id,name,is_active").eq("is_active",true).order("name"),
+          supabaseClient.from("sample_products").select("id,name").eq("is_active",true).order("name")
+        ]);
+        if(docRes.error)throw docRes.error;if(locRes.error)throw locRes.error;if(prodRes.error)throw prodRes.error;
+        visitData.doctors=docRes.data||[];visitData.locations=locRes.data||[];visitData.products=prodRes.data||[];
+        byId("visitDoctor").innerHTML='<option value="">Select doctor</option>'+visitData.doctors.map(d=>`<option value="${escapeHtml(d.id)}" data-specialty="${escapeHtml(d.specialty||"")}">${escapeHtml(d.full_name)}</option>`).join("");
+        byId("visitLocation").innerHTML='<option value="">Select location</option>'+visitData.locations.map(l=>`<option value="${escapeHtml(l.id)}">${escapeHtml(l.name)}</option>`).join("");
+        byId("visitSampleProduct").innerHTML='<option value="">No samples</option>'+visitData.products.map(p=>`<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join("");
+        if(isMember){if(!byId("visitReportDate").value)byId("visitReportDate").value=todayISO();byId("visitDateLabel").textContent=byId("visitReportDate").value;await openOrLoadVisitReport(false);}
+        else await loadSupervisorReports();
+      }catch(err){showVisitsMessage(`Could not load visits module: ${err.message}`,"error");}
+    }
+    async function openOrLoadVisitReport(showMessage=true){
+      if(currentProfile?.role!=="member")return;
+      const date=byId("visitReportDate").value;if(!date)return;
+      byId("visitDateLabel").textContent=date;byId("visitReportStatus").textContent="Loading daily report…";
+      try{
+        const {data,error}=await supabaseClient.rpc("member_open_daily_report",{p_visit_date:date});if(error)throw error;
+        const {data:report,error:reportError}=await supabaseClient.from("daily_reports").select("id,member_id,visit_date,status,is_late,submitted_at").eq("id",data).single();if(reportError)throw reportError;
+        visitData.report=report;
+        const {data:rows,error:rowsError}=await supabaseClient.from("visits").select("id,visit_type,doctor_name_snapshot,specialty_snapshot,pharmacy_name,location_id,notes,created_at").eq("daily_report_id",report.id).order("created_at");if(rowsError)throw rowsError;
+        visitData.visits=rows||[];byId("visitEntryForm").classList.toggle("hidden",report.status!=="open");
+        byId("visitReportStatus").textContent=report.status==="open"?`Report is open for ${date}. You can add visits and submit when finished.`:`This report was ${report.status.replaceAll("_"," ")} and is read-only.`;
+        renderVisitRows();if(showMessage)showVisitsMessage("Daily report loaded.");
+      }catch(err){visitData.report=null;visitData.visits=[];byId("visitEntryForm").classList.add("hidden");byId("submitVisitReportButton").disabled=true;byId("visitReportStatus").textContent=err.message;renderVisitRows();if(showMessage)showVisitsMessage(err.message,"error");}
+    }
+    async function loadSupervisorReports(){
+      byId("supervisorReportsTable").innerHTML='<div class="admin-empty">Loading reports…</div>';
+      const {data:reports,error}=await supabaseClient.from("daily_reports").select("id,member_id,visit_date,status,is_late,submitted_at,supervisor_review_note").order("visit_date",{ascending:false}).limit(150);
+      if(error)throw error;visitData.reports=reports||[];
+      const ids=[...new Set(visitData.reports.map(r=>r.member_id))];
+      const {data:people,error:peopleError}=ids.length?await supabaseClient.from("profiles").select("id,full_name,member_code").in("id",ids):{data:[],error:null};if(peopleError)throw peopleError;
+      visitData.profiles=people||[];
+      const html=visitData.reports.map(r=>{const p=visitData.profiles.find(x=>x.id===r.member_id);const canReview=["submitted","under_review"].includes(r.status);return `<tr><td>${escapeHtml(r.visit_date)}</td><td>${escapeHtml(p?.full_name||"Member")}</td><td>${escapeHtml(p?.member_code||"—")}</td><td>${escapeHtml(r.status.replaceAll("_"," "))}${r.is_late?' <span class="status-tag pending">Late</span>':''}</td><td>${r.submitted_at?new Date(r.submitted_at).toLocaleString():"—"}</td><td><button class="action-btn secondary" data-view-report="${escapeHtml(r.id)}">View</button> ${canReview?`<button class="action-btn" data-review-report="${escapeHtml(r.id)}">Mark reviewed</button>`:"—"}</td></tr>`;}).join("");
+      byId("supervisorReportsTable").innerHTML=html?`<table class="admin-table"><thead><tr><th>Date</th><th>Member</th><th>Code</th><th>Status</th><th>Submitted</th><th>Action</th></tr></thead><tbody>${html}</tbody></table>`:'<div class="admin-empty">No daily reports are available in your supervision scope.</div>';
+    }
+    byId("visitType").addEventListener("change",()=>{const doctor=byId("visitType").value==="doctor";byId("visitDoctorField").classList.toggle("hidden",!doctor);byId("visitPharmacyField").classList.toggle("hidden",doctor);byId("visitDoctor").required=doctor;byId("visitPharmacy").required=!doctor;byId("visitSpecialty").disabled=!doctor;});
+    byId("visitDoctor").addEventListener("change",()=>{const opt=byId("visitDoctor").selectedOptions[0];byId("visitSpecialty").value=opt?.dataset.specialty||"";});
+    byId("openVisitReportButton").addEventListener("click",()=>openOrLoadVisitReport(true));
+    byId("visitEntryForm").addEventListener("submit",async e=>{
+      e.preventDefault();if(!visitData.report||visitData.report.status!=="open")return;const button=byId("addVisitButton");setButtonBusy(button,true,"Saving…");
+      try{const product=byId("visitSampleProduct").value,qty=Number(byId("visitSampleQuantity").value);if(product&&(!Number.isInteger(qty)||qty<=0))throw new Error("Enter a valid positive sample quantity.");if(!product&&byId("visitSampleQuantity").value)throw new Error("Select a sample product or clear the quantity.");
+        const {error}=await supabaseClient.rpc("member_add_visit",{p_daily_report_id:visitData.report.id,p_visit_type:byId("visitType").value,p_doctor_id:byId("visitType").value==="doctor"?byId("visitDoctor").value:null,p_doctor_name:null,p_specialty:byId("visitSpecialty").value.trim()||null,p_pharmacy_name:byId("visitType").value==="pharmacy"?byId("visitPharmacy").value.trim():null,p_location_id:byId("visitLocation").value||null,p_notes:byId("visitNotes").value.trim()||null,p_samples:product?[{product_id:product,quantity:qty}]:[]});if(error)throw error;
+        byId("visitEntryForm").reset();byId("visitType").dispatchEvent(new Event("change"));await openOrLoadVisitReport(false);showVisitsMessage("Visit saved. Any distributed samples were deducted from your inventory.");
+      }catch(err){showVisitsMessage(err.message,"error");}finally{setButtonBusy(button,false);}
+    });
+    byId("submitVisitReportButton").addEventListener("click",async()=>{if(!visitData.report)return;const button=byId("submitVisitReportButton");if(!confirm("Submit this daily report? You will not be able to add more visits after submission."))return;setButtonBusy(button,true,"Submitting…");try{const {data,error}=await supabaseClient.rpc("member_submit_daily_report",{p_daily_report_id:visitData.report.id});if(error)throw error;await openOrLoadVisitReport(false);const alerts=data?.alerts||[];showVisitsMessage(alerts.length?`Report submitted. Supervisor alert: ${alerts.join("; ")}`:"Daily report submitted successfully.",alerts.length?"warning":"success");}catch(err){showVisitsMessage(err.message,"error");}finally{setButtonBusy(button,false);}});
+    byId("refreshVisitReportsButton").addEventListener("click",loadSupervisorReports);
+    byId("supervisorReportsTable").addEventListener("click",async e=>{const view=e.target.closest("[data-view-report]");const review=e.target.closest("[data-review-report]");const id=view?.dataset.viewReport||review?.dataset.reviewReport;if(!id)return;
+      if(review){const btn=review;setButtonBusy(btn,true,"Saving…");try{const {error}=await supabaseClient.rpc("supervisor_review_daily_report",{p_daily_report_id:id,p_review_note:byId("supervisorReviewNote").value.trim()||null});if(error)throw error;byId("supervisorReviewNote").value="";await loadSupervisorReports();showVisitsMessage("Report marked as reviewed and member notified.");}catch(err){showVisitsMessage(err.message,"error");}finally{setButtonBusy(btn,false);}return;}
+      try{const {data,error}=await supabaseClient.from("visits").select("visit_type,doctor_name_snapshot,specialty_snapshot,pharmacy_name,location_id,notes").eq("daily_report_id",id).order("created_at");if(error)throw error;const rows=data||[];byId("selectedReportVisits").innerHTML=rows.length?`<table class="admin-table"><thead><tr><th>Type</th><th>Name</th><th>Specialty</th><th>Location</th><th>Notes</th></tr></thead><tbody>${rows.map(v=>`<tr><td>${escapeHtml(v.visit_type)}</td><td>${escapeHtml(v.doctor_name_snapshot||v.pharmacy_name||"—")}</td><td>${escapeHtml(v.specialty_snapshot||"—")}</td><td>${escapeHtml(visitData.locations.find(l=>l.id===v.location_id)?.name||"—")}</td><td>${escapeHtml(v.notes||"—")}</td></tr>`).join("")}</tbody></table>`:'<div class="admin-empty">No visits recorded.</div>';}catch(err){showVisitsMessage(err.message,"error");}
+    });
 
     async function restoreSession() {
       if (!window.supabase || SUPABASE_URL.includes("PASTE_") || SUPABASE_ANON_KEY.includes("PASTE_")) return;
