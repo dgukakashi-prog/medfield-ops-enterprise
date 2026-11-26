@@ -42,6 +42,8 @@
     @media(max-width:560px){.stage8-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.stage8-stat{padding:13px}.stage8-stat strong{font-size:22px}.stage8-barrow{grid-template-columns:85px 1fr 35px;gap:7px}}
     @media(max-width:850px){.admin-grid{grid-template-columns:1fr}.admin-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
     @media(max-width:560px){.admin-stats{grid-template-columns:1fr}.admin-form{grid-template-columns:1fr}.admin-form .wide{grid-column:auto}.admin-card{padding:14px}}
+    .profile-photo-preview{margin-top:10px;min-height:12px}.profile-photo-preview img{width:88px;height:88px;object-fit:cover;border-radius:50%;border:3px solid #e4edf2}.approval-links{display:flex;gap:10px;flex-wrap:wrap}.grant-expired{color:#a52b23}.grant-active{color:#08734f;font-weight:700}
+    @media(max-width:850px){.approval-links{display:grid}.approval-links button{width:100%}}
 
 
     .doctor-wrap{display:grid;gap:18px}.doctor-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.doctor-stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px}.doctor-stat small{display:block;color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase}.doctor-stat strong{display:block;font-size:24px;margin-top:5px}.doctor-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.doctor-card{background:#fff;border:1px solid var(--line);border-radius:13px;padding:19px;min-width:0}.doctor-card h2{font-size:16px;margin:0 0 5px}.doctor-card .hint{font-size:12px;color:var(--muted);margin:0 0 14px}.doctor-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}.doctor-form .wide{grid-column:1/-1}.doctor-form label{margin:0 0 5px}.doctor-form input,.doctor-form select,.doctor-form textarea{width:100%;padding:10px 11px;border:1px solid #d9e2ea;border-radius:8px;background:#fff;color:var(--ink);font:inherit;font-size:13px}.doctor-form select[multiple]{min-height:100px}.doctor-form textarea{min-height:64px;resize:vertical}.doctor-message{padding:10px 12px;border-radius:8px;font-size:12px;margin:0 0 12px;display:none}.doctor-message.show{display:block}.doctor-message.error{background:#fff0ef;color:#a52b23;border:1px solid #ffd8d4}.doctor-message.success{background:#e8f7f1;color:#08734f;border:1px solid #c9ebdd}.doctor-toolbar{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.doctor-toolbar input{max-width:320px;padding:9px 11px;border:1px solid #d9e2ea;border-radius:8px;font:inherit;font-size:13px}.doctor-note{padding:10px 12px;background:#f5f8fb;border:1px solid #e4eaf0;border-radius:9px;color:#607286;font-size:12px;margin-top:12px}
@@ -75,6 +77,8 @@
       <div><div class="navlabel">WORKSPACE</div><nav id="navigation">
         <button class="navitem active" data-page="overview"><span class="ico">▦</span>Overview</button>
         <button class="navitem" data-page="teams"><span class="ico">♧</span>Teams & people</button>
+        <button class="navitem" data-page="schedule"><span class="ico">▦</span>Team schedule</button>
+        <button class="navitem" data-page="profile"><span class="ico">◉</span>My profile</button>
         <button class="navitem" data-page="doctors"><span class="ico">✚</span>Doctors</button>
         <button class="navitem" data-page="visits"><span class="ico">⌖</span>Visits & reports</button>
         <button class="navitem" data-page="dayoff"><span class="ico">◷</span>Day-off management</button>
@@ -181,6 +185,19 @@
                 <div class="wide" id="memberCodeField"><label for="profileMemberCode">Member code *</label><input id="profileMemberCode" maxlength="60" placeholder="Required for members"></div>
                 <div class="wide"><button class="action-btn" type="submit">Create Medfield profile</button></div>
               </form>
+            </section>
+            <section class="admin-card">
+              <h2>Delegated supervisor authority</h2>
+              <p class="hint">Grant a supervisor temporary or ongoing permission to change their team's weekly meeting schedule. Expired and revoked grants stop working automatically.</p>
+              <form id="grantPermissionForm" class="admin-form">
+                <div><label for="grantSupervisor">Active supervisor *</label><select id="grantSupervisor" required><option value="">Select supervisor</option></select></div>
+                <div><label for="grantPermissionKey">Authority *</label><select id="grantPermissionKey"><option value="manage_meeting_schedule">Manage weekly meeting schedule</option></select></div>
+                <div><label for="grantDuration">Duration *</label><select id="grantDuration"><option value="day">1 day</option><option value="custom">Custom period (more than 1 day)</option><option value="week">1 week</option><option value="permanent">Ongoing until revoked</option></select></div>
+                <div id="grantCustomExpiryField" class="hidden"><label for="grantCustomExpiry">Expires at *</label><input id="grantCustomExpiry" type="datetime-local"></div>
+                <div class="wide"><label for="grantReason">Reason / notes</label><textarea id="grantReason" maxlength="500" placeholder="Optional reason for this authority"></textarea></div>
+                <div class="wide"><button class="action-btn" type="submit">Grant authority</button></div>
+              </form>
+              <div id="permissionGrantTable" class="admin-table-wrap" style="margin-top:14px"><div class="admin-empty">Loading authority grants…</div></div>
             </section>
           </div>
         </div>
@@ -433,6 +450,70 @@
             <div id="notificationsList"><div class="stage8-empty">Loading notifications…</div></div>
           </section>
         </div>
+        <div id="scheduleManagementPage" class="hidden">
+          <div id="scheduleNotice" class="doctor-message" role="status"></div>
+          <section class="stage8-panel">
+            <h2>Weekly team meeting schedule</h2>
+            <p class="hint">Friday is the weekly holiday and cannot be selected. A schedule change takes effect from the selected date. Supervisors need an active delegated authority grant.</p>
+            <div id="schedulePermissionNote" class="admin-note" style="margin-bottom:14px"></div>
+            <form id="scheduleForm" class="admin-form">
+              <div><label for="scheduleTeam">Team *</label><select id="scheduleTeam" required><option value="">Loading teams…</option></select></div>
+              <div><label for="scheduleEffectiveDate">Effective from *</label><input id="scheduleEffectiveDate" type="date" required></div>
+              <div><label for="scheduleMeetingDay">New weekly meeting day *</label><select id="scheduleMeetingDay" required><option value="0">Sunday</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5" disabled>Friday — weekly holiday</option><option value="6">Saturday</option></select></div>
+              <div><label for="scheduleReason">Reason</label><input id="scheduleReason" maxlength="500" placeholder="Optional reason"></div>
+              <div class="wide"><button id="saveScheduleButton" class="action-btn" type="submit">Save weekly schedule</button></div>
+            </form>
+          </section>
+          <section class="stage8-panel section">
+            <div class="admin-toolbar"><div><h2>Schedule history</h2><p class="hint" style="margin:4px 0 0">Effective dates and temporary meeting-day changes visible to your account.</p></div><button id="refreshScheduleButton" class="action-btn secondary" type="button">Refresh</button></div>
+            <div id="scheduleHistoryTable" class="admin-table-wrap"><div class="admin-empty">Loading schedule…</div></div>
+          </section>
+        </div>
+        <div id="profileManagementPage" class="hidden">
+          <div id="profileNotice" class="doctor-message" role="status"></div>
+          <section class="stage8-panel" style="max-width:820px">
+            <h2>My profile</h2><p class="hint">Update your contact details and profile photo. Your role, member code, team and supervisor are managed by the Platform Administrator.</p>
+            <form id="myProfileForm" class="admin-form">
+              <div><label for="myProfileName">Full name</label><input id="myProfileName" disabled></div>
+              <div><label for="myProfileEmail">Email address</label><input id="myProfileEmail" type="email" required maxlength="254"></div>
+              <div><label for="myProfilePhone">Phone</label><input id="myProfilePhone" type="tel" maxlength="60"></div>
+              <div><label for="myProfileDob">Date of birth</label><input id="myProfileDob" type="date"></div>
+              <div class="wide"><label for="myProfileAddress">Address</label><textarea id="myProfileAddress" rows="3" maxlength="1000"></textarea></div>
+              <div class="wide"><label for="myProfilePhoto">Profile photo (JPG, PNG or WEBP; maximum 5 MB)</label><input id="myProfilePhoto" type="file" accept="image/jpeg,image/png,image/webp"><div id="myProfilePhotoPreview" class="profile-photo-preview"></div></div>
+              <div class="wide"><button id="saveMyProfileButton" class="action-btn" type="submit">Save profile changes</button></div>
+            </form>
+            <p class="fine">Email changes may require confirmation from your new email address before they become active.</p>
+          </section>
+        </div>
+        <div id="approvalsManagementPage" class="hidden">
+          <div id="approvalsNotice" class="doctor-message" role="status"></div>
+          <section id="memberRegistrationCard" class="stage8-panel">
+            <h2>Register a new member</h2><p class="hint">Supervisors submit member details here. A Platform Administrator reviews the request and links it to a Supabase Auth account before activation.</p>
+            <form id="memberRegistrationForm" class="admin-form">
+              <div><label for="regFullName">Full name *</label><input id="regFullName" required maxlength="160"></div>
+              <div><label for="regEmail">Email *</label><input id="regEmail" type="email" required maxlength="254"></div>
+              <div><label for="regPhone">Phone</label><input id="regPhone" type="tel" maxlength="60"></div>
+              <div><label for="regMemberCode">Member code *</label><input id="regMemberCode" required maxlength="60"></div>
+              <div><label for="regDob">Date of birth</label><input id="regDob" type="date"></div>
+              <div><label for="regJoinDate">Joining date *</label><input id="regJoinDate" type="date" required></div>
+              <div><label for="regTeam">Team *</label><select id="regTeam" required><option value="">Select team</option></select></div>
+              <div class="wide"><label for="regAddress">Address</label><textarea id="regAddress" rows="2" maxlength="1000"></textarea></div>
+              <div class="wide"><button class="action-btn" type="submit">Submit member registration</button></div>
+            </form>
+          </section>
+          <section class="stage8-panel section">
+            <div class="admin-toolbar"><div><h2>Member registration requests</h2><p class="hint" style="margin:4px 0 0">Administrators approve or reject supervisor submissions. For approval, first create the matching Auth user in Supabase Authentication and enter its UUID.</p></div><button id="refreshApprovalsButton" class="action-btn secondary" type="button">Refresh</button></div>
+            <div id="registrationRequestsTable" class="admin-table-wrap"><div class="admin-empty">Loading registration requests…</div></div>
+          </section>
+          <section class="stage8-panel section">
+            <h2>Other approval workspaces</h2><p class="hint">These modules retain their existing secure review workflows.</p>
+            <div class="approval-links">
+              <button class="action-btn secondary" type="button" data-open-page="dayoff">Day-off requests</button>
+              <button class="action-btn secondary" type="button" data-open-page="visits">Attendance, late-entry and daily reports</button>
+              <button class="action-btn secondary" type="button" data-open-page="doctors">Doctor submissions</button>
+            </div>
+          </section>
+        </div>
         <div id="modulePage" class="hidden"><div class="panel"><h2 id="moduleHeading" style="margin-top:0">Module</h2><div class="empty">This module will be enabled as its operational database workflows and permissions are implemented.</div></div></div>
       </div>
     </main>
@@ -451,7 +532,7 @@
     let supabaseClient = null;
     let inactivityTimer = null;
     let currentProfile = null;
-    let orgData = { teams: [], profiles: [], supervisorAssignments: [], memberAssignments: [] };
+    let orgData = { teams: [], profiles: [], supervisorAssignments: [], memberAssignments: [], permissionGrants: [] };
 
     function showError(message) {
       loginError.textContent = message;
@@ -463,6 +544,8 @@
     }
     function showApp(profile) {
       currentProfile = profile;
+      document.querySelector('[data-page="teams"]').classList.toggle("hidden", profile.role !== "platform_admin");
+      document.querySelector('[data-page="approvals"]').classList.toggle("hidden", profile.role === "member");
       loginPage.classList.add("hidden");
       appPage.classList.remove("hidden");
       const name = profile.full_name || profile.email || "Medfield User";
@@ -477,7 +560,7 @@
     async function loadProfile(user) {
       const { data, error } = await supabaseClient
         .from("profiles")
-        .select("id, email, role, status, full_name")
+        .select("id, email, role, status, full_name, phone, address, date_of_birth, photo_path, member_code, joining_date")
         .eq("id", user.id)
         .maybeSingle();
       if (error) throw error;
@@ -538,12 +621,12 @@
       const button = event.target.closest("button[data-page]");
       if (!button) return;
       document.querySelectorAll(".navitem").forEach(item => item.classList.toggle("active", item === button));
-      const labels = {overview:"Overview",teams:"Teams & people",doctors:"Doctors",visits:"Visits & reports",dayoff:"Day-off management",inventory:"Inventory",approvals:"Approvals",reports:"Analytics",notifications:"Notifications"};
+      const labels = {overview:"Overview",teams:"Teams & people",schedule:"Team schedule",profile:"My profile",doctors:"Doctors",visits:"Visits & reports",dayoff:"Day-off management",inventory:"Inventory",approvals:"Approvals",reports:"Analytics",notifications:"Notifications"};
       const page = button.dataset.page;
       const label = labels[page];
       document.getElementById("crumbPage").textContent = label;
       document.getElementById("pageTitle").textContent = label;
-      document.getElementById("pageSubtitle").textContent = page === "overview" ? "Your operational workspace at a glance." : page === "teams" ? "Manage teams, supervisor assignments and member accounts." : "Medfield operational workspace";
+      document.getElementById("pageSubtitle").textContent = page === "overview" ? "Your operational workspace at a glance." : page === "teams" ? "Manage teams, supervisor assignments, accounts and delegated authority." : "Medfield operational workspace";
       document.getElementById("overviewPage").classList.toggle("hidden", page !== "overview");
       const canManageTeams = page === "teams" && currentProfile?.role === "platform_admin";
       const canOpenDoctors = page === "doctors";
@@ -552,6 +635,9 @@
       const canOpenDayOff = page === "dayoff";
       const canOpenAnalytics = page === "reports";
       const canOpenNotifications = page === "notifications";
+      const canOpenSchedule = page === "schedule";
+      const canOpenProfile = page === "profile";
+      const canOpenApprovals = page === "approvals";
       document.getElementById("teamsManagementPage").classList.toggle("hidden", !canManageTeams);
       document.getElementById("doctorsManagementPage").classList.toggle("hidden", !canOpenDoctors);
       document.getElementById("inventoryManagementPage").classList.toggle("hidden", !canOpenInventory);
@@ -559,10 +645,16 @@
       document.getElementById("dayOffManagementPage").classList.toggle("hidden", !canOpenDayOff);
       document.getElementById("analyticsManagementPage").classList.toggle("hidden", !canOpenAnalytics);
       document.getElementById("notificationsManagementPage").classList.toggle("hidden", !canOpenNotifications);
-      document.getElementById("modulePage").classList.toggle("hidden", page === "overview" || canManageTeams || canOpenDoctors || canOpenInventory || canOpenVisits || canOpenDayOff || canOpenAnalytics || canOpenNotifications);
+      document.getElementById("scheduleManagementPage").classList.toggle("hidden", !canOpenSchedule);
+      document.getElementById("profileManagementPage").classList.toggle("hidden", !canOpenProfile);
+      document.getElementById("approvalsManagementPage").classList.toggle("hidden", !canOpenApprovals);
+      document.getElementById("modulePage").classList.toggle("hidden", page === "overview" || canManageTeams || canOpenDoctors || canOpenInventory || canOpenVisits || canOpenDayOff || canOpenAnalytics || canOpenNotifications || canOpenSchedule || canOpenProfile || canOpenApprovals);
       if (canOpenDayOff) loadDayOffPage().catch(err => showDayOffMessage(err.message,"error"));
       if (canOpenAnalytics) loadAnalytics().catch(err => showAnalyticsMessage(err.message,"error"));
       if (canOpenNotifications) loadNotifications().catch(err => showNotificationMessage(err.message,"error"));
+      if (canOpenSchedule) loadSchedulePage().catch(err => showScheduleMessage(err.message,"error"));
+      if (canOpenProfile) loadMyProfile().catch(err => showProfileMessage(err.message,"error"));
+      if (canOpenApprovals) loadApprovalsPage().catch(err => showApprovalsMessage(err.message,"error"));
       document.getElementById("moduleHeading").textContent = label;
       if (page === "teams" && currentProfile?.role === "platform_admin") { clearAdminMessage(); await loadOrganizationData(); }
       if (page === "doctors") { clearDoctorMessage(); await loadDoctorsData(); }
@@ -604,14 +696,15 @@
       if (!supabaseClient || currentProfile?.role !== "platform_admin") return;
       ["teamsTable","peopleTable","supervisorAssignments"].forEach(id => byId(id).innerHTML = '<div class="admin-empty">Loading…</div>');
       try {
-        const [teamsRes, profilesRes, supervisorsRes, membersRes] = await Promise.all([
+        const [teamsRes, profilesRes, supervisorsRes, membersRes, grantsRes] = await Promise.all([
           supabaseClient.from("teams").select("id,name,description,normal_meeting_day,is_active,created_at,updated_at").order("name"),
-          supabaseClient.from("profiles").select("id,role,status,full_name,email,phone,member_code,joining_date,created_at").order("full_name"),
+          supabaseClient.from("profiles").select("id,role,status,full_name,email,phone,member_code,address,date_of_birth,photo_path,joining_date,created_at").order("full_name"),
           supabaseClient.from("supervisor_team_assignments").select("id,supervisor_id,team_id,is_active,assigned_at,ended_at").order("assigned_at",{ascending:false}),
-          supabaseClient.from("member_team_assignments").select("id,member_id,team_id,supervisor_id,is_current,assigned_at,ended_at").eq("is_current",true)
+          supabaseClient.from("member_team_assignments").select("id,member_id,team_id,supervisor_id,is_current,assigned_at,ended_at").eq("is_current",true),
+          supabaseClient.from("permission_grants").select("id,supervisor_id,permission_key,starts_at,expires_at,revoked_at,reason,created_at").order("created_at",{ascending:false})
         ]);
-        for (const result of [teamsRes,profilesRes,supervisorsRes,membersRes]) if (result.error) throw result.error;
-        orgData = {teams:teamsRes.data||[],profiles:profilesRes.data||[],supervisorAssignments:supervisorsRes.data||[],memberAssignments:membersRes.data||[]};
+        for (const result of [teamsRes,profilesRes,supervisorsRes,membersRes,grantsRes]) if (result.error) throw result.error;
+        orgData = {teams:teamsRes.data||[],profiles:profilesRes.data||[],supervisorAssignments:supervisorsRes.data||[],memberAssignments:membersRes.data||[],permissionGrants:grantsRes.data||[]};
         renderOrganizationData();
         return true;
       } catch (error) {
@@ -631,6 +724,8 @@
       populateSelect("supervisorSelect",activePeople("supervisor"),"Select active supervisor",p=>`${p.full_name} · ${p.email}`);
       populateSelect("memberSelect",activePeople("member"),"Select active member",p=>`${p.full_name} · ${p.member_code||p.email}`);
       renderTeamsTable(); renderSupervisorAssignments(); renderPeopleTable(); updateMemberSupervisorOptions();
+      populateSelect("grantSupervisor",activePeople("supervisor"),"Select active supervisor",p=>`${p.full_name} · ${p.email}`);
+      renderPermissionGrants();
       loadEditTeamDetails();
     }
     function renderTeamsTable() {
@@ -644,6 +739,17 @@
     function renderSupervisorAssignments() {
       const rows=orgData.supervisorAssignments.filter(a=>a.is_active).map(a=>`<tr><td>${escapeHtml(personLabel(a.supervisor_id))}</td><td>${escapeHtml(teamLabel(a.team_id))}</td><td><button class="action-btn danger" data-remove-supervisor="${escapeHtml(a.id)}">Remove</button></td></tr>`).join("");
       byId("supervisorAssignments").innerHTML=rows?`<table class="admin-table" style="min-width:420px"><thead><tr><th>Supervisor</th><th>Team</th><th>Action</th></tr></thead><tbody>${rows}</tbody></table>`:'<div class="admin-empty">No active supervisor assignments.</div>';
+    }
+    function renderPermissionGrants() {
+      const now=Date.now();
+      const rows=(orgData.permissionGrants||[]).map(g=>{
+        const supervisor=personLabel(g.supervisor_id);
+        const expired=g.expires_at && new Date(g.expires_at).getTime()<=now;
+        const active=!g.revoked_at&&!expired&&new Date(g.starts_at).getTime()<=now;
+        const status=g.revoked_at?"Revoked":expired?"Expired":active?"Active":"Scheduled";
+        return `<tr><td>${escapeHtml(supervisor)}</td><td>${escapeHtml(g.permission_key.replaceAll("_"," "))}</td><td>${escapeHtml(new Date(g.starts_at).toLocaleString())}</td><td>${g.expires_at?escapeHtml(new Date(g.expires_at).toLocaleString()):"Until revoked"}</td><td><span class="${active?'grant-active':expired||g.revoked_at?'grant-expired':''}">${status}</span></td><td>${!g.revoked_at&&!expired?`<button class="action-btn danger" data-revoke-grant="${escapeHtml(g.id)}">Revoke</button>`:"—"}</td></tr>`;
+      }).join("");
+      byId("permissionGrantTable").innerHTML=rows?`<table class="admin-table"><thead><tr><th>Supervisor</th><th>Authority</th><th>Starts</th><th>Expires</th><th>Status</th><th>Action</th></tr></thead><tbody>${rows}</tbody></table>`:'<div class="admin-empty">No delegated authority grants yet.</div>';
     }
     function renderPeopleTable() {
       const term=(byId("peopleSearch").value||"").trim().toLowerCase();
@@ -739,6 +845,29 @@
       }catch(err){showAdminMessage(err.message,"error");}finally{setButtonBusy(button,false);}
     });
 
+
+    byId("grantDuration").addEventListener("change",()=>{
+      const custom=byId("grantDuration").value==="custom";
+      byId("grantCustomExpiryField").classList.toggle("hidden",!custom);
+      byId("grantCustomExpiry").required=custom;
+    });
+    byId("grantPermissionForm").addEventListener("submit",async e=>{
+      e.preventDefault();const button=e.submitter;setButtonBusy(button,true,"Granting…");
+      try{
+        const now=new Date();let expires=null;const duration=byId("grantDuration").value;
+        if(duration==="day")expires=new Date(now.getTime()+24*60*60*1000).toISOString();
+        else if(duration==="week")expires=new Date(now.getTime()+7*24*60*60*1000).toISOString();
+        else if(duration==="custom"){const value=byId("grantCustomExpiry").value;if(!value)throw new Error("Choose an expiry date and time.");expires=new Date(value).toISOString();if(new Date(expires)<=new Date(now.getTime()+24*60*60*1000))throw new Error("A custom authority period must be longer than one day.");}
+        const {error}=await supabaseClient.rpc("admin_grant_supervisor_permission",{p_supervisor_id:byId("grantSupervisor").value,p_permission_key:byId("grantPermissionKey").value,p_starts_at:now.toISOString(),p_expires_at:expires,p_reason:byId("grantReason").value.trim()||null});
+        if(error)throw error;byId("grantPermissionForm").reset();byId("grantCustomExpiryField").classList.add("hidden");await loadOrganizationData();showAdminMessage("Supervisor authority granted successfully.","success");
+      }catch(err){showAdminMessage(err.message,"error");}finally{setButtonBusy(button,false);}
+    });
+    byId("permissionGrantTable").addEventListener("click",async e=>{
+      const button=e.target.closest("[data-revoke-grant]");if(!button)return;
+      if(!confirm("Revoke this supervisor authority immediately?"))return;setButtonBusy(button,true,"Revoking…");
+      try{const {error}=await supabaseClient.rpc("admin_revoke_supervisor_permission",{p_grant_id:button.dataset.revokeGrant,p_reason:"Revoked by Platform Administrator"});if(error)throw error;await loadOrganizationData();showAdminMessage("Authority revoked immediately.","success");}
+      catch(err){showAdminMessage(err.message,"error");}finally{setButtonBusy(button,false);}
+    });
 
     // ------------------------------------------------------------------
     // DOCTORS MODULE
@@ -1184,6 +1313,89 @@
     byId("supervisorDayOffQueue").addEventListener("click",async e=>{const btn=e.target.closest("[data-dayoff-decision]");if(!btn)return;const note=prompt("Optional review note:")||null;setButtonBusy(btn,true,"Saving…");try{const {error}=await supabaseClient.rpc("supervisor_decide_day_off_request",{p_request_id:btn.dataset.dayoffId,p_approve:btn.dataset.dayoffDecision==="approve",p_review_note:note});if(error)throw error;await loadDayOffPage();showDayOffMessage(btn.dataset.dayoffDecision==="approve"?"Day-off request approved and member notified.":"Day-off request rejected and member notified.");}catch(err){showDayOffMessage(err.message,"error");}finally{setButtonBusy(btn,false);}});
     byId("refreshDayOffQueueButton").addEventListener("click",()=>loadDayOffPage().catch(e=>showDayOffMessage(e.message,"error")));
     byId("refreshDayOffCalendarButton").addEventListener("click",()=>loadDayOffPage().catch(e=>showDayOffMessage(e.message,"error")));
+
+    // ------------------------------------------------------------------
+    // STAGE 9: REGISTRATION, DELEGATED AUTHORITY, SCHEDULE & PROFILE
+    // ------------------------------------------------------------------
+    const scheduleData={teams:[],rows:[],canManage:false};
+    function localDateInputValue(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;}
+    function showScheduleMessage(message,type="success"){const el=byId("scheduleNotice");el.textContent=message;el.className=`doctor-message show ${type}`;}
+    function showProfileMessage(message,type="success"){const el=byId("profileNotice");el.textContent=message;el.className=`doctor-message show ${type}`;}
+    function showApprovalsMessage(message,type="success"){const el=byId("approvalsNotice");el.textContent=message;el.className=`doctor-message show ${type}`;}
+    async function loadSchedulePage(){
+      const [teamsRes,scheduleRes,permissionRes]=await Promise.all([
+        supabaseClient.from("teams").select("id,name,normal_meeting_day,is_active").eq("is_active",true).order("name"),
+        supabaseClient.from("team_meeting_schedule").select("id,team_id,meeting_date,meeting_day,is_temporary,reason,created_at").order("meeting_date",{ascending:false}).limit(150),
+        currentProfile.role==="supervisor"?supabaseClient.rpc("supervisor_has_permission",{p_permission_key:"manage_meeting_schedule"}):Promise.resolve({data:currentProfile.role==="platform_admin",error:null})
+      ]);
+      if(teamsRes.error)throw teamsRes.error;if(scheduleRes.error)throw scheduleRes.error;if(permissionRes.error)throw permissionRes.error;
+      scheduleData.teams=teamsRes.data||[];scheduleData.rows=scheduleRes.data||[];scheduleData.canManage=currentProfile.role==="platform_admin"||(currentProfile.role==="supervisor"&&permissionRes.data===true);
+      const old=byId("scheduleTeam").value;byId("scheduleTeam").innerHTML='<option value="">Select team</option>'+scheduleData.teams.map(t=>`<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)}</option>`).join("");if(scheduleData.teams.some(t=>t.id===old))byId("scheduleTeam").value=old;
+      byId("scheduleForm").classList.toggle("hidden",!scheduleData.canManage);
+      byId("schedulePermissionNote").textContent=scheduleData.canManage?(currentProfile.role==="platform_admin"?"Platform Administrator access: you can manage schedules for all active teams.":"Your delegated authority is active. You can change schedules for teams you supervise until the grant expires or is revoked."):currentProfile.role==="supervisor"?"You can view your team's schedule. A Platform Administrator must grant you 'Manage weekly meeting schedule' authority before you can change it.":"You can view your team's schedule here.";
+      renderScheduleHistory();
+      if(!byId("scheduleEffectiveDate").value)byId("scheduleEffectiveDate").value=localDateInputValue();
+    }
+    function renderScheduleHistory(){
+      const dayNames=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+      const rows=scheduleData.rows.map(r=>{const team=scheduleData.teams.find(t=>t.id===r.team_id);return `<tr><td>${escapeHtml(team?.name||"Team")}</td><td>${escapeHtml(r.meeting_date)}</td><td>${escapeHtml(dayNames[r.meeting_day]||"—")}</td><td>${r.is_temporary?"Temporary override":"Standard"}</td><td>${escapeHtml(r.reason||"—")}</td></tr>`;}).join("");
+      byId("scheduleHistoryTable").innerHTML=rows?`<table class="admin-table"><thead><tr><th>Team</th><th>Effective from</th><th>Meeting day</th><th>Type</th><th>Reason</th></tr></thead><tbody>${rows}</tbody></table>`:'<div class="admin-empty">No dated meeting schedule changes have been recorded.</div>';
+    }
+    byId("scheduleForm").addEventListener("submit",async e=>{
+      e.preventDefault();if(Number(byId("scheduleMeetingDay").value)===5){showScheduleMessage("Friday is the weekly holiday and cannot be selected.","error");return;}
+      const button=e.submitter;setButtonBusy(button,true,"Saving…");
+      try{const {error}=await supabaseClient.rpc("supervisor_set_team_meeting_day",{p_team_id:byId("scheduleTeam").value,p_meeting_date:byId("scheduleEffectiveDate").value,p_meeting_day:Number(byId("scheduleMeetingDay").value),p_reason:byId("scheduleReason").value.trim()||null});if(error)throw error;byId("scheduleReason").value="";await loadSchedulePage();showScheduleMessage("Weekly meeting schedule saved.");}
+      catch(err){showScheduleMessage(err.message,"error");}finally{setButtonBusy(button,false);}
+    });
+    byId("refreshScheduleButton").addEventListener("click",()=>loadSchedulePage().catch(e=>showScheduleMessage(e.message,"error")));
+
+    async function loadMyProfile(){
+      const {data,error}=await supabaseClient.from("profiles").select("id,full_name,email,phone,address,date_of_birth,photo_path,member_code,role").eq("id",currentProfile.id).single();if(error)throw error;
+      currentProfile={...currentProfile,...data};byId("myProfileName").value=data.full_name||"";byId("myProfileEmail").value=data.email||"";byId("myProfilePhone").value=data.phone||"";byId("myProfileAddress").value=data.address||"";byId("myProfileDob").value=data.date_of_birth||"";
+      const preview=byId("myProfilePhotoPreview");if(data.photo_path){const url=supabaseClient.storage.from("medfield-profile-photos").getPublicUrl(data.photo_path).data.publicUrl;preview.innerHTML=`<img src="${escapeHtml(url)}" alt="Profile photo">`;}else preview.innerHTML="";
+    }
+    byId("myProfileForm").addEventListener("submit",async e=>{
+      e.preventDefault();const button=e.submitter;setButtonBusy(button,true,"Saving…");
+      try{
+        let photoPath=currentProfile.photo_path||null;const file=byId("myProfilePhoto").files[0];
+        if(file){if(file.size>5*1024*1024)throw new Error("Profile photo must be 5 MB or smaller.");if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw new Error("Choose a JPG, PNG or WEBP image.");const ext=file.type==="image/png"?"png":file.type==="image/webp"?"webp":"jpg";const path=`${currentProfile.id}/profile-${Date.now()}.${ext}`;const {error:uploadError}=await supabaseClient.storage.from("medfield-profile-photos").upload(path,file,{upsert:true,contentType:file.type});if(uploadError)throw uploadError;photoPath=path;}
+        const update={phone:byId("myProfilePhone").value.trim()||null,address:byId("myProfileAddress").value.trim()||null,date_of_birth:byId("myProfileDob").value||null,photo_path:photoPath};
+        const {error}=await supabaseClient.from("profiles").update(update).eq("id",currentProfile.id);if(error)throw error;
+        const newEmail=byId("myProfileEmail").value.trim();let emailMessage="";
+        if(newEmail&&newEmail.toLowerCase()!==String(currentProfile.email||"").toLowerCase()){
+          const {error:authError}=await supabaseClient.auth.updateUser({email:newEmail});if(authError)throw authError;emailMessage=" A confirmation link has been sent to the new email address; the profile email will update after confirmation.";
+        }
+        currentProfile={...currentProfile,...update};await loadMyProfile();byId("myProfilePhoto").value="";showProfileMessage("Profile details saved."+emailMessage);
+      }catch(err){showProfileMessage(err.message,"error");}finally{setButtonBusy(button,false);}
+    });
+
+    async function loadApprovalsPage(){
+      const isSupervisor=currentProfile.role==="supervisor",isAdmin=currentProfile.role==="platform_admin";
+      byId("memberRegistrationCard").classList.toggle("hidden",!isSupervisor);
+      if(isSupervisor){
+        const [teamsRes,assignRes]=await Promise.all([supabaseClient.from("teams").select("id,name,is_active").eq("is_active",true).order("name"),supabaseClient.from("supervisor_team_assignments").select("team_id").eq("supervisor_id",currentProfile.id).eq("is_active",true)]);
+        if(teamsRes.error)throw teamsRes.error;if(assignRes.error)throw assignRes.error;const allowed=new Set((assignRes.data||[]).map(x=>x.team_id));const teams=(teamsRes.data||[]).filter(t=>allowed.has(t.id));
+        byId("regTeam").innerHTML='<option value="">Select team</option>'+teams.map(t=>`<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)}</option>`).join("");if(!byId("regJoinDate").value)byId("regJoinDate").value=localDateInputValue();
+      }
+      const {data,error}=await supabaseClient.from("member_registration_requests").select("id,full_name,email,phone,member_code,address,date_of_birth,joining_date,team_id,supervisor_id,status,review_note,created_at").order("created_at",{ascending:false}).limit(200);if(error)throw error;
+      const rows=data||[];const ids=[...new Set(rows.map(r=>r.team_id))];const {data:teams,error:teamError}=ids.length?await supabaseClient.from("teams").select("id,name").in("id",ids):{data:[],error:null};if(teamError)throw teamError;
+      const teamName=id=>(teams||[]).find(t=>t.id===id)?.name||"Team";
+      byId("registrationRequestsTable").innerHTML=rows.length?`<table class="admin-table"><thead><tr><th>Submitted</th><th>Member</th><th>Member code</th><th>Team</th><th>Status</th><th>${isAdmin?"Admin action":"Review"}</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${escapeHtml(new Date(r.created_at).toLocaleDateString())}</td><td><strong>${escapeHtml(r.full_name)}</strong><div>${escapeHtml(r.email)}</div><small>${escapeHtml(r.phone||"")}</small></td><td>${escapeHtml(r.member_code)}</td><td>${escapeHtml(teamName(r.team_id))}</td><td><span class="status-tag ${r.status==='approved'?'active':r.status==='rejected'?'suspended':'pending'}">${escapeHtml(r.status)}</span>${r.review_note?`<div>${escapeHtml(r.review_note)}</div>`:""}</td><td>${isAdmin&&r.status==='pending'?`<input class="inline-select" style="max-width:230px" data-auth-user-for="${escapeHtml(r.id)}" placeholder="Auth user UUID"><button class="action-btn" data-approve-registration="${escapeHtml(r.id)}">Approve</button> <button class="action-btn danger" data-reject-registration="${escapeHtml(r.id)}">Reject</button>`:escapeHtml(r.status==='pending'?'Awaiting administrator review':'Reviewed')}</td></tr>`).join("")}</tbody></table>`:'<div class="admin-empty">No member registration requests yet.</div>';
+    }
+    byId("memberRegistrationForm").addEventListener("submit",async e=>{
+      e.preventDefault();const button=e.submitter;setButtonBusy(button,true,"Submitting…");
+      try{const {error}=await supabaseClient.rpc("supervisor_submit_member_registration",{p_full_name:byId("regFullName").value.trim(),p_email:byId("regEmail").value.trim(),p_phone:byId("regPhone").value.trim()||null,p_member_code:byId("regMemberCode").value.trim(),p_address:byId("regAddress").value.trim()||null,p_date_of_birth:byId("regDob").value||null,p_joining_date:byId("regJoinDate").value||localDateInputValue(),p_team_id:byId("regTeam").value});if(error)throw error;byId("memberRegistrationForm").reset();byId("regJoinDate").value=localDateInputValue();await loadApprovalsPage();showApprovalsMessage("Member registration submitted for Platform Administrator approval.");}
+      catch(err){showApprovalsMessage(err.message,"error");}finally{setButtonBusy(button,false);}
+    });
+    byId("registrationRequestsTable").addEventListener("click",async e=>{
+      const approve=e.target.closest("[data-approve-registration]"),reject=e.target.closest("[data-reject-registration]");if(!approve&&!reject)return;const button=approve||reject;setButtonBusy(button,true,"Saving…");
+      try{if(approve){const id=approve.dataset.approveRegistration;const authId=byId("registrationRequestsTable").querySelector(`[data-auth-user-for="${id}"]`)?.value.trim();if(!authId)throw new Error("Enter the matching Supabase Auth user UUID. Create the Auth user first in Supabase Dashboard → Authentication → Users.");const {error}=await supabaseClient.rpc("admin_approve_member_registration",{p_request_id:id,p_auth_user_id:authId});if(error)throw error;}
+        else{const note=prompt("Optional reason for rejecting this registration:")||null;const {error}=await supabaseClient.rpc("admin_reject_member_registration",{p_request_id:reject.dataset.rejectRegistration,p_review_note:note});if(error)throw error;}
+        await loadApprovalsPage();showApprovalsMessage(approve?"Registration approved. The active member profile and team assignment have been created.":"Registration rejected and supervisor notified.");
+      }catch(err){showApprovalsMessage(err.message,"error");}finally{setButtonBusy(button,false);}
+    });
+    byId("refreshApprovalsButton").addEventListener("click",()=>loadApprovalsPage().catch(e=>showApprovalsMessage(e.message,"error")));
+    document.getElementById("approvalsManagementPage").addEventListener("click",e=>{const b=e.target.closest("[data-open-page]");if(b)document.querySelector(`[data-page="${b.dataset.openPage}"]`)?.click();});
 
     // ------------------------------------------------------------------
     // STAGE 8: NOTIFICATIONS, LIVE DASHBOARD & ANALYTICS
