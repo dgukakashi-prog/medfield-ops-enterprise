@@ -46,7 +46,7 @@
     @media(max-width:850px){.approval-links{display:grid}.approval-links button{width:100%}}
 
 
-    .doctor-wrap{display:grid;gap:18px}.doctor-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.doctor-stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px}.doctor-stat small{display:block;color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase}.doctor-stat strong{display:block;font-size:24px;margin-top:5px}.doctor-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.doctor-card{background:#fff;border:1px solid var(--line);border-radius:13px;padding:19px;min-width:0}.doctor-card h2{font-size:16px;margin:0 0 5px}.doctor-card .hint{font-size:12px;color:var(--muted);margin:0 0 14px}.doctor-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}.doctor-form .wide{grid-column:1/-1}.doctor-form label{margin:0 0 5px}.doctor-form input,.doctor-form select,.doctor-form textarea{width:100%;padding:10px 11px;border:1px solid #d9e2ea;border-radius:8px;background:#fff;color:var(--ink);font:inherit;font-size:13px}.doctor-form select[multiple]{min-height:100px}.doctor-form textarea{min-height:64px;resize:vertical}.doctor-message{padding:10px 12px;border-radius:8px;font-size:12px;margin:0 0 12px;display:none}.doctor-message.show{display:block}.doctor-message.error{background:#fff0ef;color:#a52b23;border:1px solid #ffd8d4}.doctor-message.success{background:#e8f7f1;color:#08734f;border:1px solid #c9ebdd}.doctor-toolbar{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.doctor-toolbar input{max-width:320px;padding:9px 11px;border:1px solid #d9e2ea;border-radius:8px;font:inherit;font-size:13px}.doctor-note{padding:10px 12px;background:#f5f8fb;border:1px solid #e4eaf0;border-radius:9px;color:#607286;font-size:12px;margin-top:12px}
+    .doctor-wrap{display:grid;gap:18px}.doctor-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}.doctor-stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px}.doctor-stat small{display:block;color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase}.doctor-stat strong{display:block;font-size:24px;margin-top:5px}.doctor-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.doctor-card{background:#fff;border:1px solid var(--line);border-radius:13px;padding:19px;min-width:0}.doctor-card h2{font-size:16px;margin:0 0 5px}.doctor-card .hint{font-size:12px;color:var(--muted);margin:0 0 14px}.doctor-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}.doctor-form .wide{grid-column:1/-1}.doctor-form label{margin:0 0 5px}.doctor-form input,.doctor-form select,.doctor-form textarea{width:100%;padding:10px 11px;border:1px solid #d9e2ea;border-radius:8px;background:#fff;color:var(--ink);font:inherit;font-size:13px}.doctor-form select[multiple]{min-height:100px}.doctor-form textarea{min-height:64px;resize:vertical}.doctor-message{padding:10px 12px;border-radius:8px;font-size:12px;margin:0 0 12px;display:none}.doctor-message.show{display:block}.doctor-message.error{background:#fff0ef;color:#a52b23;border:1px solid #ffd8d4}.doctor-message.success{background:#e8f7f1;color:#08734f;border:1px solid #c9ebdd}.doctor-toolbar{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.doctor-toolbar input{max-width:320px;padding:9px 11px;border:1px solid #d9e2ea;border-radius:8px;font:inherit;font-size:13px}.doctor-note{padding:10px 12px;background:#f5f8fb;border:1px solid #e4eaf0;border-radius:9px;color:#607286;font-size:12px;margin-top:12px}
 
     @media(max-width:950px){.grid{grid-template-columns:repeat(2,1fr)}.shell{grid-template-columns:210px 1fr}.content{padding:26px 22px}}
     @media(max-width:680px){.doctor-stats{grid-template-columns:repeat(2,1fr)}.doctor-grid{grid-template-columns:1fr}.doctor-form{grid-template-columns:1fr}.loginpage{grid-template-columns:1fr}.loginvisual{display:none}.shell{display:block}aside{padding:12px 14px;gap:12px}.brand{padding:0}.brand small,.navlabel,.sidefoot{display:none}nav{display:flex;overflow:auto}.navitem{white-space:nowrap;padding:9px}.navitem .ico{display:none}.topbar{height:64px;padding:0 16px}.content{padding:22px 15px}.grid{gap:10px}.card{padding:15px}.metric-value{font-size:23px}.usertext{display:none}.heading{display:block}.heading .pill{margin-top:12px}}
@@ -100,7 +100,7 @@
             <div class="card"><div class="metric-label">WORKSPACE</div><div class="metric-value">Medfield</div><div class="metric-note">Enterprise operations</div></div>
             <div class="card"><div class="metric-label">CONNECTION</div><div class="metric-value" id="connectionMetric">Online</div><div class="metric-note">Supabase authentication</div></div>
           </div>
-          <div class="section"><div class="sectionhead"><h2>Getting started</h2></div><div class="panel"><div class="notice"><div class="noticeicon">✓</div><div><strong>Your secure sign-in is working</strong><p>This is the first frontend foundation. The next development stages will connect each workspace module to its database workflows, permissions and live operational data.</p></div></div></div></div>
+          <div class="section"><div class="sectionhead"><h2>Getting started</h2></div><div class="panel"><div class="notice"><div class="noticeicon">✓</div><div><strong>Your secure sign-in is working</strong><p>Your Medfield workspace is connected. Use the navigation to manage field activity, team schedules, approvals, inventory and performance.</p></div></div></div></div>
           <div class="section"><div class="sectionhead"><h2>Live operations</h2><button class="action-btn secondary" id="refreshDashboardButton" type="button">Refresh dashboard</button></div>
             <div class="stage8-grid">
               <div class="stage8-stat"><small>Doctor visits · 30 days</small><strong id="dashDoctorVisits">—</strong><span>Includes approved double-visit credits</span></div>
@@ -338,6 +338,7 @@
           <div class="doctor-wrap">
             <div class="doctor-stats">
               <div class="doctor-stat"><small>Doctor target / day</small><strong>12</strong></div>
+              <div class="doctor-stat" id="memberWeeklyTargetCard"><small>Weekly doctor visits</small><strong id="memberWeeklyProgress">—</strong><span id="memberWeeklyTargetNote">Saturday–Thursday work week</span></div>
               <div class="doctor-stat"><small>Report date</small><strong id="visitDateLabel">—</strong></div>
               <div class="doctor-stat"><small>Doctor visits</small><strong id="visitDoctorCount">—</strong></div>
               <div class="doctor-stat"><small>Pharmacy visits</small><strong id="visitPharmacyCount">—</strong></div>
@@ -1171,6 +1172,35 @@
     function clearVisitsMessage(){const el=byId("visitsNotice");el.textContent="";el.className="doctor-message";}
     function showVisitsMessage(message,type="success"){const el=byId("visitsNotice");el.textContent=message;el.className=`doctor-message show ${type}`;}
     function renderVisitCounts(){const doctors=visitData.visits.filter(v=>v.visit_type==="doctor").length+Number(visitData.report?.credited_doctor_visits||0);const pharmacies=visitData.visits.filter(v=>v.visit_type==="pharmacy").length;byId("visitDoctorCount").textContent=doctors;byId("visitPharmacyCount").textContent=pharmacies;}
+    function localDateISO(date){const y=date.getFullYear(),m=String(date.getMonth()+1).padStart(2,"0"),d=String(date.getDate()).padStart(2,"0");return `${y}-${m}-${d}`;}
+    async function loadMemberWeeklyTarget(){
+      const card=byId("memberWeeklyTargetCard");
+      if(currentProfile?.role!=="member"){card.classList.add("hidden");return;}
+      card.classList.remove("hidden");
+      const today=new Date();today.setHours(0,0,0,0);
+      const weekStart=new Date(today);weekStart.setDate(weekStart.getDate()-((weekStart.getDay()+1)%7));
+      const weekEnd=new Date(weekStart);weekEnd.setDate(weekEnd.getDate()+7);
+      const from=localDateISO(weekStart),to=localDateISO(weekEnd);
+      byId("memberWeeklyProgress").textContent="…";
+      byId("memberWeeklyTargetNote").textContent=`Week of ${from} · Saturday–Thursday field cycle`;
+      try{
+        const [targetRes,reportsRes]=await Promise.all([
+          supabaseClient.rpc("member_weekly_doctor_target",{p_member_id:currentProfile.id,p_week_start:from}),
+          supabaseClient.from("daily_reports").select("id,credited_doctor_visits").eq("member_id",currentProfile.id).gte("visit_date",from).lt("visit_date",to)
+        ]);
+        if(targetRes.error)throw targetRes.error;if(reportsRes.error)throw reportsRes.error;
+        const reports=reportsRes.data||[],ids=reports.map(r=>r.id);
+        let doctorVisits=0;
+        if(ids.length){
+          const {data:visits,error}=await supabaseClient.from("visits").select("daily_report_id,visit_type").in("daily_report_id",ids);
+          if(error)throw error;doctorVisits=(visits||[]).filter(v=>v.visit_type==="doctor").length;
+        }
+        doctorVisits+=reports.reduce((sum,r)=>sum+Number(r.credited_doctor_visits||0),0);
+        const target=Number(targetRes.data??60);
+        byId("memberWeeklyProgress").textContent=target>0?`${doctorVisits} / ${target}`:`${doctorVisits} visits`;
+        byId("memberWeeklyTargetNote").textContent=target<60?`Adjusted weekly target · ${target} doctors`:`Weekly target · ${target} doctors`;
+      }catch(err){byId("memberWeeklyProgress").textContent="—";byId("memberWeeklyTargetNote").textContent="Weekly target could not be loaded";console.warn("Weekly target load failed:",err);}
+    }
     function renderVisitRows(){
       const rows=visitData.visits.map(v=>{const editable=(Date.now()-new Date(v.created_at).getTime())<=600000;return `<tr><td>${escapeHtml(v.visit_type)}</td><td>${escapeHtml(v.doctor_name_snapshot||v.pharmacy_name||"—")}</td><td>${escapeHtml(v.specialty_snapshot||"—")}</td><td>${escapeHtml(visitData.locations.find(x=>x.id===v.location_id)?.name||"—")}</td><td>${escapeHtml(v.notes||"—")}</td><td>${editable?`<button class="action-btn secondary" data-correct-visit="${escapeHtml(v.id)}" data-current-notes="${escapeHtml(v.notes||"")}">Correct visit</button>`:'—'}</td></tr>`;}).join("");
       const credit=Number(visitData.report?.credited_doctor_visits||0);const creditRow=credit?`<tr><td>Double Visit credit</td><td>Additional doctor visits</td><td>—</td><td>—</td><td>${credit} credited after supervisor approval</td><td>—</td></tr>`:"";
@@ -1195,6 +1225,7 @@
           const {data:assignment,error:assignmentError}=await supabaseClient.from("member_team_assignments").select("team_id").eq("member_id",currentProfile.id).eq("is_current",true).maybeSingle();if(assignmentError)throw assignmentError;
           if(assignment?.team_id){const {data:members,error:membersError}=await supabaseClient.from("member_team_assignments").select("member_id").eq("team_id",assignment.team_id).eq("is_current",true);if(membersError)throw membersError;const memberIds=(members||[]).map(x=>x.member_id).filter(id=>id!==currentProfile.id);const {data:people,error:peopleError}=memberIds.length?await supabaseClient.from("profiles").select("id,full_name,member_code").in("id",memberIds):{data:[],error:null};if(peopleError)throw peopleError;visitData.teamMembers=people||[];}
           byId("exceptionOtherMember").innerHTML='<option value="">Select member</option>'+visitData.teamMembers.map(p=>`<option value="${escapeHtml(p.id)}">${escapeHtml(p.full_name)}${p.member_code?' · '+escapeHtml(p.member_code):''}</option>`).join("");
+          await loadMemberWeeklyTarget();
           byId("exceptionDate").value=todayISO();byId("lateEntryDate").max=new Date(Date.now()-2*86400000).toISOString().slice(0,10);byId("exceptionType").dispatchEvent(new Event("change"));await loadMemberExceptionHistory();
         }
         byId("visitDoctor").innerHTML='<option value="">Select doctor</option>'+visitData.doctors.map(d=>`<option value="${escapeHtml(d.id)}" data-specialty="${escapeHtml(d.specialty||"")}">${escapeHtml(d.full_name)}</option>`).join("");
