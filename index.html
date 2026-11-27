@@ -335,7 +335,7 @@
               <div id="memberInventoryTable" class="admin-table-wrap"><div class="admin-empty">Loading inventory…</div></div>
             </section>
             <section class="doctor-card" id="inventoryHistoryCard">
-              <div class="doctor-toolbar"><div><h2>Inventory transaction history</h2><p class="hint" style="margin:4px 0 0">Receipts, adjustments and member collections are retained for audit.</p></div></div>
+              <div class="doctor-toolbar"><div><h2>Inventory transaction history</h2><p class="hint" style="margin:4px 0 0">Complete transaction history visible to your account, ordered newest first.</p></div></div>
               <div id="inventoryHistoryTable" class="admin-table-wrap"><div class="admin-empty">Loading transactions…</div></div>
             </section>
           </div>
@@ -708,15 +708,16 @@
       if (!supabaseClient || currentProfile?.role !== "platform_admin") return;
       ["teamsTable","peopleTable","supervisorAssignments"].forEach(id => byId(id).innerHTML = '<div class="admin-empty">Loading…</div>');
       try {
-        const [teamsRes, profilesRes, supervisorsRes, membersRes, grantsRes] = await Promise.all([
-          supabaseClient.from("teams").select("id,name,description,normal_meeting_day,is_active,created_at,updated_at").order("name"),
-          supabaseClient.from("profiles").select("id,role,status,full_name,email,phone,member_code,address,date_of_birth,photo_path,joining_date,created_at").order("full_name"),
-          supabaseClient.from("supervisor_team_assignments").select("id,supervisor_id,team_id,is_active,assigned_at,ended_at").order("assigned_at",{ascending:false}),
-          supabaseClient.from("member_team_assignments").select("id,member_id,team_id,supervisor_id,is_current,assigned_at,ended_at").eq("is_current",true),
-          supabaseClient.from("permission_grants").select("id,supervisor_id,permission_key,starts_at,expires_at,revoked_at,reason,created_at").order("created_at",{ascending:false})
+        // Load every RLS-visible organization record in stable pages. Supabase's default
+        // response cap must never silently truncate people, teams or assignment history.
+        const [teams, profiles, supervisorAssignments, memberAssignments, permissionGrants] = await Promise.all([
+          fetchAllStage8Rows(()=>supabaseClient.from("teams").select("id,name,description,normal_meeting_day,is_active,created_at,updated_at").order("name").order("id")),
+          fetchAllStage8Rows(()=>supabaseClient.from("profiles").select("id,role,status,full_name,email,phone,member_code,address,date_of_birth,photo_path,joining_date,created_at").order("full_name").order("id")),
+          fetchAllStage8Rows(()=>supabaseClient.from("supervisor_team_assignments").select("id,supervisor_id,team_id,is_active,assigned_at,ended_at").order("assigned_at",{ascending:false}).order("id",{ascending:false})),
+          fetchAllStage8Rows(()=>supabaseClient.from("member_team_assignments").select("id,member_id,team_id,supervisor_id,is_current,assigned_at,ended_at").eq("is_current",true).order("assigned_at",{ascending:false}).order("id",{ascending:false})),
+          fetchAllStage8Rows(()=>supabaseClient.from("permission_grants").select("id,supervisor_id,permission_key,starts_at,expires_at,revoked_at,reason,created_at").order("created_at",{ascending:false}).order("id",{ascending:false}))
         ]);
-        for (const result of [teamsRes,profilesRes,supervisorsRes,membersRes,grantsRes]) if (result.error) throw result.error;
-        orgData = {teams:teamsRes.data||[],profiles:profilesRes.data||[],supervisorAssignments:supervisorsRes.data||[],memberAssignments:membersRes.data||[],permissionGrants:grantsRes.data||[]};
+        orgData = {teams,profiles,supervisorAssignments,memberAssignments,permissionGrants};
         renderOrganizationData();
         return true;
       } catch (error) {
@@ -906,22 +907,16 @@
       const role=currentProfile.role;
       ["doctorDirectoryTable","doctorPendingTable","doctorAssignmentsTable"].forEach(id=>byId(id).innerHTML='<div class="admin-empty">Loading…</div>');
       try{
-        const [doctorsRes,locationsRes,classRes,doctorLocRes,profilesRes]=await Promise.all([
-          supabaseClient.from("doctors").select("id,full_name,specialty,classification_id,notes,status,created_by,approved_by,created_at").order("full_name"),
-          supabaseClient.from("locations").select("id,name,address,is_active").order("name"),
-          supabaseClient.from("doctor_classifications").select("id,name,is_active").order("name"),
-          supabaseClient.from("doctor_locations").select("doctor_id,location_id"),
-          supabaseClient.from("profiles").select("id,full_name,email,member_code,role,status").eq("role","member").eq("status","active").order("full_name")
+        // All catalogue and membership lists are paged to completion, not just assignment history.
+        const [doctors,locations,classifications,doctorLocations,profiles,assignmentRows]=await Promise.all([
+          fetchAllStage8Rows(()=>supabaseClient.from("doctors").select("id,full_name,specialty,classification_id,notes,status,created_by,approved_by,created_at").order("full_name").order("id")),
+          fetchAllStage8Rows(()=>supabaseClient.from("locations").select("id,name,address,is_active").order("name").order("id")),
+          fetchAllStage8Rows(()=>supabaseClient.from("doctor_classifications").select("id,name,is_active").order("name").order("id")),
+          fetchAllStage8Rows(()=>supabaseClient.from("doctor_locations").select("doctor_id,location_id").order("doctor_id").order("location_id")),
+          fetchAllStage8Rows(()=>supabaseClient.from("profiles").select("id,full_name,email,member_code,role,status").eq("role","member").eq("status","active").order("full_name").order("id")),
+          fetchAllStage8Rows(()=>supabaseClient.from("doctor_assignments").select("id,doctor_id,member_id,assigned_at,removed_at").order("assigned_at",{ascending:false}).order("id",{ascending:false}))
         ]);
-        for(const r of [doctorsRes,locationsRes,classRes,doctorLocRes,profilesRes])if(r.error)throw r.error;
-        // Fetch the complete RLS-visible assignment history in stable pages; a fixed 1,000-row limit
-        // would silently hide older assignment records as the organization grows.
-        const assignmentRows=[];const pageSize=1000;
-        for(let offset=0;;offset+=pageSize){
-          const {data,error}=await supabaseClient.from("doctor_assignments").select("id,doctor_id,member_id,assigned_at,removed_at").order("assigned_at",{ascending:false}).order("id",{ascending:false}).range(offset,offset+pageSize-1);
-          if(error)throw error;const page=data||[];assignmentRows.push(...page);if(page.length<pageSize)break;
-        }
-        let members=profilesRes.data||[];
+        let members=profiles||[];
         // The profiles SELECT policy already scopes supervisors to their personally assigned members and every team they actively supervise.
         // Keep that complete RLS-approved set so multi-team supervisors can assign doctors across all supervised teams.
         if(role!=="platform_admin"&&role!=="supervisor"){
@@ -929,7 +924,7 @@
         }
         const allowedMemberIds=new Set(members.map(m=>m.id));
         const visibleAssignments=assignmentRows.filter(a=>allowedMemberIds.has(a.member_id));
-        doctorData={doctors:doctorsRes.data||[],locations:locationsRes.data||[],classifications:classRes.data||[],doctorLocations:doctorLocRes.data||[],assignments:visibleAssignments,members};
+        doctorData={doctors,locations,classifications,doctorLocations,assignments:visibleAssignments,members};
         renderDoctorsData();
         return true;
       }catch(err){
@@ -1160,21 +1155,20 @@
       byId("memberInventoryTable").innerHTML=invRows.length?`<table class="admin-table"><thead><tr><th>Sample product</th><th>Current quantity</th></tr></thead><tbody>${invRows.map(x=>`<tr><td>${escapeHtml(x.name)}</td><td><strong>${x.quantity.toLocaleString()}</strong></td></tr>`).join("")}</tbody></table>`:'<div class="admin-empty">No sample inventory recorded yet.</div>';
       if(!isMember){
         const names=new Map(inventoryData.products.map(p=>[p.id,p.name]));
-        const hist=inventoryData.transactions.slice(0,100).map(t=>`<tr><td>${new Date(t.created_at).toLocaleString()}</td><td>${escapeHtml(names.get(t.product_id)||"Unknown product")}</td><td>${escapeHtml(String(t.transaction_type).replaceAll("_"," "))}</td><td>${Number(t.central_quantity_delta)>0?"+":""}${Number(t.central_quantity_delta)}</td><td>${escapeHtml(t.member_id||"—")}</td><td>${escapeHtml(t.reason||"—")}</td></tr>`).join("");
+        const hist=inventoryData.transactions.map(t=>`<tr><td>${new Date(t.created_at).toLocaleString()}</td><td>${escapeHtml(names.get(t.product_id)||"Unknown product")}</td><td>${escapeHtml(String(t.transaction_type).replaceAll("_"," "))}</td><td>${Number(t.central_quantity_delta)>0?"+":""}${Number(t.central_quantity_delta)}</td><td>${escapeHtml(t.member_id||"—")}</td><td>${escapeHtml(t.reason||"—")}</td></tr>`).join("");
         byId("inventoryHistoryTable").innerHTML=hist?`<table class="admin-table"><thead><tr><th>Date</th><th>Product</th><th>Type</th><th>Central change</th><th>Member ID</th><th>Reason</th></tr></thead><tbody>${hist}</tbody></table>`:'<div class="admin-empty">No inventory transactions yet.</div>';
       }
     }
     async function loadInventoryData(){
       if(!supabaseClient||!currentProfile)return;
       try{
-        const [productsRows,centralRows,ledgerRows,transactionsRes]=await Promise.all([
+        const [productsRows,centralRows,ledgerRows,transactions]=await Promise.all([
           fetchAllStage8Rows(()=>supabaseClient.from("sample_products").select("id,name,is_active").eq("is_active",true).order("name").order("id")),
           fetchAllStage8Rows(()=>supabaseClient.from("central_stock").select("product_id,quantity,minimum_quantity,updated_at").order("product_id")),
           fetchAllStage8Rows(()=>supabaseClient.from("member_inventory_ledger").select("member_id,product_id,quantity_delta,transaction_id,created_at").order("created_at").order("id")),
-          currentProfile.role==="member"?Promise.resolve({data:[],error:null}):supabaseClient.from("inventory_transactions").select("id,transaction_type,product_id,quantity,central_quantity_delta,member_id,reason,created_at").order("created_at",{ascending:false}).limit(100)
+          currentProfile.role==="member"?Promise.resolve([]):fetchAllStage8Rows(()=>supabaseClient.from("inventory_transactions").select("id,transaction_type,product_id,quantity,central_quantity_delta,member_id,reason,created_at").order("created_at",{ascending:false}).order("id",{ascending:false}))
         ]);
-        if(transactionsRes.error)throw transactionsRes.error;
-        inventoryData={products:productsRows||[],central:centralRows||[],ledger:(ledgerRows||[]).filter(x=>x.member_id===currentProfile.id),transactions:transactionsRes.data||[]};
+        inventoryData={products:productsRows||[],central:centralRows||[],ledger:(ledgerRows||[]).filter(x=>x.member_id===currentProfile.id),transactions:transactions||[]};
         renderInventoryData();
       }catch(err){showInventoryMessage(`Could not load inventory: ${err.message}`,"error");}
     }
@@ -1262,14 +1256,14 @@
       try{
         const [targetRes,reportsRes]=await Promise.all([
           supabaseClient.rpc("member_weekly_doctor_target",{p_member_id:currentProfile.id,p_week_start:from}),
-          supabaseClient.from("daily_reports").select("id,credited_doctor_visits").eq("member_id",currentProfile.id).gte("visit_date",from).lt("visit_date",to)
+          fetchAllStage8Rows(()=>supabaseClient.from("daily_reports").select("id,credited_doctor_visits").eq("member_id",currentProfile.id).gte("visit_date",from).lt("visit_date",to).order("visit_date").order("id"))
         ]);
-        if(targetRes.error)throw targetRes.error;if(reportsRes.error)throw reportsRes.error;
-        const reports=reportsRes.data||[],ids=reports.map(r=>r.id);
+        if(targetRes.error)throw targetRes.error;
+        const reports=reportsRes||[],ids=reports.map(r=>r.id);
         let doctorVisits=0;
         if(ids.length){
-          const {data:visits,error}=await supabaseClient.from("visits").select("daily_report_id,visit_type").in("daily_report_id",ids);
-          if(error)throw error;doctorVisits=(visits||[]).filter(v=>v.visit_type==="doctor").length;
+          const visits=await fetchAllStage8Rows(()=>supabaseClient.from("visits").select("daily_report_id,visit_type").in("daily_report_id",ids).order("daily_report_id").order("id"));
+          doctorVisits=(visits||[]).filter(v=>v.visit_type==="doctor").length;
         }
         doctorVisits+=reports.reduce((sum,r)=>sum+Number(r.credited_doctor_visits||0),0);
         const target=Number(targetRes.data??60);
@@ -1290,16 +1284,15 @@
       byId("memberExceptionsCard").classList.toggle("hidden",!isMember);
       byId("supervisorReportsCard").classList.toggle("hidden",isMember);
       try{
-        const [docRes,locRes,prodRes]=await Promise.all([
-          supabaseClient.from("doctors").select("id,full_name,specialty,status").eq("status","active").order("full_name"),
-          supabaseClient.from("locations").select("id,name,is_active").eq("is_active",true).order("name"),
-          supabaseClient.from("sample_products").select("id,name").eq("is_active",true).order("name")
+        const [doctors,locations,products]=await Promise.all([
+          fetchAllStage8Rows(()=>supabaseClient.from("doctors").select("id,full_name,specialty,status").eq("status","active").order("full_name").order("id")),
+          fetchAllStage8Rows(()=>supabaseClient.from("locations").select("id,name,is_active").eq("is_active",true).order("name").order("id")),
+          fetchAllStage8Rows(()=>supabaseClient.from("sample_products").select("id,name").eq("is_active",true).order("name").order("id"))
         ]);
-        if(docRes.error)throw docRes.error;if(locRes.error)throw locRes.error;if(prodRes.error)throw prodRes.error;
-        visitData.doctors=docRes.data||[];visitData.locations=locRes.data||[];visitData.products=prodRes.data||[];
+        visitData.doctors=doctors||[];visitData.locations=locations||[];visitData.products=products||[];
         if(isMember){
           const {data:assignment,error:assignmentError}=await supabaseClient.from("member_team_assignments").select("team_id").eq("member_id",currentProfile.id).eq("is_current",true).maybeSingle();if(assignmentError)throw assignmentError;
-          if(assignment?.team_id){const {data:members,error:membersError}=await supabaseClient.from("member_team_assignments").select("member_id").eq("team_id",assignment.team_id).eq("is_current",true);if(membersError)throw membersError;const memberIds=(members||[]).map(x=>x.member_id).filter(id=>id!==currentProfile.id);const {data:people,error:peopleError}=memberIds.length?await supabaseClient.from("profiles").select("id,full_name,member_code").in("id",memberIds):{data:[],error:null};if(peopleError)throw peopleError;visitData.teamMembers=people||[];}
+          if(assignment?.team_id){const members=await fetchAllStage8Rows(()=>supabaseClient.from("member_team_assignments").select("member_id").eq("team_id",assignment.team_id).eq("is_current",true).order("member_id"));const memberIds=(members||[]).map(x=>x.member_id).filter(id=>id!==currentProfile.id);const people=memberIds.length?await fetchAllStage8Rows(()=>supabaseClient.from("profiles").select("id,full_name,member_code").in("id",memberIds).order("id")):[];visitData.teamMembers=people||[];}
           byId("exceptionOtherMember").innerHTML='<option value="">Select member</option>'+visitData.teamMembers.map(p=>`<option value="${escapeHtml(p.id)}">${escapeHtml(p.full_name)}${p.member_code?' · '+escapeHtml(p.member_code):''}</option>`).join("");
           await loadMemberWeeklyTarget();
           byId("exceptionDate").value=todayISO();byId("lateEntryDate").max=new Date(Date.now()-2*86400000).toISOString().slice(0,10);byId("exceptionType").dispatchEvent(new Event("change"));await loadMemberExceptionHistory();
@@ -1354,11 +1347,11 @@
     });
 
     async function loadMemberExceptionHistory(){
-      const [exRes,lateRes]=await Promise.all([
-        supabaseClient.from("member_day_exceptions").select("id,exception_date,exception_type,status,review_note,created_at").eq("member_id",currentProfile.id).order("exception_date",{ascending:false}).limit(30),
-        supabaseClient.from("late_entry_requests").select("id,requested_date,reason,status,review_note,created_at").eq("member_id",currentProfile.id).order("requested_date",{ascending:false}).limit(30)
-      ]);if(exRes.error)throw exRes.error;if(lateRes.error)throw lateRes.error;
-      const rows=[...(exRes.data||[]).map(x=>({...x,kind:x.exception_type.replaceAll("_"," "),date:x.exception_date})),...(lateRes.data||[]).map(x=>({...x,kind:"late entry",date:x.requested_date}))].sort((a,b)=>b.date.localeCompare(a.date));
+      const [exceptions,lateRequests]=await Promise.all([
+        fetchAllStage8Rows(()=>supabaseClient.from("member_day_exceptions").select("id,exception_date,exception_type,status,review_note,created_at").eq("member_id",currentProfile.id).order("exception_date",{ascending:false}).order("id",{ascending:false})),
+        fetchAllStage8Rows(()=>supabaseClient.from("late_entry_requests").select("id,requested_date,reason,status,review_note,created_at").eq("member_id",currentProfile.id).order("requested_date",{ascending:false}).order("id",{ascending:false}))
+      ]);
+      const rows=[...(exceptions||[]).map(x=>({...x,kind:x.exception_type.replaceAll("_"," "),date:x.exception_date})),...(lateRequests||[]).map(x=>({...x,kind:"late entry",date:x.requested_date}))].sort((a,b)=>b.date.localeCompare(a.date)||String(b.created_at).localeCompare(String(a.created_at)));
       byId("memberExceptionHistory").innerHTML=rows.length?`<table class="admin-table"><thead><tr><th>Date</th><th>Request</th><th>Status</th><th>Review note</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${escapeHtml(x.date)}</td><td>${escapeHtml(x.kind)}</td><td><span class="status-tag ${x.status==='approved'?'active':x.status==='rejected'?'suspended':'pending'}">${escapeHtml(x.status)}</span></td><td>${escapeHtml(x.review_note||"—")}</td></tr>`).join("")}</tbody></table>`:'<div class="admin-empty">No attendance or late-entry requests yet.</div>';
     }
     async function loadSupervisorExceptionQueue(){
@@ -1367,8 +1360,10 @@
         fetchAllStage8Rows(()=>supabaseClient.from("member_day_exceptions").select("id,member_id,exception_date,exception_type,other_member_id,doctors_visited,reason,status,created_at").eq("status","pending").order("created_at",{ascending:true}).order("id",{ascending:true}))
       ]);
       const all=[...(lateRes||[]).map(x=>({...x,kind:"late entry",date:x.requested_date})),...(exRes||[]).map(x=>({...x,kind:x.exception_type.replaceAll("_"," "),date:x.exception_date}))];
-      const ids=[...new Set(all.flatMap(x=>[x.member_id,x.other_member_id].filter(Boolean)))];const {data:people,error}=ids.length?await supabaseClient.from("profiles").select("id,full_name,member_code").in("id",ids):{data:[],error:null};if(error)throw error;
-      const name=id=>{const p=(people||[]).find(x=>x.id===id);return p?.full_name||"Member";};
+      all.sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at)));
+      const people=await fetchAllStage8Rows(()=>supabaseClient.from("profiles").select("id,full_name,member_code").order("id"));
+      const peopleMap=new Map((people||[]).map(p=>[p.id,p]));
+      const name=id=>peopleMap.get(id)?.full_name||"Member";
       byId("supervisorExceptionQueue").innerHTML=all.length?`<table class="admin-table"><thead><tr><th>Date</th><th>Member</th><th>Request</th><th>Details</th><th>Decision</th></tr></thead><tbody>${all.map(x=>`<tr><td>${escapeHtml(x.date)}</td><td>${escapeHtml(name(x.member_id))}</td><td>${escapeHtml(x.kind)}</td><td>${escapeHtml(x.reason|| (x.other_member_id?`Other: ${name(x.other_member_id)} · Doctors: ${x.doctors_visited}`:"—"))}</td><td><button class="action-btn" data-approve-request="${escapeHtml(x.id)}" data-request-kind="${x.kind==='late entry'?'late':'exception'}" data-approve="true">Approve</button> <button class="action-btn danger" data-approve-request="${escapeHtml(x.id)}" data-request-kind="${x.kind==='late entry'?'late':'exception'}" data-approve="false">Reject</button></td></tr>`).join("")}</tbody></table>`:'<div class="admin-empty">No pending attendance or late-entry approvals.</div>';
     }
     byId("exceptionType").addEventListener("change",()=>{const isDouble=byId("exceptionType").value==="double_visit";byId("exceptionOtherMemberField").classList.toggle("hidden",!isDouble);byId("exceptionDoctorCountField").classList.toggle("hidden",!isDouble);byId("exceptionOtherMember").required=isDouble;byId("exceptionDoctorCount").required=isDouble;});
@@ -1399,11 +1394,11 @@
       byId("dayOffCalendarTitle").textContent=isMember?"My day-off requests": "Approved day-off calendar & request history";
       byId("dayOffDate").min=todayLocal();
       const rows=await fetchAllStage8Rows(()=>supabaseClient.from("day_off_requests").select("id,member_id,team_id,supervisor_id,request_date,leave_type,reason,status,created_at,review_note").order("request_date",{ascending:true}).order("id",{ascending:true}));
-      const ids=[...new Set((rows||[]).map(x=>x.member_id))];
-      const {data:people,error:peopleError}=ids.length?await supabaseClient.from("profiles").select("id,full_name,member_code").in("id",ids):{data:[],error:null};if(peopleError)throw peopleError;
-      const person=id=>{const p=(people||[]).find(x=>x.id===id);return p?.full_name||"Member";};
+      const people=await fetchAllStage8Rows(()=>supabaseClient.from("profiles").select("id,full_name,member_code").order("id"));
+      const peopleMap=new Map((people||[]).map(p=>[p.id,p]));
+      const person=id=>peopleMap.get(id)?.full_name||"Member";
       if(isSupervisor||isAdmin){
-        const pending=(rows||[]).filter(x=>x.status==="pending");
+        const pending=(rows||[]).filter(x=>x.status==="pending").sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at)));
         byId("supervisorDayOffQueue").innerHTML=pending.length?`<table class="admin-table"><thead><tr><th>Requested</th><th>Member</th><th>Date off</th><th>Type</th><th>Reason</th><th>Decision</th></tr></thead><tbody>${pending.map(x=>`<tr><td>${escapeHtml(new Date(x.created_at).toLocaleDateString())}</td><td>${escapeHtml(person(x.member_id))}</td><td>${escapeHtml(x.request_date)}</td><td>${escapeHtml(x.leave_type)}</td><td>${escapeHtml(x.reason)}</td><td><button class="action-btn" data-dayoff-decision="approve" data-dayoff-id="${escapeHtml(x.id)}">Approve</button> <button class="action-btn danger" data-dayoff-decision="reject" data-dayoff-id="${escapeHtml(x.id)}">Reject</button></td></tr>`).join("")}</tbody></table>`:'<div class="admin-empty">No pending day-off requests in your supervision scope.</div>';
       }
       const visible=(rows||[]).filter(x=>isMember?x.member_id===currentProfile.id:x.status==="approved");
@@ -1430,13 +1425,13 @@
     function showProfileMessage(message,type="success"){const el=byId("profileNotice");el.textContent=message;el.className=`doctor-message show ${type}`;}
     function showApprovalsMessage(message,type="success"){const el=byId("approvalsNotice");el.textContent=message;el.className=`doctor-message show ${type}`;}
     async function loadSchedulePage(){
-      const [teamsRes,scheduleRes,permissionRes]=await Promise.all([
-        supabaseClient.from("teams").select("id,name,normal_meeting_day,is_active").eq("is_active",true).order("name"),
+      const [teams,scheduleRes,permissionRes]=await Promise.all([
+        fetchAllStage8Rows(()=>supabaseClient.from("teams").select("id,name,normal_meeting_day,is_active").eq("is_active",true).order("name").order("id")),
         fetchAllStage8Rows(()=>supabaseClient.from("team_meeting_schedule").select("id,team_id,meeting_date,meeting_day,is_temporary,reason,created_at").order("meeting_date",{ascending:false}).order("id",{ascending:false})),
         currentProfile.role==="supervisor"?supabaseClient.rpc("supervisor_has_permission",{p_permission_key:"manage_meeting_schedule"}):Promise.resolve({data:currentProfile.role==="platform_admin",error:null})
       ]);
-      if(teamsRes.error)throw teamsRes.error;if(permissionRes.error)throw permissionRes.error;
-      scheduleData.teams=teamsRes.data||[];scheduleData.rows=scheduleRes||[];scheduleData.canManage=currentProfile.role==="platform_admin"||(currentProfile.role==="supervisor"&&permissionRes.data===true);
+      if(permissionRes.error)throw permissionRes.error;
+      scheduleData.teams=teams||[];scheduleData.rows=scheduleRes||[];scheduleData.canManage=currentProfile.role==="platform_admin"||(currentProfile.role==="supervisor"&&permissionRes.data===true);
       await loadApprovedDaysSchedule();
       const old=byId("scheduleTeam").value;byId("scheduleTeam").innerHTML='<option value="">Select team</option>'+scheduleData.teams.map(t=>`<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)}</option>`).join("");if(scheduleData.teams.some(t=>t.id===old))byId("scheduleTeam").value=old;
       byId("scheduleForm").classList.toggle("hidden",!scheduleData.canManage);
@@ -1454,9 +1449,7 @@
       target.innerHTML='<div class="admin-empty">Loading approved days off…</div>';
       const today=localDateInputValue();
       const days=await fetchAllStage8Rows(()=>supabaseClient.from("day_off_requests").select("id,member_id,team_id,request_date,leave_type").eq("status","approved").gte("request_date",today).order("request_date",{ascending:true}).order("id",{ascending:true}));
-      const ids=[...new Set((days||[]).map(x=>x.member_id))];
-      const {data:people,error:peopleError}=ids.length?await supabaseClient.from("profiles").select("id,full_name,member_code").in("id",ids):{data:[],error:null};
-      if(peopleError)throw peopleError;
+      const people=await fetchAllStage8Rows(()=>supabaseClient.from("profiles").select("id,full_name,member_code").order("id"));
       const personMap=new Map((people||[]).map(p=>[p.id,p]));
       const teamMap=new Map(scheduleData.teams.map(t=>[t.id,t.name]));
       const rows=(days||[]).map(d=>{const person=personMap.get(d.member_id);return `<tr><td>${escapeHtml(d.request_date)}</td><td>${escapeHtml(person?.full_name||"Member")}${person?.member_code?`<div class="metric-note">${escapeHtml(person.member_code)}</div>`:""}</td><td>${escapeHtml(teamMap.get(d.team_id)||"—")}</td><td>${escapeHtml(d.leave_type)}</td></tr>`;}).join("");
@@ -1495,13 +1488,17 @@
       const isSupervisor=currentProfile.role==="supervisor",isAdmin=currentProfile.role==="platform_admin";
       byId("memberRegistrationCard").classList.toggle("hidden",!isSupervisor);
       if(isSupervisor){
-        const [teamsRes,assignRes]=await Promise.all([supabaseClient.from("teams").select("id,name,is_active").eq("is_active",true).order("name"),supabaseClient.from("supervisor_team_assignments").select("team_id").eq("supervisor_id",currentProfile.id).eq("is_active",true)]);
-        if(teamsRes.error)throw teamsRes.error;if(assignRes.error)throw assignRes.error;const allowed=new Set((assignRes.data||[]).map(x=>x.team_id));const teams=(teamsRes.data||[]).filter(t=>allowed.has(t.id));
+        const [allTeams,assignments]=await Promise.all([
+          fetchAllStage8Rows(()=>supabaseClient.from("teams").select("id,name,is_active").eq("is_active",true).order("name").order("id")),
+          fetchAllStage8Rows(()=>supabaseClient.from("supervisor_team_assignments").select("team_id").eq("supervisor_id",currentProfile.id).eq("is_active",true).order("team_id"))
+        ]);
+        const allowed=new Set((assignments||[]).map(x=>x.team_id));const teams=(allTeams||[]).filter(t=>allowed.has(t.id));
         byId("regTeam").innerHTML='<option value="">Select team</option>'+teams.map(t=>`<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)}</option>`).join("");if(!byId("regJoinDate").value)byId("regJoinDate").value=localDateInputValue();
       }
       const rows=await fetchAllStage8Rows(()=>supabaseClient.from("member_registration_requests").select("id,full_name,email,phone,member_code,address,date_of_birth,joining_date,team_id,supervisor_id,status,review_note,created_at").order("created_at",{ascending:false}).order("id",{ascending:false}));
-      const ids=[...new Set(rows.map(r=>r.team_id))];const {data:teams,error:teamError}=ids.length?await supabaseClient.from("teams").select("id,name").in("id",ids):{data:[],error:null};if(teamError)throw teamError;
-      const teamName=id=>(teams||[]).find(t=>t.id===id)?.name||"Team";
+      const teams=await fetchAllStage8Rows(()=>supabaseClient.from("teams").select("id,name").order("id"));
+      const teamMap=new Map((teams||[]).map(t=>[t.id,t.name]));
+      const teamName=id=>teamMap.get(id)||"Team";
       byId("registrationRequestsTable").innerHTML=rows.length?`<table class="admin-table"><thead><tr><th>Submitted</th><th>Member</th><th>Member code</th><th>Team</th><th>Status</th><th>${isAdmin?"Admin action":"Review"}</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${escapeHtml(new Date(r.created_at).toLocaleDateString())}</td><td><strong>${escapeHtml(r.full_name)}</strong><div>${escapeHtml(r.email)}</div><small>${escapeHtml(r.phone||"")}</small></td><td>${escapeHtml(r.member_code)}</td><td>${escapeHtml(teamName(r.team_id))}</td><td><span class="status-tag ${r.status==='approved'?'active':r.status==='rejected'?'suspended':'pending'}">${escapeHtml(r.status)}</span>${r.review_note?`<div>${escapeHtml(r.review_note)}</div>`:""}</td><td>${isAdmin&&r.status==='pending'?`<input class="inline-select" style="max-width:230px" data-auth-user-for="${escapeHtml(r.id)}" placeholder="Auth user UUID"><button class="action-btn" data-approve-registration="${escapeHtml(r.id)}">Approve</button> <button class="action-btn danger" data-reject-registration="${escapeHtml(r.id)}">Reject</button>`:escapeHtml(r.status==='pending'?'Awaiting administrator review':'Reviewed')}</td></tr>`).join("")}</tbody></table>`:'<div class="admin-empty">No member registration requests yet.</div>';
     }
     byId("memberRegistrationForm").addEventListener("submit",async e=>{
@@ -1548,9 +1545,10 @@
       stage8Data.reports=reports;stage8Data.visits=visits;stage8Data.profiles=profiles;
       return stage8Data;
     }
-    async function fetchNotifications(limit=100){
-      const {data,error}=await supabaseClient.from("notifications").select("id,event_type,title,body,related_record_id,created_at,read_at").eq("recipient_id",currentProfile.id).order("created_at",{ascending:false}).limit(limit);
-      if(error)throw error;stage8Data.notifications=data||[];return stage8Data.notifications;
+    async function fetchNotifications(){
+      // The unread badge and notification filters must be based on the complete recipient-visible history.
+      const rows=await fetchAllStage8Rows(()=>supabaseClient.from("notifications").select("id,event_type,title,body,related_record_id,created_at,read_at").eq("recipient_id",currentProfile.id).order("created_at",{ascending:false}).order("id",{ascending:false}));
+      stage8Data.notifications=rows||[];return stage8Data.notifications;
     }
     function renderNotificationItems(targetId,items,compact=false){
       const target=byId(targetId);if(!items.length){target.innerHTML='<div class="stage8-empty">No notifications to display.</div>';return;}
@@ -1558,7 +1556,7 @@
     }
     function updateNotificationBadges(items){const unread=(items||[]).filter(n=>!n.read_at).length;const badge=byId("notificationBadge");badge.textContent=unread>99?"99+":String(unread);badge.classList.toggle("hidden",unread===0);byId("dashUnread").textContent=unread.toLocaleString();}
     async function loadNotifications(){
-      const items=await fetchNotifications(150);updateNotificationBadges(items);
+      const items=await fetchNotifications();updateNotificationBadges(items);
       const filter=byId("notificationFilter")?.value||"all";const visible=items.filter(n=>filter==="all"?true:filter==="unread"?!n.read_at:!!n.read_at);
       renderNotificationItems("notificationsList",visible,false);
       renderNotificationItems("dashboardRecentNotifications",items.slice(0,4),true);
@@ -1604,7 +1602,7 @@
           byId("dashLowStock").textContent=stock.filter(x=>Number(x.quantity)<=Number(x.minimum_quantity)).length.toLocaleString();
         }catch(_){byId("dashLowStock").textContent="—";}
       }
-      try{const notifications=await fetchNotifications(100);updateNotificationBadges(notifications);renderNotificationItems("dashboardRecentNotifications",notifications.slice(0,4),true);}catch(err){byId("dashboardRecentNotifications").innerHTML='<div class="stage8-empty">Notifications could not be loaded.</div>';console.warn(err);}
+      try{const notifications=await fetchNotifications();updateNotificationBadges(notifications);renderNotificationItems("dashboardRecentNotifications",notifications.slice(0,4),true);}catch(err){byId("dashboardRecentNotifications").innerHTML='<div class="stage8-empty">Notifications could not be loaded.</div>';console.warn(err);}
     }
     function analyticsCSV(){
       const reports=stage8Data.reports,visits=stage8Data.visits,profiles=stage8Data.profiles,people=new Map(profiles.map(p=>[p.id,p]));const doctorCounts=stage8CountDoctors(visits,reports);
