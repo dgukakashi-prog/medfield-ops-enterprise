@@ -904,7 +904,7 @@
           supabaseClient.from("locations").select("id,name,address,is_active").order("name"),
           supabaseClient.from("doctor_classifications").select("id,name,is_active").order("name"),
           supabaseClient.from("doctor_locations").select("doctor_id,location_id"),
-          supabaseClient.from("doctor_assignments").select("id,doctor_id,member_id,assigned_at,removed_at").is("removed_at",null).order("assigned_at",{ascending:false}),
+          supabaseClient.from("doctor_assignments").select("id,doctor_id,member_id,assigned_at,removed_at").order("assigned_at",{ascending:false}).limit(1000),
           supabaseClient.from("profiles").select("id,full_name,email,member_code,role,status").eq("role","member").eq("status","active").order("full_name"),
           supabaseClient.from("member_team_assignments").select("member_id,supervisor_id,is_current").eq("is_current",true)
         ]);
@@ -934,7 +934,7 @@
       byId("doctorStatActive").textContent=active.length;
       byId("doctorStatPending").textContent=pending.length;
       byId("doctorStatLocations").textContent=doctorData.locations.filter(l=>l.is_active).length;
-      byId("doctorStatAssignments").textContent=doctorData.assignments.length;
+      byId("doctorStatAssignments").textContent=doctorData.assignments.filter(a=>!a.removed_at).length;
       byId("doctorCreateCard").classList.toggle("hidden",!canManage);
       byId("doctorAssignCard").classList.toggle("hidden",!canManage);
       byId("doctorApprovalCard").classList.toggle("hidden",!isAdmin);
@@ -967,7 +967,7 @@
       const term=(byId("doctorSearch").value||"").trim().toLowerCase();
       const rows=doctorData.doctors.filter(d=>`${d.full_name} ${d.specialty||""} ${doctorLocationNames(d.id).join(" ")} ${doctorClassificationName(d.classification_id)}`.toLowerCase().includes(term));
       const html=rows.map(d=>{
-        const count=doctorData.assignments.filter(a=>a.doctor_id===d.id).length;
+        const count=doctorData.assignments.filter(a=>a.doctor_id===d.id&&!a.removed_at).length;
         const status=`<span class="status-tag ${d.status=== "active"?"active":d.status=== "pending"?"pending":"inactive"}">${escapeHtml(d.status)}</span>`;
         const action=currentProfile.role==="platform_admin"&&d.status!=="pending"?`<select class="inline-select" data-doctor-status="${escapeHtml(d.id)}"><option value="active" ${d.status==="active"?"selected":""}>Active</option><option value="inactive" ${d.status==="inactive"?"selected":""}>Inactive</option></select> <button class="action-btn secondary" data-doctor-status-save="${escapeHtml(d.id)}">Save</button>`:"—";
         return `<tr><td><strong>${escapeHtml(d.full_name)}</strong><div style="color:#718096">${escapeHtml(d.specialty||"No specialty")}</div></td><td>${escapeHtml(doctorClassificationName(d.classification_id))}</td><td>${escapeHtml(doctorLocationNames(d.id).join(", ")||"—")}</td><td>${status}</td><td>${count}</td><td>${action}</td></tr>`;
@@ -977,9 +977,10 @@
     function renderDoctorAssignments(){
       const rows=doctorData.assignments.map(a=>{
         const d=doctorData.doctors.find(x=>x.id===a.doctor_id);
-        return `<tr><td>${escapeHtml(d?.full_name||"Doctor")}</td><td>${escapeHtml(doctorPersonName(a.member_id))}</td><td>${new Date(a.assigned_at).toLocaleDateString()}</td><td><button class="action-btn danger" data-doctor-unassign="${escapeHtml(a.id)}">Remove</button></td></tr>`;
+        const current=!a.removed_at;
+        return `<tr><td>${escapeHtml(d?.full_name||"Doctor")}</td><td>${escapeHtml(doctorPersonName(a.member_id))}</td><td>${new Date(a.assigned_at).toLocaleDateString()}</td><td><span class="status-tag ${current?"active":"inactive"}">${current?"Current":"Removed"}</span>${a.removed_at?`<div class="metric-note">Removed ${new Date(a.removed_at).toLocaleDateString()}</div>`:""}</td><td>${current?`<button class="action-btn danger" data-doctor-unassign="${escapeHtml(a.id)}">Remove</button>`:"—"}</td></tr>`;
       }).join("");
-      byId("doctorAssignmentsTable").innerHTML=rows?`<table class="admin-table"><thead><tr><th>Doctor</th><th>Member</th><th>Assigned</th><th>Action</th></tr></thead><tbody>${rows}</tbody></table>`:'<div class="admin-empty">No current doctor assignments.</div>';
+      byId("doctorAssignmentsTable").innerHTML=rows?`<table class="admin-table"><thead><tr><th>Doctor</th><th>Member</th><th>Assigned</th><th>Status</th><th>Action</th></tr></thead><tbody>${rows}</tbody></table>`:'<div class="admin-empty">No doctor assignment history is available in your access scope.</div>';
     }
     async function refreshDoctorsWithMessage(message){const ok=await loadDoctorsData();if(ok&&message)showDoctorMessage(message);}
     byId("doctorCreateForm").addEventListener("submit",async e=>{
