@@ -238,6 +238,13 @@
                   <div><label for="newLocationAddress">Address</label><input id="newLocationAddress" maxlength="300"></div>
                   <div class="wide"><button class="action-btn" type="submit">Add location</button></div>
                 </form>
+                <div class="doctor-note" style="margin-top:12px"><strong>Bulk import locations</strong><p>Upload an Excel or CSV file with columns for Location Name (or Name) and optional Address. A preview will appear before anything is added.</p>
+                  <form id="locationImportForm" class="doctor-form">
+                    <div class="wide"><label for="locationImportFile">Location list (.xlsx, .xls or .csv) *</label><input id="locationImportFile" type="file" accept=".xlsx,.xls,.csv" required></div>
+                    <div class="wide"><button class="action-btn secondary" type="submit" id="locationImportButton">Preview location import</button></div>
+                  </form>
+                  <div id="locationImportResult" class="doctor-note hidden" style="margin-top:10px"></div>
+                </div>
                 <div id="locationsList" class="doctor-note">Loading locations…</div>
               </section>
               <section class="doctor-card" id="doctorClassificationCard">
@@ -1007,6 +1014,40 @@
       e.preventDefault();const button=e.submitter;setButtonBusy(button,true);
       try{const {error}=await supabaseClient.rpc("admin_create_location",{p_name:byId("newLocationName").value.trim(),p_address:byId("newLocationAddress").value.trim()||null});if(error)throw error;byId("locationCreateForm").reset();await refreshDoctorsWithMessage("Location added successfully.");}
       catch(err){showDoctorMessage(err.message,"error");}finally{setButtonBusy(button,false);}
+    });
+    let pendingLocationImport=[];
+    byId("locationImportForm").addEventListener("submit",async e=>{
+      e.preventDefault();if(currentProfile.role!=="platform_admin"){showDoctorMessage("Only the Platform Administrator can import locations.","error");return;}
+      const file=byId("locationImportFile").files[0];if(!file)return;
+      const button=byId("locationImportButton"),out=byId("locationImportResult");setButtonBusy(button,true,"Reading file…");out.classList.add("hidden");pendingLocationImport=[];
+      try{
+        if(!window.XLSX)throw new Error("The spreadsheet reader did not load. Check your internet connection and try again.");
+        const wb=XLSX.read(await file.arrayBuffer(),{type:"array"});const sheet=wb.Sheets[wb.SheetNames[0]];
+        const raw=XLSX.utils.sheet_to_json(sheet,{header:1,defval:"",raw:false});if(!raw.length)throw new Error("The selected file contains no data rows.");
+        const norm=v=>String(v??"").trim().toLowerCase().replace(/[ _-]+/g,"");
+        const header=raw[0].map(norm);let nameCol=header.findIndex(x=>["locationname","name","location"].includes(x));
+        let addressCol=header.findIndex(x=>["address","locationaddress"].includes(x));const hasHeader=nameCol>=0;
+        if(!hasHeader){nameCol=0;addressCol=1;}
+        const existing=new Set(doctorData.locations.map(x=>String(x.name||"").trim().toLowerCase()));const seen=new Set();let skipped=0,blank=0;
+        for(let i=hasHeader?1:0;i<raw.length;i++){
+          const name=String(raw[i][nameCol]??"").trim();const address=addressCol>=0?String(raw[i][addressCol]??"").trim():"";
+          if(!name){blank++;continue;}const key=name.toLowerCase();if(existing.has(key)||seen.has(key)){skipped++;continue;}seen.add(key);pendingLocationImport.push({name,address});
+        }
+        out.classList.remove("hidden");
+        if(!pendingLocationImport.length){out.textContent=`Preview complete. No new locations found. ${skipped} existing/duplicate rows skipped; ${blank} blank rows ignored.`;showDoctorMessage("The location file contains no new locations.","warning");return;}
+        const preview=pendingLocationImport.slice(0,30).map(x=>`<li>${escapeHtml(x.name)}${x.address?` — ${escapeHtml(x.address)}`:""}</li>`).join("");
+        out.innerHTML=`<strong>Location import preview</strong><p>${pendingLocationImport.length} new location(s) found. ${skipped} existing/duplicate rows and ${blank} blank rows will be skipped.</p><ul style="margin:8px 0 12px;padding-left:20px">${preview}</ul>${pendingLocationImport.length>30?`<p>And ${pendingLocationImport.length-30} more…</p>`:""}<div class="admin-actions"><button type="button" class="action-btn" id="confirmLocationImportButton">Add these locations</button><button type="button" class="action-btn secondary" id="cancelLocationImportButton">Cancel</button></div><p class="metric-note">Only new locations are added. No doctors or inventory records are changed.</p>`;
+        showDoctorMessage("Review the location list, then confirm to add it.");
+      }catch(err){showDoctorMessage(err.message,"error");}finally{setButtonBusy(button,false);}
+    });
+    byId("locationImportResult").addEventListener("click",async e=>{
+      const confirmButton=e.target.closest("#confirmLocationImportButton"),cancelButton=e.target.closest("#cancelLocationImportButton");
+      if(cancelButton){pendingLocationImport=[];byId("locationImportResult").classList.add("hidden");showDoctorMessage("Location import cancelled.","warning");return;}
+      if(!confirmButton||currentProfile.role!=="platform_admin"||!pendingLocationImport.length)return;
+      setButtonBusy(confirmButton,true,"Adding locations…");let added=0;const failed=[];
+      try{for(const item of pendingLocationImport){const {error}=await supabaseClient.rpc("admin_create_location",{p_name:item.name,p_address:item.address||null});if(error)failed.push(`${item.name}: ${error.message}`);else added++;}
+        pendingLocationImport=[];await loadDoctorsData();const out=byId("locationImportResult");out.classList.remove("hidden");out.textContent=`Location import finished: ${added} added, ${failed.length} failed.`+(failed.length?` Details: ${failed.slice(0,10).join(" | ")}${failed.length>10?" | …":""}`:"");showDoctorMessage(`Location import completed: ${added} added, ${failed.length} failed.`,failed.length?"error":"success");
+      }catch(err){showDoctorMessage(err.message,"error");}finally{setButtonBusy(confirmButton,false);}
     });
     byId("classificationCreateForm").addEventListener("submit",async e=>{
       e.preventDefault();const button=e.submitter;setButtonBusy(button,true);
