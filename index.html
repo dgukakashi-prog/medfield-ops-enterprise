@@ -469,6 +469,10 @@
             <div class="admin-toolbar"><div><h2>Schedule history</h2><p class="hint" style="margin:4px 0 0">Effective dates and temporary meeting-day changes visible to your account.</p></div><button id="refreshScheduleButton" class="action-btn secondary" type="button">Refresh</button></div>
             <div id="scheduleHistoryTable" class="admin-table-wrap"><div class="admin-empty">Loading schedule…</div></div>
           </section>
+          <section class="stage8-panel section">
+            <div class="admin-toolbar"><div><h2>Approved upcoming days off</h2><p class="hint" style="margin:4px 0 0">Approved absences for you and the teams in your access scope. Private request reasons are not shown here.</p></div><button id="refreshApprovedDaysButton" class="action-btn secondary" type="button">Refresh</button></div>
+            <div id="approvedDaysScheduleTable" class="admin-table-wrap"><div class="admin-empty">Loading approved days off…</div></div>
+          </section>
         </div>
         <div id="profileManagementPage" class="hidden">
           <div id="profileNotice" class="doctor-message" role="status"></div>
@@ -1393,6 +1397,7 @@
       ]);
       if(teamsRes.error)throw teamsRes.error;if(scheduleRes.error)throw scheduleRes.error;if(permissionRes.error)throw permissionRes.error;
       scheduleData.teams=teamsRes.data||[];scheduleData.rows=scheduleRes.data||[];scheduleData.canManage=currentProfile.role==="platform_admin"||(currentProfile.role==="supervisor"&&permissionRes.data===true);
+      await loadApprovedDaysSchedule();
       const old=byId("scheduleTeam").value;byId("scheduleTeam").innerHTML='<option value="">Select team</option>'+scheduleData.teams.map(t=>`<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)}</option>`).join("");if(scheduleData.teams.some(t=>t.id===old))byId("scheduleTeam").value=old;
       byId("scheduleForm").classList.toggle("hidden",!scheduleData.canManage);
       byId("schedulePermissionNote").textContent=scheduleData.canManage?(currentProfile.role==="platform_admin"?"Platform Administrator access: you can manage schedules for all active teams.":"Your delegated authority is active. You can change schedules for teams you supervise until the grant expires or is revoked."):currentProfile.role==="supervisor"?"You can view your team's schedule. A Platform Administrator must grant you 'Manage weekly meeting schedule' authority before you can change it.":"You can view your team's schedule here.";
@@ -1404,6 +1409,20 @@
       const rows=scheduleData.rows.map(r=>{const team=scheduleData.teams.find(t=>t.id===r.team_id);return `<tr><td>${escapeHtml(team?.name||"Team")}</td><td>${escapeHtml(r.meeting_date)}</td><td>${escapeHtml(dayNames[r.meeting_day]||"—")}</td><td>${r.is_temporary?"Temporary override":"Standard"}</td><td>${escapeHtml(r.reason||"—")}</td></tr>`;}).join("");
       byId("scheduleHistoryTable").innerHTML=rows?`<table class="admin-table"><thead><tr><th>Team</th><th>Effective from</th><th>Meeting day</th><th>Type</th><th>Reason</th></tr></thead><tbody>${rows}</tbody></table>`:'<div class="admin-empty">No dated meeting schedule changes have been recorded.</div>';
     }
+    async function loadApprovedDaysSchedule(){
+      const target=byId("approvedDaysScheduleTable");
+      target.innerHTML='<div class="admin-empty">Loading approved days off…</div>';
+      const today=localDateInputValue();
+      const {data:days,error}=await supabaseClient.from("day_off_requests").select("id,member_id,team_id,request_date,leave_type").eq("status","approved").gte("request_date",today).order("request_date",{ascending:true}).limit(300);
+      if(error)throw error;
+      const ids=[...new Set((days||[]).map(x=>x.member_id))];
+      const {data:people,error:peopleError}=ids.length?await supabaseClient.from("profiles").select("id,full_name,member_code").in("id",ids):{data:[],error:null};
+      if(peopleError)throw peopleError;
+      const personMap=new Map((people||[]).map(p=>[p.id,p]));
+      const teamMap=new Map(scheduleData.teams.map(t=>[t.id,t.name]));
+      const rows=(days||[]).map(d=>{const person=personMap.get(d.member_id);return `<tr><td>${escapeHtml(d.request_date)}</td><td>${escapeHtml(person?.full_name||"Member")}${person?.member_code?`<div class="metric-note">${escapeHtml(person.member_code)}</div>`:""}</td><td>${escapeHtml(teamMap.get(d.team_id)||"—")}</td><td>${escapeHtml(d.leave_type)}</td></tr>`;}).join("");
+      target.innerHTML=rows?`<table class="admin-table"><thead><tr><th>Date</th><th>Member</th><th>Team</th><th>Leave type</th></tr></thead><tbody>${rows}</tbody></table>`:'<div class="admin-empty">No approved upcoming days off are currently recorded in your access scope.</div>';
+    }
     byId("scheduleForm").addEventListener("submit",async e=>{
       e.preventDefault();if(Number(byId("scheduleMeetingDay").value)===5){showScheduleMessage("Friday is the weekly holiday and cannot be selected.","error");return;}
       const button=e.submitter;setButtonBusy(button,true,"Saving…");
@@ -1411,6 +1430,7 @@
       catch(err){showScheduleMessage(err.message,"error");}finally{setButtonBusy(button,false);}
     });
     byId("refreshScheduleButton").addEventListener("click",()=>loadSchedulePage().catch(e=>showScheduleMessage(e.message,"error")));
+    byId("refreshApprovedDaysButton").addEventListener("click",()=>loadApprovedDaysSchedule().catch(e=>showScheduleMessage(e.message,"error")));
 
     async function loadMyProfile(){
       const {data,error}=await supabaseClient.from("profiles").select("id,full_name,email,phone,address,date_of_birth,photo_path,member_code,role").eq("id",currentProfile.id).single();if(error)throw error;
