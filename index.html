@@ -1368,10 +1368,10 @@
     }
     async function loadSupervisorExceptionQueue(){
       const [lateRes,exRes]=await Promise.all([
-        supabaseClient.from("late_entry_requests").select("id,member_id,requested_date,reason,status,created_at").eq("status","pending").order("created_at"),
-        supabaseClient.from("member_day_exceptions").select("id,member_id,exception_date,exception_type,other_member_id,doctors_visited,reason,status,created_at").eq("status","pending").order("created_at")
-      ]);if(lateRes.error)throw lateRes.error;if(exRes.error)throw exRes.error;
-      const all=[...(lateRes.data||[]).map(x=>({...x,kind:"late entry",date:x.requested_date})),...(exRes.data||[]).map(x=>({...x,kind:x.exception_type.replaceAll("_"," "),date:x.exception_date}))];
+        fetchAllStage8Rows(()=>supabaseClient.from("late_entry_requests").select("id,member_id,requested_date,reason,status,created_at").eq("status","pending").order("created_at",{ascending:true}).order("id",{ascending:true})),
+        fetchAllStage8Rows(()=>supabaseClient.from("member_day_exceptions").select("id,member_id,exception_date,exception_type,other_member_id,doctors_visited,reason,status,created_at").eq("status","pending").order("created_at",{ascending:true}).order("id",{ascending:true}))
+      ]);
+      const all=[...(lateRes||[]).map(x=>({...x,kind:"late entry",date:x.requested_date})),...(exRes||[]).map(x=>({...x,kind:x.exception_type.replaceAll("_"," "),date:x.exception_date}))];
       const ids=[...new Set(all.flatMap(x=>[x.member_id,x.other_member_id].filter(Boolean)))];const {data:people,error}=ids.length?await supabaseClient.from("profiles").select("id,full_name,member_code").in("id",ids):{data:[],error:null};if(error)throw error;
       const name=id=>{const p=(people||[]).find(x=>x.id===id);return p?.full_name||"Member";};
       byId("supervisorExceptionQueue").innerHTML=all.length?`<table class="admin-table"><thead><tr><th>Date</th><th>Member</th><th>Request</th><th>Details</th><th>Decision</th></tr></thead><tbody>${all.map(x=>`<tr><td>${escapeHtml(x.date)}</td><td>${escapeHtml(name(x.member_id))}</td><td>${escapeHtml(x.kind)}</td><td>${escapeHtml(x.reason|| (x.other_member_id?`Other: ${name(x.other_member_id)} · Doctors: ${x.doctors_visited}`:"—"))}</td><td><button class="action-btn" data-approve-request="${escapeHtml(x.id)}" data-request-kind="${x.kind==='late entry'?'late':'exception'}" data-approve="true">Approve</button> <button class="action-btn danger" data-approve-request="${escapeHtml(x.id)}" data-request-kind="${x.kind==='late entry'?'late':'exception'}" data-approve="false">Reject</button></td></tr>`).join("")}</tbody></table>`:'<div class="admin-empty">No pending attendance or late-entry approvals.</div>';
@@ -1403,8 +1403,7 @@
       byId("supervisorDayOffQueueCard").classList.toggle("hidden",!(isSupervisor||isAdmin));
       byId("dayOffCalendarTitle").textContent=isMember?"My day-off requests": "Approved day-off calendar & request history";
       byId("dayOffDate").min=todayLocal();
-      const {data:rows,error}=await supabaseClient.from("day_off_requests").select("id,member_id,team_id,supervisor_id,request_date,leave_type,reason,status,created_at,review_note").order("request_date",{ascending:true}).limit(300);
-      if(error)throw error;
+      const rows=await fetchAllStage8Rows(()=>supabaseClient.from("day_off_requests").select("id,member_id,team_id,supervisor_id,request_date,leave_type,reason,status,created_at,review_note").order("request_date",{ascending:true}).order("id",{ascending:true}));
       const ids=[...new Set((rows||[]).map(x=>x.member_id))];
       const {data:people,error:peopleError}=ids.length?await supabaseClient.from("profiles").select("id,full_name,member_code").in("id",ids):{data:[],error:null};if(peopleError)throw peopleError;
       const person=id=>{const p=(people||[]).find(x=>x.id===id);return p?.full_name||"Member";};
@@ -1438,11 +1437,11 @@
     async function loadSchedulePage(){
       const [teamsRes,scheduleRes,permissionRes]=await Promise.all([
         supabaseClient.from("teams").select("id,name,normal_meeting_day,is_active").eq("is_active",true).order("name"),
-        supabaseClient.from("team_meeting_schedule").select("id,team_id,meeting_date,meeting_day,is_temporary,reason,created_at").order("meeting_date",{ascending:false}).limit(150),
+        fetchAllStage8Rows(()=>supabaseClient.from("team_meeting_schedule").select("id,team_id,meeting_date,meeting_day,is_temporary,reason,created_at").order("meeting_date",{ascending:false}).order("id",{ascending:false})),
         currentProfile.role==="supervisor"?supabaseClient.rpc("supervisor_has_permission",{p_permission_key:"manage_meeting_schedule"}):Promise.resolve({data:currentProfile.role==="platform_admin",error:null})
       ]);
-      if(teamsRes.error)throw teamsRes.error;if(scheduleRes.error)throw scheduleRes.error;if(permissionRes.error)throw permissionRes.error;
-      scheduleData.teams=teamsRes.data||[];scheduleData.rows=scheduleRes.data||[];scheduleData.canManage=currentProfile.role==="platform_admin"||(currentProfile.role==="supervisor"&&permissionRes.data===true);
+      if(teamsRes.error)throw teamsRes.error;if(permissionRes.error)throw permissionRes.error;
+      scheduleData.teams=teamsRes.data||[];scheduleData.rows=scheduleRes||[];scheduleData.canManage=currentProfile.role==="platform_admin"||(currentProfile.role==="supervisor"&&permissionRes.data===true);
       await loadApprovedDaysSchedule();
       const old=byId("scheduleTeam").value;byId("scheduleTeam").innerHTML='<option value="">Select team</option>'+scheduleData.teams.map(t=>`<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)}</option>`).join("");if(scheduleData.teams.some(t=>t.id===old))byId("scheduleTeam").value=old;
       byId("scheduleForm").classList.toggle("hidden",!scheduleData.canManage);
@@ -1459,8 +1458,7 @@
       const target=byId("approvedDaysScheduleTable");
       target.innerHTML='<div class="admin-empty">Loading approved days off…</div>';
       const today=localDateInputValue();
-      const {data:days,error}=await supabaseClient.from("day_off_requests").select("id,member_id,team_id,request_date,leave_type").eq("status","approved").gte("request_date",today).order("request_date",{ascending:true}).limit(300);
-      if(error)throw error;
+      const days=await fetchAllStage8Rows(()=>supabaseClient.from("day_off_requests").select("id,member_id,team_id,request_date,leave_type").eq("status","approved").gte("request_date",today).order("request_date",{ascending:true}).order("id",{ascending:true}));
       const ids=[...new Set((days||[]).map(x=>x.member_id))];
       const {data:people,error:peopleError}=ids.length?await supabaseClient.from("profiles").select("id,full_name,member_code").in("id",ids):{data:[],error:null};
       if(peopleError)throw peopleError;
