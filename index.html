@@ -1069,6 +1069,7 @@
 
     // Stage 4 — Sample catalogue and inventory
     let inventoryData = {products:[], central:[], ledger:[], transactions:[]};
+    let pendingSampleImportNames = [];
     function showInventoryMessage(message,type="success"){
       const el=byId("inventoryNotice");el.textContent=message;el.className=`doctor-message show ${type}`;
       el.scrollIntoView({behavior:"smooth",block:"nearest"});
@@ -1153,13 +1154,41 @@
     });
     byId("sampleImportForm").addEventListener("submit",async e=>{
       e.preventDefault();if(currentProfile.role!=="platform_admin")return;const file=byId("sampleImportFile").files[0];if(!file)return;
-      const button=byId("sampleImportButton");setButtonBusy(button,true,"Importing…");const out=byId("sampleImportResult");out.classList.add("hidden");
-      try{if(!window.XLSX)throw new Error("Spreadsheet reader did not load.");const wb=XLSX.read(await file.arrayBuffer(),{type:"array"});const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:""});if(rows.length<2)throw new Error("The file must contain a header row and product rows.");
-        const headers=rows[0].map(x=>String(x).trim().toLowerCase().replace(/[ _-]+/g,""));let col=headers.findIndex(x=>["productname","samplename","name","product"].includes(x));const hasHeader=col>=0;if(!hasHeader)col=0;
-        const existing=new Set(inventoryData.products.map(x=>x.name.trim().toLowerCase()));let added=0,duplicates=0,failed=[];
-        for(let i=hasHeader?1:0;i<rows.length;i++){const name=String(rows[i][col]??"").trim();if(!name)continue;if(existing.has(name.toLowerCase())){duplicates++;continue;}const {error}=await supabaseClient.rpc("admin_create_sample_product",{p_name:name});if(error)failed.push(`Row ${i+1}: ${name} — ${error.message}`);else{existing.add(name.toLowerCase());added++;}}
-        await loadInventoryData();out.classList.remove("hidden");out.textContent=`Import complete: ${added} added, ${duplicates} already existed, ${failed.length} failed.`+(failed.length?" "+failed.slice(0,10).join(" | "):"");showInventoryMessage(`Catalogue import completed: ${added} new products added.`,failed.length?"error":"success");
+      const button=byId("sampleImportButton"),out=byId("sampleImportResult");setButtonBusy(button,true,"Reading file…");out.classList.add("hidden");pendingSampleImportNames=[];
+      try{
+        if(!window.XLSX)throw new Error("Spreadsheet reader did not load.");
+        const wb=XLSX.read(await file.arrayBuffer(),{type:"array"});
+        const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:""});
+        if(!rows.length)throw new Error("The selected file is empty.");
+        const headers=rows[0].map(x=>String(x).trim().toLowerCase().replace(/[ _-]+/g,""));
+        let col=headers.findIndex(x=>["productname","samplename","name","product"].includes(x));
+        const hasHeader=col>=0;if(!hasHeader)col=0;
+        const existing=new Set(inventoryData.products.map(x=>x.name.trim().toLowerCase()));
+        const seen=new Set();let duplicates=0,blank=0;
+        for(let i=hasHeader?1:0;i<rows.length;i++){
+          const name=String(rows[i][col]??"").trim();if(!name){blank++;continue;}
+          const key=name.toLocaleLowerCase();if(existing.has(key)||seen.has(key)){duplicates++;continue;}
+          seen.add(key);pendingSampleImportNames.push(name);
+        }
+        out.classList.remove("hidden");
+        if(!pendingSampleImportNames.length){out.textContent=`Preview complete. No new products found. ${duplicates} duplicate/existing rows skipped; ${blank} blank rows ignored.`;showInventoryMessage("The import file contains no new sample products.","warning");return;}
+        const preview=pendingSampleImportNames.slice(0,30).map(n=>`<li>${escapeHtml(n)}</li>`).join("");
+        out.innerHTML=`<strong>Import preview</strong><p>${pendingSampleImportNames.length} new product name(s) found. ${duplicates} duplicate/existing rows and ${blank} blank rows will be skipped.</p><ul style="margin:8px 0 12px;padding-left:20px">${preview}</ul>${pendingSampleImportNames.length>30?`<p>And ${pendingSampleImportNames.length-30} more…</p>`:""}<div class="admin-actions"><button type="button" class="action-btn" id="confirmSampleImportButton">Add these products</button><button type="button" class="action-btn secondary" id="cancelSampleImportButton">Cancel</button></div><p class="metric-note">Only product names will be imported. New products start with zero central stock. This action is available to Platform Admin only.</p>`;
+        showInventoryMessage("Review the new product names, then confirm to add them.","success");
       }catch(err){showInventoryMessage(err.message,"error");}finally{setButtonBusy(button,false);}
+    });
+    byId("sampleImportResult").addEventListener("click",async e=>{
+      const confirmButton=e.target.closest("#confirmSampleImportButton"),cancelButton=e.target.closest("#cancelSampleImportButton");
+      if(cancelButton){pendingSampleImportNames=[];byId("sampleImportResult").classList.add("hidden");showInventoryMessage("Sample import cancelled.","warning");return;}
+      if(!confirmButton||currentProfile.role!=="platform_admin"||!pendingSampleImportNames.length)return;
+      setButtonBusy(confirmButton,true,"Adding products…");let added=0,failed=[];
+      try{
+        for(const name of pendingSampleImportNames){const {error}=await supabaseClient.rpc("admin_create_sample_product",{p_name:name});if(error)failed.push(`${name}: ${error.message}`);else added++;}
+        pendingSampleImportNames=[];await loadInventoryData();
+        byId("sampleImportResult").classList.remove("hidden");byId("sampleImportResult").textContent=`Import finished: ${added} product(s) added; ${failed.length} failed.`+(failed.length?" "+failed.slice(0,10).join(" | "):"");
+        showInventoryMessage(`Catalogue import completed: ${added} new product(s) added.${failed.length?` ${failed.length} failed.`:""}`,failed.length?"error":"success");
+        byId("sampleImportForm").reset();
+      }catch(err){showInventoryMessage(err.message,"error");}finally{setButtonBusy(confirmButton,false);}
     });
     byId("sampleSearch").addEventListener("input",renderInventoryData);
     byId("sampleCatalogueTable").addEventListener("click",async e=>{const button=e.target.closest("[data-save-minimum]");if(!button)return;const id=button.dataset.saveMinimum;const input=byId("sampleCatalogueTable").querySelector(`[data-minimum-value="${id}"]`);setButtonBusy(button,true);try{const {error}=await supabaseClient.rpc("admin_set_sample_minimum",{p_product_id:id,p_minimum:Number(input.value)});if(error)throw error;await loadInventoryData();showInventoryMessage("Minimum stock level updated.");}catch(err){showInventoryMessage(err.message,"error");}finally{setButtonBusy(button,false);}});
