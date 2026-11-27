@@ -899,15 +899,21 @@
       const role=currentProfile.role;
       ["doctorDirectoryTable","doctorPendingTable","doctorAssignmentsTable"].forEach(id=>byId(id).innerHTML='<div class="admin-empty">Loading…</div>');
       try{
-        const [doctorsRes,locationsRes,classRes,doctorLocRes,assignRes,profilesRes]=await Promise.all([
+        const [doctorsRes,locationsRes,classRes,doctorLocRes,profilesRes]=await Promise.all([
           supabaseClient.from("doctors").select("id,full_name,specialty,classification_id,notes,status,created_by,approved_by,created_at").order("full_name"),
           supabaseClient.from("locations").select("id,name,address,is_active").order("name"),
           supabaseClient.from("doctor_classifications").select("id,name,is_active").order("name"),
           supabaseClient.from("doctor_locations").select("doctor_id,location_id"),
-          supabaseClient.from("doctor_assignments").select("id,doctor_id,member_id,assigned_at,removed_at").order("assigned_at",{ascending:false}).limit(1000),
           supabaseClient.from("profiles").select("id,full_name,email,member_code,role,status").eq("role","member").eq("status","active").order("full_name")
         ]);
-        for(const r of [doctorsRes,locationsRes,classRes,doctorLocRes,assignRes,profilesRes])if(r.error)throw r.error;
+        for(const r of [doctorsRes,locationsRes,classRes,doctorLocRes,profilesRes])if(r.error)throw r.error;
+        // Fetch the complete RLS-visible assignment history in stable pages; a fixed 1,000-row limit
+        // would silently hide older assignment records as the organization grows.
+        const assignmentRows=[];const pageSize=1000;
+        for(let offset=0;;offset+=pageSize){
+          const {data,error}=await supabaseClient.from("doctor_assignments").select("id,doctor_id,member_id,assigned_at,removed_at").order("assigned_at",{ascending:false}).order("id",{ascending:false}).range(offset,offset+pageSize-1);
+          if(error)throw error;const page=data||[];assignmentRows.push(...page);if(page.length<pageSize)break;
+        }
         let members=profilesRes.data||[];
         // The profiles SELECT policy already scopes supervisors to their personally assigned members and every team they actively supervise.
         // Keep that complete RLS-approved set so multi-team supervisors can assign doctors across all supervised teams.
@@ -915,7 +921,7 @@
           members=members.filter(m=>m.id===currentProfile.id);
         }
         const allowedMemberIds=new Set(members.map(m=>m.id));
-        const visibleAssignments=(assignRes.data||[]).filter(a=>allowedMemberIds.has(a.member_id));
+        const visibleAssignments=assignmentRows.filter(a=>allowedMemberIds.has(a.member_id));
         doctorData={doctors:doctorsRes.data||[],locations:locationsRes.data||[],classifications:classRes.data||[],doctorLocations:doctorLocRes.data||[],assignments:visibleAssignments,members};
         renderDoctorsData();
         return true;
