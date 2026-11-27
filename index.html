@@ -79,6 +79,7 @@
         <button class="navitem" data-page="teams"><span class="ico">♧</span>Teams & people</button>
         <button class="navitem" data-page="schedule"><span class="ico">▦</span>Team schedule</button>
         <button class="navitem" data-page="profile"><span class="ico">◉</span>My profile</button>
+        <button class="navitem hidden" data-page="history"><span class="ico">◷</span>My history</button>
         <button class="navitem" data-page="doctors"><span class="ico">✚</span>Doctors</button>
         <button class="navitem" data-page="visits"><span class="ico">⌖</span>Visits & reports</button>
         <button class="navitem" data-page="dayoff"><span class="ico">◷</span>Day-off management</button>
@@ -497,6 +498,19 @@
             <p class="fine">Email changes may require confirmation from your new email address before they become active.</p>
           </section>
         </div>
+        <div id="historyPage" class="hidden">
+          <div class="stage8-panel" style="margin-bottom:16px">
+            <h2>My account & activity history</h2>
+            <p class="hint">A personal record of account changes and your own Medfield activity. This page is read-only.</p>
+            <div id="historyAccountSummary" class="admin-note">Loading your account history…</div>
+            <div id="historyAuditTable" class="admin-table-wrap" style="margin-top:14px"><div class="admin-empty">Loading account activity…</div></div>
+          </div>
+          <div class="stage8-panel section"><h2>Visit history</h2><p class="hint">Your own doctor and pharmacy visit records.</p><div id="historyVisitsTable" class="admin-table-wrap"><div class="admin-empty">Loading…</div></div></div>
+          <div class="stage8-panel section"><h2>Daily reports</h2><p class="hint">Submitted and historical daily reports.</p><div id="historyReportsTable" class="admin-table-wrap"><div class="admin-empty">Loading…</div></div></div>
+          <div class="stage8-panel section"><h2>Attendance & day-off history</h2><p class="hint">Your own attendance exceptions, late-entry requests and day-off requests.</p><div id="historyAttendanceTable" class="admin-table-wrap"><div class="admin-empty">Loading…</div></div></div>
+          <div class="stage8-panel section"><h2>Sample inventory history</h2><p class="hint">Your personal sample inventory movements.</p><div id="historyInventoryTable" class="admin-table-wrap"><div class="admin-empty">Loading…</div></div></div>
+          <div class="admin-actions"><button id="refreshHistoryButton" class="action-btn secondary" type="button">Refresh history</button></div>
+        </div>
         <div id="approvalsManagementPage" class="hidden">
           <div id="approvalsNotice" class="doctor-message" role="status"></div>
           <section id="memberRegistrationCard" class="stage8-panel">
@@ -556,18 +570,40 @@
     }
     function showApp(profile) {
       currentProfile = profile;
-      document.querySelector('[data-page="teams"]').classList.toggle("hidden", profile.role !== "platform_admin");
-      document.querySelector('[data-page="approvals"]').classList.toggle("hidden", profile.role === "member");
+      const suspendedReadOnly = profile.role === "member" && profile.status === "suspended";
+      document.querySelector('[data-page="teams"]').classList.toggle("hidden", profile.role !== "platform_admin" || suspendedReadOnly);
+      document.querySelector('[data-page="approvals"]').classList.toggle("hidden", profile.role === "member" || suspendedReadOnly);
+      document.querySelector('[data-page="history"]').classList.toggle("hidden", profile.role !== "member");
+      if (suspendedReadOnly) {
+        document.querySelectorAll('#navigation .navitem').forEach(item => item.classList.toggle('hidden', item.dataset.page !== 'history'));
+        document.querySelector('#navigation').previousElementSibling?.classList.add('hidden');
+      } else {
+        document.querySelectorAll('#navigation .navitem').forEach(item => item.classList.remove('hidden'));
+        document.querySelector('[data-page="teams"]').classList.toggle("hidden", profile.role !== "platform_admin");
+        document.querySelector('[data-page="approvals"]').classList.toggle("hidden", profile.role === "member");
+        document.querySelector('[data-page="history"]').classList.toggle("hidden", profile.role !== "member");
+        document.querySelector('#navigation').previousElementSibling?.classList.remove('hidden');
+      }
       loginPage.classList.add("hidden");
       appPage.classList.remove("hidden");
       const name = profile.full_name || profile.email || "Medfield User";
       document.getElementById("userName").textContent = name;
-      document.getElementById("userRole").textContent = (profile.role || "user").replaceAll("_", " ");
+      document.getElementById("userRole").textContent = (profile.role || "user").replaceAll("_", " ") + (suspendedReadOnly ? " · suspended · read only" : "");
       document.getElementById("avatar").textContent = name.trim().charAt(0).toUpperCase();
       document.getElementById("roleMetric").textContent = (profile.role || "—").replaceAll("_", " ");
       document.getElementById("statusMetric").textContent = profile.status || "—";
-      document.getElementById("pageTitle").textContent = `Welcome, ${name.split(" ")[0]}`;
-      if (supabaseClient) { loadDashboardData().catch(err => console.warn("Dashboard load failed:",err)); }
+      document.getElementById("pageTitle").textContent = suspendedReadOnly ? "Your historical records" : `Welcome, ${name.split(" ")[0]}`;
+      if (suspendedReadOnly) {
+        document.getElementById("overviewPage").classList.add("hidden");
+        document.querySelectorAll('#appPage .content > div[id$="Page"], #appPage .content > div[id$="ManagementPage"]').forEach(el => el.classList.add('hidden'));
+        document.getElementById("historyPage").classList.remove("hidden");
+        document.getElementById("crumbPage").textContent = "My history";
+        document.getElementById("pageTitle").textContent = "Your historical records";
+        document.getElementById("pageSubtitle").textContent = "Read-only access to your own records while your account is suspended.";
+        loadAccountHistory().catch(err => showHistoryError(err));
+      } else if (supabaseClient) {
+        loadDashboardData().catch(err => console.warn("Dashboard load failed:",err));
+      }
     }
     async function loadProfile(user) {
       const { data, error } = await supabaseClient
@@ -576,9 +612,10 @@
         .eq("id", user.id)
         .maybeSingle();
       if (error) throw error;
-      if (!data || data.status !== "active") {
+      const suspendedMember = data?.role === "member" && data?.status === "suspended";
+      if (!data || (data.status !== "active" && !suspendedMember)) {
         await supabaseClient.auth.signOut();
-        throw new Error("Your account does not have an active Medfield profile. Please contact the Platform Administrator.");
+        throw new Error("Your account is not active. Please contact the Platform Administrator.");
       }
       showApp(data);
     }
@@ -633,8 +670,9 @@
       const button = event.target.closest("button[data-page]");
       if (!button) return;
       document.querySelectorAll(".navitem").forEach(item => item.classList.toggle("active", item === button));
-      const labels = {overview:"Overview",teams:"Teams & people",schedule:"Team schedule",profile:"My profile",doctors:"Doctors",visits:"Visits & reports",dayoff:"Day-off management",inventory:"Inventory",approvals:"Approvals",reports:"Analytics",notifications:"Notifications"};
+      const labels = {overview:"Overview",teams:"Teams & people",schedule:"Team schedule",profile:"My profile",history:"My history",doctors:"Doctors",visits:"Visits & reports",dayoff:"Day-off management",inventory:"Inventory",approvals:"Approvals",reports:"Analytics",notifications:"Notifications"};
       const page = button.dataset.page;
+      if (currentProfile?.status === "suspended" && page !== "history") return;
       const label = labels[page];
       document.getElementById("crumbPage").textContent = label;
       document.getElementById("pageTitle").textContent = label;
@@ -659,13 +697,15 @@
       document.getElementById("notificationsManagementPage").classList.toggle("hidden", !canOpenNotifications);
       document.getElementById("scheduleManagementPage").classList.toggle("hidden", !canOpenSchedule);
       document.getElementById("profileManagementPage").classList.toggle("hidden", !canOpenProfile);
+      document.getElementById("historyPage").classList.toggle("hidden", page !== "history");
       document.getElementById("approvalsManagementPage").classList.toggle("hidden", !canOpenApprovals);
-      document.getElementById("modulePage").classList.toggle("hidden", page === "overview" || canManageTeams || canOpenDoctors || canOpenInventory || canOpenVisits || canOpenDayOff || canOpenAnalytics || canOpenNotifications || canOpenSchedule || canOpenProfile || canOpenApprovals);
+      document.getElementById("modulePage").classList.toggle("hidden", page === "overview" || page === "history" || canManageTeams || canOpenDoctors || canOpenInventory || canOpenVisits || canOpenDayOff || canOpenAnalytics || canOpenNotifications || canOpenSchedule || canOpenProfile || canOpenApprovals);
       if (canOpenDayOff) loadDayOffPage().catch(err => showDayOffMessage(err.message,"error"));
       if (canOpenAnalytics) loadAnalytics().catch(err => showAnalyticsMessage(err.message,"error"));
       if (canOpenNotifications) loadNotifications().catch(err => showNotificationMessage(err.message,"error"));
       if (canOpenSchedule) loadSchedulePage().catch(err => showScheduleMessage(err.message,"error"));
       if (canOpenProfile) loadMyProfile().catch(err => showProfileMessage(err.message,"error"));
+      if (page === "history") loadAccountHistory().catch(err => showHistoryError(err));
       if (canOpenApprovals) loadApprovalsPage().catch(err => showApprovalsMessage(err.message,"error"));
       document.getElementById("moduleHeading").textContent = label;
       if (page === "teams" && currentProfile?.role === "platform_admin") { clearAdminMessage(); await loadOrganizationData(); }
@@ -1464,9 +1504,49 @@
     byId("refreshScheduleButton").addEventListener("click",()=>loadSchedulePage().catch(e=>showScheduleMessage(e.message,"error")));
     byId("refreshApprovedDaysButton").addEventListener("click",()=>loadApprovedDaysSchedule().catch(e=>showScheduleMessage(e.message,"error")));
 
+    function showHistoryError(error){
+      const message=error?.message||String(error||"History could not be loaded.");
+      ["historyAuditTable","historyVisitsTable","historyReportsTable","historyAttendanceTable","historyInventoryTable"].forEach(id=>{const el=byId(id);if(el)el.innerHTML=`<div class="admin-empty">${escapeHtml(message)}</div>`;});
+    }
+    function historyTable(headers,rows,empty){
+      if(!rows.length)return `<div class="admin-empty">${escapeHtml(empty)}</div>`;
+      return `<table class="admin-table"><thead><tr>${headers.map(h=>`<th>${escapeHtml(h)}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table>`;
+    }
+    async function loadAccountHistory(){
+      if(!supabaseClient||!currentProfile||currentProfile.role!=="member")return;
+      const id=currentProfile.id;
+      byId("historyAccountSummary").innerHTML=`<strong>${escapeHtml(currentProfile.full_name||"Medfield member")}</strong><br>Account status: <strong>${escapeHtml(currentProfile.status)}</strong> · Member code: ${escapeHtml(currentProfile.member_code||"—")}<br>${currentProfile.status==="suspended"?"Your access is read-only. You can view your own historical records, but cannot submit or change operational data.":"This page contains your personal activity history."}`;
+      const tasks=await Promise.allSettled([
+        supabaseClient.rpc("member_get_own_audit_history"),
+        fetchAllStage8Rows(()=>supabaseClient.from("visits").select("id,visit_date,visit_type,doctor_name_snapshot,pharmacy_name,specialty_snapshot,notes").eq("member_id",id).order("visit_date",{ascending:false}).order("id",{ascending:false})),
+        fetchAllStage8Rows(()=>supabaseClient.from("daily_reports").select("id,visit_date,status,is_late,submitted_at,credited_doctor_visits").eq("member_id",id).order("visit_date",{ascending:false}).order("id",{ascending:false})),
+        Promise.all([
+          fetchAllStage8Rows(()=>supabaseClient.from("day_off_requests").select("request_date,leave_type,status,reviewed_at").eq("member_id",id).order("request_date",{ascending:false})),
+          fetchAllStage8Rows(()=>supabaseClient.from("member_day_exceptions").select("exception_date,exception_type,status,doctors_visited,reviewed_at").eq("member_id",id).order("exception_date",{ascending:false})),
+          fetchAllStage8Rows(()=>supabaseClient.from("late_entry_requests").select("requested_date,status,created_at,reviewed_at").eq("member_id",id).order("requested_date",{ascending:false}))
+        ]),
+        Promise.all([
+          fetchAllStage8Rows(()=>supabaseClient.from("member_inventory_ledger").select("created_at,quantity_delta,product_id").eq("member_id",id).order("created_at",{ascending:false})),
+          fetchAllStage8Rows(()=>supabaseClient.from("sample_products").select("id,name").order("name"))
+        ])
+      ]);
+      const value=(i)=>{if(tasks[i].status==="rejected")throw tasks[i].reason;return tasks[i].value;};
+      const auditResult=value(0);if(auditResult.error)throw auditResult.error;const audit=auditResult.data||[];
+      const visits=value(1),reports=value(2),attendance=value(3),inventory=value(4);
+      byId("historyAuditTable").innerHTML=historyTable(["Date","Activity","Area"],audit.map(a=>`<tr><td>${escapeHtml(new Date(a.created_at).toLocaleString())}</td><td>${escapeHtml(String(a.action||"Activity").replaceAll("_"," "))}</td><td>${escapeHtml(a.table_name||"Account")}</td></tr>`),"No account activity has been recorded yet.");
+      byId("historyVisitsTable").innerHTML=historyTable(["Date","Type","Name","Specialty","Notes"],visits.map(v=>`<tr><td>${escapeHtml(v.visit_date)}</td><td>${escapeHtml(v.visit_type)}</td><td>${escapeHtml(v.doctor_name_snapshot||v.pharmacy_name||"—")}</td><td>${escapeHtml(v.specialty_snapshot||"—")}</td><td>${escapeHtml(v.notes||"—")}</td></tr>`),"No visits recorded.");
+      byId("historyReportsTable").innerHTML=historyTable(["Date","Status","Late entry","Doctor credit","Submitted"],reports.map(r=>`<tr><td>${escapeHtml(r.visit_date)}</td><td>${escapeHtml(r.status)}</td><td>${r.is_late?"Yes":"No"}</td><td>${Number(r.credited_doctor_visits||0)}</td><td>${r.submitted_at?escapeHtml(new Date(r.submitted_at).toLocaleString()):"—"}</td></tr>`),"No daily reports recorded.");
+      const [days,exceptions,late]=attendance;
+      const attendanceRows=[...days.map(x=>`<tr><td>${escapeHtml(x.request_date)}</td><td>Day off · ${escapeHtml(x.leave_type)}</td><td>${escapeHtml(x.status)}</td><td>—</td></tr>`),...exceptions.map(x=>`<tr><td>${escapeHtml(x.exception_date)}</td><td>${escapeHtml(x.exception_type)}</td><td>${escapeHtml(x.status)}</td><td>${Number(x.doctors_visited||0)||"—"}</td></tr>`),...late.map(x=>`<tr><td>${escapeHtml(x.requested_date)}</td><td>Late entry request</td><td>${escapeHtml(x.status)}</td><td>—</td></tr>`)];
+      byId("historyAttendanceTable").innerHTML=historyTable(["Date","Record","Status","Doctors"],attendanceRows,"No attendance or day-off records.");
+      const [ledger,products]=inventory,productNames=new Map(products.map(p=>[p.id,p.name]));
+      byId("historyInventoryTable").innerHTML=historyTable(["Date","Sample","Quantity change"],ledger.map(x=>`<tr><td>${escapeHtml(new Date(x.created_at).toLocaleString())}</td><td>${escapeHtml(productNames.get(x.product_id)||"Sample")}</td><td>${Number(x.quantity_delta)>0?"+":""}${Number(x.quantity_delta)}</td></tr>`),"No sample inventory movements recorded.");
+    }
+    byId("refreshHistoryButton").addEventListener("click",()=>loadAccountHistory().catch(showHistoryError));
+
     async function loadMyProfile(){
       const {data,error}=await supabaseClient.from("profiles").select("id,full_name,email,phone,address,date_of_birth,photo_path,member_code,role").eq("id",currentProfile.id).single();if(error)throw error;
-      currentProfile={...currentProfile,...data};byId("myProfileName").value=data.full_name||"";byId("myProfileEmail").value=data.email||"";byId("myProfilePhone").value=data.phone||"";byId("myProfileAddress").value=data.address||"";byId("myProfileDob").value=data.date_of_birth||"";
+      currentProfile={...currentProfile,...data};if(currentProfile.status!=="active"){byId("myProfileForm").classList.add("hidden");}byId("myProfileName").value=data.full_name||"";byId("myProfileEmail").value=data.email||"";byId("myProfilePhone").value=data.phone||"";byId("myProfileAddress").value=data.address||"";byId("myProfileDob").value=data.date_of_birth||"";
       const preview=byId("myProfilePhotoPreview");if(data.photo_path){const url=supabaseClient.storage.from("medfield-profile-photos").getPublicUrl(data.photo_path).data.publicUrl;preview.innerHTML=`<img src="${escapeHtml(url)}" alt="Profile photo">`;}else preview.innerHTML="";
     }
     byId("myProfileForm").addEventListener("submit",async e=>{
