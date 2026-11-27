@@ -267,7 +267,7 @@
               <div id="doctorDirectoryTable" class="admin-table-wrap"><div class="admin-empty">Loading doctors…</div></div>
             </section>
             <section class="doctor-card" id="doctorAssignmentsCard">
-              <div class="doctor-toolbar"><div><h2>Current doctor assignments</h2><p class="hint" style="margin:4px 0 0">Assignment history is retained when an assignment is removed.</p></div></div>
+              <div class="doctor-toolbar"><div><h2>Doctor assignment history</h2><p class="hint" style="margin:4px 0 0">Current and previously removed assignments are shown here.</p></div></div>
               <div id="doctorAssignmentsTable" class="admin-table-wrap"><div class="admin-empty">Loading assignments…</div></div>
             </section>
           </div>
@@ -899,21 +899,19 @@
       const role=currentProfile.role;
       ["doctorDirectoryTable","doctorPendingTable","doctorAssignmentsTable"].forEach(id=>byId(id).innerHTML='<div class="admin-empty">Loading…</div>');
       try{
-        const [doctorsRes,locationsRes,classRes,doctorLocRes,assignRes,profilesRes,memberAssignRes]=await Promise.all([
+        const [doctorsRes,locationsRes,classRes,doctorLocRes,assignRes,profilesRes]=await Promise.all([
           supabaseClient.from("doctors").select("id,full_name,specialty,classification_id,notes,status,created_by,approved_by,created_at").order("full_name"),
           supabaseClient.from("locations").select("id,name,address,is_active").order("name"),
           supabaseClient.from("doctor_classifications").select("id,name,is_active").order("name"),
           supabaseClient.from("doctor_locations").select("doctor_id,location_id"),
           supabaseClient.from("doctor_assignments").select("id,doctor_id,member_id,assigned_at,removed_at").order("assigned_at",{ascending:false}).limit(1000),
-          supabaseClient.from("profiles").select("id,full_name,email,member_code,role,status").eq("role","member").eq("status","active").order("full_name"),
-          supabaseClient.from("member_team_assignments").select("member_id,supervisor_id,is_current").eq("is_current",true)
+          supabaseClient.from("profiles").select("id,full_name,email,member_code,role,status").eq("role","member").eq("status","active").order("full_name")
         ]);
-        for(const r of [doctorsRes,locationsRes,classRes,doctorLocRes,assignRes,profilesRes,memberAssignRes])if(r.error)throw r.error;
+        for(const r of [doctorsRes,locationsRes,classRes,doctorLocRes,assignRes,profilesRes])if(r.error)throw r.error;
         let members=profilesRes.data||[];
-        if(role==="supervisor"){
-          const personallyAssigned=new Set((memberAssignRes.data||[]).filter(a=>a.supervisor_id===currentProfile.id).map(a=>a.member_id));
-          members=members.filter(m=>personallyAssigned.has(m.id));
-        }else if(role!=="platform_admin"){
+        // The profiles SELECT policy already scopes supervisors to their personally assigned members and every team they actively supervise.
+        // Keep that complete RLS-approved set so multi-team supervisors can assign doctors across all supervised teams.
+        if(role!=="platform_admin"&&role!=="supervisor"){
           members=members.filter(m=>m.id===currentProfile.id);
         }
         const allowedMemberIds=new Set(members.map(m=>m.id));
