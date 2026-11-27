@@ -224,7 +224,7 @@
                 <div class="doctor-note" id="doctorApprovalNote">Supervisor submissions remain pending until approved by a Platform Administrator.</div>
               </section>
               <section class="doctor-card" id="doctorAssignCard">
-                <h2>Assign doctor to member</h2><p class="hint">A doctor may be assigned to multiple members. Supervisors can manage only their personally assigned members.</p>
+                <h2>Assign doctor to member</h2><p class="hint">A doctor may be assigned to multiple members. Supervisors can manage members across all teams they actively supervise, within their database permissions.</p>
                 <form id="doctorAssignForm" class="doctor-form">
                   <div class="wide"><label for="assignDoctorSelect">Active doctor *</label><select id="assignDoctorSelect" required><option value="">Select doctor</option></select></div>
                   <div class="wide"><label for="assignDoctorMember">Active member *</label><select id="assignDoctorMember" required><option value="">Select member</option></select></div>
@@ -1535,15 +1535,24 @@
     function showAnalyticsMessage(message,type="success"){const el=byId("analyticsNotice");el.textContent=message;el.className=`doctor-message show ${type}`;}
     function showNotificationMessage(message,type="success"){const el=byId("notificationsNotice");el.textContent=message;el.className=`doctor-message show ${type}`;}
     function stage8CountDoctors(visits,reports){const byReport=new Map();(visits||[]).forEach(v=>{if(v.visit_type==="doctor")byReport.set(v.daily_report_id,(byReport.get(v.daily_report_id)||0)+1);});(reports||[]).forEach(r=>{byReport.set(r.id,(byReport.get(r.id)||0)+Number(r.credited_doctor_visits||0));});return byReport;}
+    async function fetchAllStage8Rows(buildQuery,pageSize=1000){
+      const all=[];
+      for(let offset=0;;offset+=pageSize){
+        const {data,error}=await buildQuery().range(offset,offset+pageSize-1);
+        if(error)throw error;
+        const page=data||[];all.push(...page);
+        if(page.length<pageSize)break;
+      }
+      return all;
+    }
     async function fetchStage8Data(from,to){
-      const [reportRes,visitRes,profileRes]=await Promise.all([
-        supabaseClient.from("daily_reports").select("id,member_id,visit_date,status,is_late,submitted_at,credited_doctor_visits").gte("visit_date",from).lte("visit_date",to).order("visit_date",{ascending:true}).limit(5000),
-        supabaseClient.from("visits").select("id,daily_report_id,member_id,visit_date,visit_type").gte("visit_date",from).lte("visit_date",to).limit(10000),
-        supabaseClient.from("profiles").select("id,full_name,member_code,role").eq("status","active").limit(2000)
+      const [reports,visits,profiles]=await Promise.all([
+        fetchAllStage8Rows(()=>supabaseClient.from("daily_reports").select("id,member_id,visit_date,status,is_late,submitted_at,credited_doctor_visits").gte("visit_date",from).lte("visit_date",to).order("visit_date",{ascending:true}).order("id",{ascending:true})),
+        fetchAllStage8Rows(()=>supabaseClient.from("visits").select("id,daily_report_id,member_id,visit_date,visit_type").gte("visit_date",from).lte("visit_date",to).order("visit_date",{ascending:true}).order("id",{ascending:true})),
+        fetchAllStage8Rows(()=>supabaseClient.from("profiles").select("id,full_name,member_code,role").eq("status","active").order("id",{ascending:true}))
       ]);
-      if(reportRes.error)throw reportRes.error;if(visitRes.error)throw visitRes.error;
-      // Profile visibility varies by role; report analytics still work if names are not exposed by RLS.
-      stage8Data.reports=reportRes.data||[];stage8Data.visits=visitRes.data||[];stage8Data.profiles=profileRes.error?[]:(profileRes.data||[]);
+      // Each query is paged to completion; RLS still limits results to the signed-in user's access.
+      stage8Data.reports=reports;stage8Data.visits=visits;stage8Data.profiles=profiles;
       return stage8Data;
     }
     async function fetchNotifications(limit=100){
