@@ -1598,15 +1598,18 @@
       byId("dashMembers").textContent=data.profiles.filter(p=>p.role==='member').length.toLocaleString();
       renderDashboardReports(data.reports,data.profiles);
       try{
-        const [dayOffRes,exceptionRes,lateRes]=await Promise.all([
-          supabaseClient.from("day_off_requests").select("id").eq("status","pending").limit(500),
-          supabaseClient.from("member_day_exceptions").select("id").eq("status","pending").limit(500),
-          supabaseClient.from("late_entry_requests").select("id").eq("status","pending").limit(500)
+        const [dayOffRows,exceptionRows,lateRows]=await Promise.all([
+          fetchAllStage8Rows(()=>supabaseClient.from("day_off_requests").select("id").eq("status","pending").order("id",{ascending:true})),
+          fetchAllStage8Rows(()=>supabaseClient.from("member_day_exceptions").select("id").eq("status","pending").order("id",{ascending:true})),
+          fetchAllStage8Rows(()=>supabaseClient.from("late_entry_requests").select("id").eq("status","pending").order("id",{ascending:true}))
         ]);
-        const pending=[dayOffRes,exceptionRes,lateRes].reduce((n,r)=>n+(r.error?0:(r.data||[]).length),0);byId("dashPending").textContent=pending.toLocaleString();
+        const pending=dayOffRows.length+exceptionRows.length+lateRows.length;byId("dashPending").textContent=pending.toLocaleString();
       }catch(_){byId("dashPending").textContent="—";}
       if(currentProfile.role==='member'){byId("dashLowStock").textContent="—";}else{
-        try{const {data:stock,error}=await supabaseClient.from("central_stock").select("quantity,minimum_quantity");if(error)throw error;byId("dashLowStock").textContent=(stock||[]).filter(x=>Number(x.quantity)<=Number(x.minimum_quantity)).length.toLocaleString();}catch(_){byId("dashLowStock").textContent="—";}
+        try{
+          const stock=await fetchAllStage8Rows(()=>supabaseClient.from("central_stock").select("product_id,quantity,minimum_quantity").order("product_id",{ascending:true}));
+          byId("dashLowStock").textContent=stock.filter(x=>Number(x.quantity)<=Number(x.minimum_quantity)).length.toLocaleString();
+        }catch(_){byId("dashLowStock").textContent="—";}
       }
       try{const notifications=await fetchNotifications(100);updateNotificationBadges(notifications);renderNotificationItems("dashboardRecentNotifications",notifications.slice(0,4),true);}catch(err){byId("dashboardRecentNotifications").innerHTML='<div class="stage8-empty">Notifications could not be loaded.</div>';console.warn(err);}
     }
