@@ -1167,17 +1167,14 @@
     async function loadInventoryData(){
       if(!supabaseClient||!currentProfile)return;
       try{
-        const [productsRes,centralRes,ledgerRes,transactionsRes]=await Promise.all([
-          supabaseClient.from("sample_products").select("id,name,is_active").eq("is_active",true).order("name"),
-          supabaseClient.from("central_stock").select("product_id,quantity,minimum_quantity,updated_at"),
-          supabaseClient.from("member_inventory_ledger").select("member_id,product_id,quantity_delta,transaction_id,created_at"),
+        const [productsRows,centralRows,ledgerRows,transactionsRes]=await Promise.all([
+          fetchAllStage8Rows(()=>supabaseClient.from("sample_products").select("id,name,is_active").eq("is_active",true).order("name").order("id")),
+          fetchAllStage8Rows(()=>supabaseClient.from("central_stock").select("product_id,quantity,minimum_quantity,updated_at").order("product_id")),
+          fetchAllStage8Rows(()=>supabaseClient.from("member_inventory_ledger").select("member_id,product_id,quantity_delta,transaction_id,created_at").order("created_at").order("id")),
           currentProfile.role==="member"?Promise.resolve({data:[],error:null}):supabaseClient.from("inventory_transactions").select("id,transaction_type,product_id,quantity,central_quantity_delta,member_id,reason,created_at").order("created_at",{ascending:false}).limit(100)
         ]);
-        if(productsRes.error)throw productsRes.error;
-        if(centralRes.error&&currentProfile.role!=="member")throw centralRes.error;
-        if(ledgerRes.error)throw ledgerRes.error;
         if(transactionsRes.error)throw transactionsRes.error;
-        inventoryData={products:productsRes.data||[],central:centralRes.data||[],ledger:(ledgerRes.data||[]).filter(x=>x.member_id===currentProfile.id),transactions:transactionsRes.data||[]};
+        inventoryData={products:productsRows||[],central:centralRows||[],ledger:(ledgerRows||[]).filter(x=>x.member_id===currentProfile.id),transactions:transactionsRes.data||[]};
         renderInventoryData();
       }catch(err){showInventoryMessage(`Could not load inventory: ${err.message}`,"error");}
     }
@@ -1333,11 +1330,9 @@
     }
     async function loadSupervisorReports(){
       byId("supervisorReportsTable").innerHTML='<div class="admin-empty">Loading reports…</div>';
-      const {data:reports,error}=await supabaseClient.from("daily_reports").select("id,member_id,visit_date,status,is_late,submitted_at,supervisor_review_note").order("visit_date",{ascending:false}).limit(150);
-      if(error)throw error;visitData.reports=reports||[];await loadSupervisorExceptionQueue();
-      const ids=[...new Set(visitData.reports.map(r=>r.member_id))];
-      const {data:people,error:peopleError}=ids.length?await supabaseClient.from("profiles").select("id,full_name,member_code").in("id",ids):{data:[],error:null};if(peopleError)throw peopleError;
-      visitData.profiles=people||[];
+      visitData.reports=await fetchAllStage8Rows(()=>supabaseClient.from("daily_reports").select("id,member_id,visit_date,status,is_late,submitted_at,supervisor_review_note").order("visit_date",{ascending:false}).order("id",{ascending:false}));
+      await loadSupervisorExceptionQueue();
+      visitData.profiles=await fetchAllStage8Rows(()=>supabaseClient.from("profiles").select("id,full_name,member_code").order("id"));
       const html=visitData.reports.map(r=>{const p=visitData.profiles.find(x=>x.id===r.member_id);const canReview=["submitted","under_review"].includes(r.status);return `<tr><td>${escapeHtml(r.visit_date)}</td><td>${escapeHtml(p?.full_name||"Member")}</td><td>${escapeHtml(p?.member_code||"—")}</td><td>${escapeHtml(r.status.replaceAll("_"," "))}${r.is_late?' <span class="status-tag pending">Late</span>':''}</td><td>${r.submitted_at?new Date(r.submitted_at).toLocaleString():"—"}</td><td><button class="action-btn secondary" data-view-report="${escapeHtml(r.id)}">View</button> ${canReview?`<button class="action-btn" data-review-report="${escapeHtml(r.id)}">Mark reviewed</button>`:"—"}</td></tr>`;}).join("");
       byId("supervisorReportsTable").innerHTML=html?`<table class="admin-table"><thead><tr><th>Date</th><th>Member</th><th>Code</th><th>Status</th><th>Submitted</th><th>Action</th></tr></thead><tbody>${html}</tbody></table>`:'<div class="admin-empty">No daily reports are available in your supervision scope.</div>';
     }
@@ -1504,8 +1499,8 @@
         if(teamsRes.error)throw teamsRes.error;if(assignRes.error)throw assignRes.error;const allowed=new Set((assignRes.data||[]).map(x=>x.team_id));const teams=(teamsRes.data||[]).filter(t=>allowed.has(t.id));
         byId("regTeam").innerHTML='<option value="">Select team</option>'+teams.map(t=>`<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)}</option>`).join("");if(!byId("regJoinDate").value)byId("regJoinDate").value=localDateInputValue();
       }
-      const {data,error}=await supabaseClient.from("member_registration_requests").select("id,full_name,email,phone,member_code,address,date_of_birth,joining_date,team_id,supervisor_id,status,review_note,created_at").order("created_at",{ascending:false}).limit(200);if(error)throw error;
-      const rows=data||[];const ids=[...new Set(rows.map(r=>r.team_id))];const {data:teams,error:teamError}=ids.length?await supabaseClient.from("teams").select("id,name").in("id",ids):{data:[],error:null};if(teamError)throw teamError;
+      const rows=await fetchAllStage8Rows(()=>supabaseClient.from("member_registration_requests").select("id,full_name,email,phone,member_code,address,date_of_birth,joining_date,team_id,supervisor_id,status,review_note,created_at").order("created_at",{ascending:false}).order("id",{ascending:false}));
+      const ids=[...new Set(rows.map(r=>r.team_id))];const {data:teams,error:teamError}=ids.length?await supabaseClient.from("teams").select("id,name").in("id",ids):{data:[],error:null};if(teamError)throw teamError;
       const teamName=id=>(teams||[]).find(t=>t.id===id)?.name||"Team";
       byId("registrationRequestsTable").innerHTML=rows.length?`<table class="admin-table"><thead><tr><th>Submitted</th><th>Member</th><th>Member code</th><th>Team</th><th>Status</th><th>${isAdmin?"Admin action":"Review"}</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${escapeHtml(new Date(r.created_at).toLocaleDateString())}</td><td><strong>${escapeHtml(r.full_name)}</strong><div>${escapeHtml(r.email)}</div><small>${escapeHtml(r.phone||"")}</small></td><td>${escapeHtml(r.member_code)}</td><td>${escapeHtml(teamName(r.team_id))}</td><td><span class="status-tag ${r.status==='approved'?'active':r.status==='rejected'?'suspended':'pending'}">${escapeHtml(r.status)}</span>${r.review_note?`<div>${escapeHtml(r.review_note)}</div>`:""}</td><td>${isAdmin&&r.status==='pending'?`<input class="inline-select" style="max-width:230px" data-auth-user-for="${escapeHtml(r.id)}" placeholder="Auth user UUID"><button class="action-btn" data-approve-registration="${escapeHtml(r.id)}">Approve</button> <button class="action-btn danger" data-reject-registration="${escapeHtml(r.id)}">Reject</button>`:escapeHtml(r.status==='pending'?'Awaiting administrator review':'Reviewed')}</td></tr>`).join("")}</tbody></table>`:'<div class="admin-empty">No member registration requests yet.</div>';
     }
