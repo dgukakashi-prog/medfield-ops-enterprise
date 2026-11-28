@@ -46,7 +46,7 @@
     @media(max-width:850px){.approval-links{display:grid}.approval-links button{width:100%}}
 
 
-    .doctor-wrap{display:grid;gap:18px}.doctor-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}.doctor-stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px}.doctor-stat small{display:block;color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase}.doctor-stat strong{display:block;font-size:24px;margin-top:5px}.doctor-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.doctor-card{background:#fff;border:1px solid var(--line);border-radius:13px;padding:19px;min-width:0}.doctor-card h2{font-size:16px;margin:0 0 5px}.doctor-card .hint{font-size:12px;color:var(--muted);margin:0 0 14px}.doctor-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}.doctor-form .wide{grid-column:1/-1}.doctor-form label{margin:0 0 5px}.doctor-form input,.doctor-form select,.doctor-form textarea{width:100%;padding:10px 11px;border:1px solid #d9e2ea;border-radius:8px;background:#fff;color:var(--ink);font:inherit;font-size:13px}.doctor-form select[multiple]{min-height:100px}.doctor-form textarea{min-height:64px;resize:vertical}.doctor-message{padding:10px 12px;border-radius:8px;font-size:12px;margin:0 0 12px;display:none}.doctor-message.show{display:block}.doctor-message.error{background:#fff0ef;color:#a52b23;border:1px solid #ffd8d4}.doctor-message.success{background:#e8f7f1;color:#08734f;border:1px solid #c9ebdd}.doctor-toolbar{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.doctor-toolbar input{max-width:320px;padding:9px 11px;border:1px solid #d9e2ea;border-radius:8px;font:inherit;font-size:13px}.doctor-note{padding:10px 12px;background:#f5f8fb;border:1px solid #e4eaf0;border-radius:9px;color:#607286;font-size:12px;margin-top:12px}
+    .doctor-wrap{display:grid;gap:18px}.doctor-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}.doctor-stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px}.doctor-stat small{display:block;color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase}.doctor-stat strong{display:block;font-size:24px;margin-top:5px}.doctor-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.doctor-card{background:#fff;border:1px solid var(--line);border-radius:13px;padding:19px;min-width:0}.doctor-card h2{font-size:16px;margin:0 0 5px}.doctor-card .hint{font-size:12px;color:var(--muted);margin:0 0 14px}.doctor-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}.doctor-form .wide{grid-column:1/-1}.doctor-form label{margin:0 0 5px}.doctor-form input,.doctor-form select,.doctor-form textarea{width:100%;padding:10px 11px;border:1px solid #d9e2ea;border-radius:8px;background:#fff;color:var(--ink);font:inherit;font-size:13px}.doctor-form select[multiple]{min-height:100px}.doctor-form textarea{min-height:64px;resize:vertical}.doctor-message{padding:10px 12px;border-radius:8px;font-size:12px;margin:0 0 12px;display:none}.doctor-message.show{display:block}.doctor-message.error{background:#fff0ef;color:#a52b23;border:1px solid #ffd8d4}.doctor-message.success{background:#e8f7f1;color:#08734f;border:1px solid #c9ebdd}.doctor-message.warning,.admin-message.warning{background:#fff6df;color:#946200;border:1px solid #f3dfa8}.doctor-toolbar{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.doctor-toolbar input{max-width:320px;padding:9px 11px;border:1px solid #d9e2ea;border-radius:8px;font:inherit;font-size:13px}.doctor-note{padding:10px 12px;background:#f5f8fb;border:1px solid #e4eaf0;border-radius:9px;color:#607286;font-size:12px;margin-top:12px}
 
     @media(max-width:950px){.grid{grid-template-columns:repeat(2,1fr)}.shell{grid-template-columns:210px 1fr}.content{padding:26px 22px}}
     @media(max-width:680px){.doctor-stats{grid-template-columns:repeat(2,1fr)}.doctor-grid{grid-template-columns:1fr}.doctor-form{grid-template-columns:1fr}.loginpage{grid-template-columns:1fr}.loginvisual{display:none}.shell{display:block}aside{padding:12px 14px;gap:12px}.brand{padding:0}.brand small,.navlabel,.sidefoot{display:none}nav{display:flex;overflow:auto}.navitem{white-space:nowrap;padding:9px}.navitem .ico{display:none}.topbar{height:64px;padding:0 16px}.content{padding:22px 15px}.grid{gap:10px}.card{padding:15px}.metric-value{font-size:23px}.usertext{display:none}.heading{display:block}.heading .pill{margin-top:12px}}
@@ -496,6 +496,7 @@
               <div class="wide"><button id="saveMyProfileButton" class="action-btn" type="submit">Save profile changes</button></div>
             </form>
             <p class="fine">Email changes may require confirmation from your new email address before they become active.</p>
+            <form id="changePasswordForm" class="admin-form" style="margin-top:18px"><div class="wide"><h2 style="font-size:15px;margin:0 0 4px">Change password</h2></div><div><label for="newPassword">New password (min 8 characters)</label><input id="newPassword" type="password" minlength="8" autocomplete="new-password" required></div><div><label for="confirmPassword">Confirm new password</label><input id="confirmPassword" type="password" minlength="8" autocomplete="new-password" required></div><div class="wide"><button class="action-btn" type="submit">Update password</button></div></form>
           </section>
         </div>
         <div id="historyPage" class="hidden">
@@ -557,6 +558,8 @@
     const loginButton = document.getElementById("loginButton");
     let supabaseClient = null;
     let inactivityTimer = null;
+    let lastActivityReset = 0;
+    const throttledReset = () => { const n = Date.now(); if (n - lastActivityReset > 5000) { lastActivityReset = n; resetInactivityTimer(); } };
     let currentProfile = null;
     let orgData = { teams: [], profiles: [], supervisorAssignments: [], memberAssignments: [], permissionGrants: [] };
 
@@ -631,7 +634,7 @@
       }
     }
     ["click","keydown","mousemove","scroll","touchstart"].forEach(evt =>
-      document.addEventListener(evt, resetInactivityTimer, {passive:true})
+      document.addEventListener(evt, throttledReset, {passive:true})
     );
 
     loginForm.addEventListener("submit", async (event) => {
@@ -1195,8 +1198,8 @@
       byId("memberInventoryTable").innerHTML=invRows.length?`<table class="admin-table"><thead><tr><th>Sample product</th><th>Current quantity</th></tr></thead><tbody>${invRows.map(x=>`<tr><td>${escapeHtml(x.name)}</td><td><strong>${x.quantity.toLocaleString()}</strong></td></tr>`).join("")}</tbody></table>`:'<div class="admin-empty">No sample inventory recorded yet.</div>';
       if(!isMember){
         const names=new Map(inventoryData.products.map(p=>[p.id,p.name]));
-        const hist=inventoryData.transactions.map(t=>`<tr><td>${new Date(t.created_at).toLocaleString()}</td><td>${escapeHtml(names.get(t.product_id)||"Unknown product")}</td><td>${escapeHtml(String(t.transaction_type).replaceAll("_"," "))}</td><td>${Number(t.central_quantity_delta)>0?"+":""}${Number(t.central_quantity_delta)}</td><td>${escapeHtml(t.member_id||"—")}</td><td>${escapeHtml(t.reason||"—")}</td></tr>`).join("");
-        byId("inventoryHistoryTable").innerHTML=hist?`<table class="admin-table"><thead><tr><th>Date</th><th>Product</th><th>Type</th><th>Central change</th><th>Member ID</th><th>Reason</th></tr></thead><tbody>${hist}</tbody></table>`:'<div class="admin-empty">No inventory transactions yet.</div>';
+        const hist=inventoryData.transactions.map(t=>`<tr><td>${new Date(t.created_at).toLocaleString()}</td><td>${escapeHtml(names.get(t.product_id)||"Unknown product")}</td><td>${escapeHtml(String(t.transaction_type).replaceAll("_"," "))}</td><td>${Number(t.central_quantity_delta)>0?"+":""}${Number(t.central_quantity_delta)}</td><td>${escapeHtml(inventoryData.people?.get(t.member_id)||(t.member_id?"Member":"—"))}</td><td>${escapeHtml(t.reason||"—")}</td></tr>`).join("");
+        byId("inventoryHistoryTable").innerHTML=hist?`<table class="admin-table"><thead><tr><th>Date</th><th>Product</th><th>Type</th><th>Central change</th><th>Member</th><th>Reason</th></tr></thead><tbody>${hist}</tbody></table>`:'<div class="admin-empty">No inventory transactions yet.</div>';
       }
     }
     async function loadInventoryData(){
@@ -1208,7 +1211,8 @@
           fetchAllStage8Rows(()=>supabaseClient.from("member_inventory_ledger").select("member_id,product_id,quantity_delta,transaction_id,created_at").order("created_at").order("id")),
           currentProfile.role==="member"?Promise.resolve([]):fetchAllStage8Rows(()=>supabaseClient.from("inventory_transactions").select("id,transaction_type,product_id,quantity,central_quantity_delta,member_id,reason,created_at").order("created_at",{ascending:false}).order("id",{ascending:false}))
         ]);
-        inventoryData={products:productsRows||[],central:centralRows||[],ledger:(ledgerRows||[]).filter(x=>x.member_id===currentProfile.id),transactions:transactions||[]};
+        let people=[];if(currentProfile.role!=="member"){people=await fetchAllStage8Rows(()=>supabaseClient.from("profiles").select("id,full_name").order("id"));}
+        inventoryData={products:productsRows||[],central:centralRows||[],ledger:(ledgerRows||[]).filter(x=>x.member_id===currentProfile.id),transactions:transactions||[],people:new Map(people.map(p=>[p.id,p.full_name]))};
         renderInventoryData();
       }catch(err){showInventoryMessage(`Could not load inventory: ${err.message}`,"error");}
     }
@@ -1278,7 +1282,9 @@
     // VISITS & DAILY REPORTING
     // ------------------------------------------------------------------
     let visitData={doctors:[],locations:[],products:[],report:null,visits:[],reports:[],profiles:[],teamMembers:[]};
-    const todayISO=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);};
+    const DAMASCUS_TZ="Asia/Damascus";
+    const todayISO=()=>new Intl.DateTimeFormat("en-CA",{timeZone:DAMASCUS_TZ}).format(new Date());
+    const shiftISO=(iso,days)=>{const d=new Date(iso+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);};
     function clearVisitsMessage(){const el=byId("visitsNotice");el.textContent="";el.className="doctor-message";}
     function showVisitsMessage(message,type="success"){const el=byId("visitsNotice");el.textContent=message;el.className=`doctor-message show ${type}`;}
     function renderVisitCounts(){const doctors=visitData.visits.filter(v=>v.visit_type==="doctor").length+Number(visitData.report?.credited_doctor_visits||0);const pharmacies=visitData.visits.filter(v=>v.visit_type==="pharmacy").length;byId("visitDoctorCount").textContent=doctors;byId("visitPharmacyCount").textContent=pharmacies;}
@@ -1287,7 +1293,7 @@
       const card=byId("memberWeeklyTargetCard");
       if(currentProfile?.role!=="member"){card.classList.add("hidden");return;}
       card.classList.remove("hidden");
-      const today=new Date();today.setHours(0,0,0,0);
+      const today=new Date(todayISO()+"T00:00:00");
       const weekStart=new Date(today);weekStart.setDate(weekStart.getDate()-((weekStart.getDay()+1)%7));
       const weekEnd=new Date(weekStart);weekEnd.setDate(weekEnd.getDate()+7);
       const from=localDateISO(weekStart),to=localDateISO(weekEnd);
@@ -1330,14 +1336,15 @@
           fetchAllStage8Rows(()=>supabaseClient.from("sample_products").select("id,name").eq("is_active",true).order("name").order("id"))
         ]);
         visitData.doctors=doctors||[];visitData.locations=locations||[];visitData.products=products||[];
+        if(isMember){const mine=await fetchAllStage8Rows(()=>supabaseClient.from("doctor_assignments").select("doctor_id").eq("member_id",currentProfile.id).is("removed_at",null).order("doctor_id"));const ids=new Set(mine.map(x=>x.doctor_id));visitData.doctors=visitData.doctors.filter(d=>ids.has(d.id));}
         if(isMember){
           const {data:assignment,error:assignmentError}=await supabaseClient.from("member_team_assignments").select("team_id").eq("member_id",currentProfile.id).eq("is_current",true).maybeSingle();if(assignmentError)throw assignmentError;
           if(assignment?.team_id){const members=await fetchAllStage8Rows(()=>supabaseClient.from("member_team_assignments").select("member_id").eq("team_id",assignment.team_id).eq("is_current",true).order("member_id"));const memberIds=(members||[]).map(x=>x.member_id).filter(id=>id!==currentProfile.id);const people=memberIds.length?await fetchAllStage8Rows(()=>supabaseClient.from("profiles").select("id,full_name,member_code").in("id",memberIds).order("id")):[];visitData.teamMembers=people||[];}
           byId("exceptionOtherMember").innerHTML='<option value="">Select member</option>'+visitData.teamMembers.map(p=>`<option value="${escapeHtml(p.id)}">${escapeHtml(p.full_name)}${p.member_code?' · '+escapeHtml(p.member_code):''}</option>`).join("");
           await loadMemberWeeklyTarget();
-          byId("exceptionDate").value=todayISO();byId("lateEntryDate").max=new Date(Date.now()-2*86400000).toISOString().slice(0,10);byId("exceptionType").dispatchEvent(new Event("change"));await loadMemberExceptionHistory();
+          byId("exceptionDate").value=todayISO();byId("lateEntryDate").max=shiftISO(todayISO(),-2);byId("exceptionType").dispatchEvent(new Event("change"));await loadMemberExceptionHistory();
         }
-        byId("visitDoctor").innerHTML='<option value="">Select doctor</option>'+visitData.doctors.map(d=>`<option value="${escapeHtml(d.id)}" data-specialty="${escapeHtml(d.specialty||"")}">${escapeHtml(d.full_name)}</option>`).join("");
+        byId("visitDoctor").innerHTML='<option value="">'+(visitData.doctors.length||!isMember?"Select doctor":"No doctors assigned to you yet")+'</option>'+visitData.doctors.map(d=>`<option value="${escapeHtml(d.id)}" data-specialty="${escapeHtml(d.specialty||"")}">${escapeHtml(d.full_name)}</option>`).join("");
         byId("visitLocation").innerHTML='<option value="">Select location</option>'+visitData.locations.map(l=>`<option value="${escapeHtml(l.id)}">${escapeHtml(l.name)}</option>`).join("");
         byId("visitSampleProduct").innerHTML='<option value="">No samples</option>'+visitData.products.map(p=>`<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join("");
         if(isMember){if(!byId("visitReportDate").value)byId("visitReportDate").value=todayISO();byId("visitDateLabel").textContent=byId("visitReportDate").value;await openOrLoadVisitReport(false);}
@@ -1349,7 +1356,7 @@
       const date=byId("visitReportDate").value;if(!date)return;
       byId("visitDateLabel").textContent=date;byId("visitReportStatus").textContent="Loading daily report…";
       try{
-        const isOlder=date<todayISO() && date<new Date(Date.now()-86400000).toISOString().slice(0,10);const {data,error}=await supabaseClient.rpc(isOlder?"member_open_approved_late_report":"member_open_daily_report",{p_visit_date:date});if(error)throw error;
+        const isOlder=date<shiftISO(todayISO(),-1);const {data,error}=await supabaseClient.rpc(isOlder?"member_open_approved_late_report":"member_open_daily_report",{p_visit_date:date});if(error)throw error;
         const {data:report,error:reportError}=await supabaseClient.from("daily_reports").select("id,member_id,visit_date,status,is_late,submitted_at,credited_doctor_visits").eq("id",data).single();if(reportError)throw reportError;
         visitData.report=report;
         const {data:rows,error:rowsError}=await supabaseClient.from("visits").select("id,visit_type,doctor_id,doctor_name_snapshot,specialty_snapshot,pharmacy_name,location_id,notes,created_at").eq("daily_report_id",report.id).order("created_at");if(rowsError)throw rowsError;
@@ -1423,10 +1430,10 @@
       const notes=prompt("Visit notes:",v.notes||"");if(notes===null)return;setButtonBusy(b,true,"Saving…");try{const {error}=await supabaseClient.rpc("member_correct_visit",{p_visit_id:v.id,p_doctor_id:doctorId,p_doctor_name:v.visit_type==="doctor"?(doctorId?null:doctorName.trim()):null,p_specialty:specialty?.trim()||null,p_pharmacy_name:v.visit_type==="pharmacy"?pharmacyName.trim():null,p_location_id:matchedLocation?.id||null,p_notes:notes.trim()||null});if(error)throw error;await openOrLoadVisitReport(false);showVisitsMessage("Visit details corrected within the 10-minute window. Sample quantities remain unchanged.");}catch(err){showVisitsMessage(err.message,"error");}finally{setButtonBusy(b,false);}});
 
     function showDayOffMessage(message,type="success") {
-      const el=byId("dayOffNotice");el.textContent=message;el.className="doctor-message"+(type==="error"?" error":type==="warning"?" warning":" success");
+      const el=byId("dayOffNotice");el.textContent=message;el.className="doctor-message show "+(type==="error"?"error":type==="warning"?"warning":"success");
     }
-    function localTimezone(){try{return Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC";}catch(_){return "UTC";}}
-    function todayLocal(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;}
+    function localTimezone(){return DAMASCUS_TZ;}
+    function todayLocal(){return todayISO();}
     async function loadDayOffPage(){
       const role=currentProfile?.role,isMember=role==="member",isSupervisor=role==="supervisor",isAdmin=role==="platform_admin";
       byId("memberDayOffRequestCard").classList.toggle("hidden",!isMember);
@@ -1460,7 +1467,7 @@
     // STAGE 9: REGISTRATION, DELEGATED AUTHORITY, SCHEDULE & PROFILE
     // ------------------------------------------------------------------
     const scheduleData={teams:[],rows:[],canManage:false};
-    function localDateInputValue(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;}
+    function localDateInputValue(){return todayISO();}
     function showScheduleMessage(message,type="success"){const el=byId("scheduleNotice");el.textContent=message;el.className=`doctor-message show ${type}`;}
     function showProfileMessage(message,type="success"){const el=byId("profileNotice");el.textContent=message;el.className=`doctor-message show ${type}`;}
     function showApprovalsMessage(message,type="success"){const el=byId("approvalsNotice");el.textContent=message;el.className=`doctor-message show ${type}`;}
@@ -1600,8 +1607,8 @@
     // STAGE 8: NOTIFICATIONS, LIVE DASHBOARD & ANALYTICS
     // ------------------------------------------------------------------
     let stage8Data={reports:[],visits:[],notifications:[],profiles:[]};
-    const stage8Today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;};
-    const stage8DateOffset=(days)=>{const d=new Date();d.setDate(d.getDate()+days);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;};
+    const stage8Today=()=>todayISO();
+    const stage8DateOffset=(days)=>shiftISO(todayISO(),days);
     function showAnalyticsMessage(message,type="success"){const el=byId("analyticsNotice");el.textContent=message;el.className=`doctor-message show ${type}`;}
     function showNotificationMessage(message,type="success"){const el=byId("notificationsNotice");el.textContent=message;el.className=`doctor-message show ${type}`;}
     function stage8CountDoctors(visits,reports){const byReport=new Map();(visits||[]).forEach(v=>{if(v.visit_type==="doctor")byReport.set(v.daily_report_id,(byReport.get(v.daily_report_id)||0)+1);});(reports||[]).forEach(r=>{byReport.set(r.id,(byReport.get(r.id)||0)+Number(r.credited_doctor_visits||0));});return byReport;}
@@ -1711,6 +1718,8 @@
     byId("refreshDashboardButton").addEventListener("click",()=>loadDashboardData().catch(err=>alert(`Dashboard could not refresh: ${err.message}`)));
     byId("runAnalyticsButton").addEventListener("click",()=>loadAnalytics().catch(err=>showAnalyticsMessage(err.message,"error")));
     byId("exportAnalyticsButton").addEventListener("click",analyticsCSV);
+
+    byId("changePasswordForm").addEventListener("submit",async e=>{e.preventDefault();const b=e.submitter,p=byId("newPassword").value;if(p!==byId("confirmPassword").value){showProfileMessage("Passwords do not match.","error");return;}setButtonBusy(b,true,"Updating…");try{const {error}=await supabaseClient.auth.updateUser({password:p});if(error)throw error;byId("changePasswordForm").reset();showProfileMessage("Password updated.");}catch(err){showProfileMessage(err.message,"error");}finally{setButtonBusy(b,false);}});
 
     async function restoreSession() {
       if (!window.supabase || SUPABASE_URL.includes("PASTE_") || SUPABASE_ANON_KEY.includes("PASTE_")) return;
