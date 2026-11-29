@@ -1083,7 +1083,7 @@
       if(cancelButton){pendingLocationImport=[];byId("locationImportResult").classList.add("hidden");showDoctorMessage("Location import cancelled.","warning");return;}
       if(!confirmButton||currentProfile.role!=="platform_admin"||!pendingLocationImport.length)return;
       setButtonBusy(confirmButton,true,"Adding locations…");let added=0;const failed=[];
-      try{for(const item of pendingLocationImport){const {error}=await supabaseClient.rpc("admin_create_location",{p_name:item.name,p_address:item.address||null});if(error)failed.push(`${item.name}: ${error.message}`);else added++;}
+      try{{const {data:res,error:impErr}=await supabaseClient.rpc("admin_import_locations",{p_rows:pendingLocationImport});if(impErr)throw impErr;added=res.added;(res.errors||[]).forEach(x=>failed.push(`${x.name}: ${x.error}`));}
         pendingLocationImport=[];await loadDoctorsData();const out=byId("locationImportResult");out.classList.remove("hidden");out.textContent=`Location import finished: ${added} added, ${failed.length} failed.`+(failed.length?` Details: ${failed.slice(0,10).join(" | ")}${failed.length>10?" | …":""}`:"");showDoctorMessage(`Location import completed: ${added} added, ${failed.length} failed.`,failed.length?"error":"success");
       }catch(err){showDoctorMessage(err.message,"error");}finally{setButtonBusy(confirmButton,false);}
     });
@@ -1109,25 +1109,13 @@
         const get=(row,names)=>{const keys=Object.keys(row);const key=keys.find(k=>names.includes(norm(k)));return key?String(row[key]??"").trim():"";};
         const locationMap=new Map(doctorData.locations.filter(l=>l.is_active).map(l=>[l.name.trim().toLowerCase(),l.id]));
         const classMap=new Map(doctorData.classifications.filter(c=>c.is_active).map(c=>[c.name.trim().toLowerCase(),c.id]));
-        let imported=0;const failures=[];
-        for(let i=0;i<rows.length;i++){
-          const row=rows[i];const name=get(row,["doctorname","fullname","name"]);
-          const specialty=get(row,["specialty","speciality"]);
-          const classification=get(row,["classification","class"]);
-          const locationText=get(row,["location","locations"]);
-          const notes=get(row,["notes","note"]);
-          if(!name){failures.push(`Row ${i+2}: missing doctor name`);continue;}
-          const locationNames=locationText.split(/[;|]/).map(x=>x.trim()).filter(Boolean);
-          const locationIds=[...new Set(locationNames.map(n=>locationMap.get(n.toLowerCase())).filter(Boolean))];
-          if(!locationIds.length||locationIds.length!==new Set(locationNames.map(n=>n.toLowerCase())).size){failures.push(`Row ${i+2} (${name}): location missing or not found in Manage Locations`);continue;}
-          const classId=classification?classMap.get(classification.toLowerCase()):null;
-          if(classification&&!classId){failures.push(`Row ${i+2} (${name}): classification “${classification}” not found`);continue;}
-          const {error}=await supabaseClient.rpc("admin_create_doctor",{p_full_name:name,p_specialty:specialty||null,p_classification_id:classId||null,p_notes:notes||null,p_location_ids:locationIds});
-          if(error)failures.push(`Row ${i+2} (${name}): ${error.message}`);else imported++;
-        }
+        const payload=[];const failures=[];
+        rows.forEach((row,i)=>{const name=get(row,["doctorname","fullname","name"]);if(!name){failures.push(`Row ${i+2}: missing doctor name`);return;}payload.push({row:i+2,name,specialty:get(row,["specialty","speciality"]),classification:get(row,["classification","class"]),locations:get(row,["location","locations"]).split(/[;|]/).map(x=>x.trim()).filter(Boolean),notes:get(row,["notes","note"])});});
+        const {data:res,error:impErr}=await supabaseClient.rpc("admin_import_doctors",{p_rows:payload});if(impErr)throw impErr;
+        const imported=res.added;(res.errors||[]).forEach(x=>failures.push(`Row ${x.row} (${x.name}): ${x.error}`));
         await loadDoctorsData();
         resultBox.classList.remove("hidden");
-        resultBox.textContent=`Import finished: ${imported} doctor(s) imported and approved. ${failures.length} row(s) need attention.`+(failures.length?" Details: "+failures.slice(0,12).join(" | ")+(failures.length>12?" | …":""):"");
+        resultBox.textContent=`Import finished: ${imported} doctor(s) imported and approved; ${res.skipped} already existed. ${failures.length} row(s) need attention.`+(failures.length?" Details: "+failures.slice(0,12).join(" | ")+(failures.length>12?" | …":""):"");
         showDoctorMessage(`Doctor import completed: ${imported} imported, ${failures.length} with issues.`,failures.length?"error":"success");
       }catch(err){showDoctorMessage(err.message,"error");}
       finally{setButtonBusy(button,false);}
@@ -1268,7 +1256,7 @@
       if(!confirmButton||currentProfile.role!=="platform_admin"||!pendingSampleImportNames.length)return;
       setButtonBusy(confirmButton,true,"Adding products…");let added=0,failed=[];
       try{
-        for(const name of pendingSampleImportNames){const {error}=await supabaseClient.rpc("admin_create_sample_product",{p_name:name});if(error)failed.push(`${name}: ${error.message}`);else added++;}
+        {const {data:res,error:impErr}=await supabaseClient.rpc("admin_import_sample_products",{p_names:pendingSampleImportNames});if(impErr)throw impErr;added=res.added;(res.errors||[]).forEach(x=>failed.push(`${x.name}: ${x.error}`));}
         pendingSampleImportNames=[];await loadInventoryData();
         byId("sampleImportResult").classList.remove("hidden");byId("sampleImportResult").textContent=`Import finished: ${added} product(s) added; ${failed.length} failed.`+(failed.length?" "+failed.slice(0,10).join(" | "):"");
         showInventoryMessage(`Catalogue import completed: ${added} new product(s) added.${failed.length?` ${failed.length} failed.`:""}`,failed.length?"error":"success");
@@ -1418,16 +1406,16 @@
     byId("lateEntryForm").addEventListener("submit",async e=>{e.preventDefault();const btn=byId("lateEntryButton");setButtonBusy(btn,true,"Requesting…");try{const {error}=await supabaseClient.rpc("member_request_late_entry",{p_requested_date:byId("lateEntryDate").value,p_reason:byId("lateEntryReason").value.trim()});if(error)throw error;byId("lateEntryForm").reset();await loadMemberExceptionHistory();showVisitsMessage("Late-entry request sent to your supervisor.");}catch(err){showVisitsMessage(err.message,"error");}finally{setButtonBusy(btn,false);}});
     byId("refreshExceptionQueueButton").addEventListener("click",()=>loadSupervisorExceptionQueue().catch(e=>showVisitsMessage(e.message,"error")));
     byId("supervisorExceptionQueue").addEventListener("click",async e=>{const b=e.target.closest("[data-approve-request]");if(!b)return;const note=prompt("Optional review note:")||null;setButtonBusy(b,true,"Saving…");try{const approve=b.dataset.approve==="true",args={p_approve:approve,p_review_note:note};const fn=b.dataset.requestKind==="late"?"supervisor_decide_late_entry":"supervisor_decide_day_exception";args[b.dataset.requestKind==="late"?"p_request_id":"p_exception_id"]=b.dataset.approveRequest;const {error}=await supabaseClient.rpc(fn,args);if(error)throw error;await loadSupervisorExceptionQueue();showVisitsMessage(approve?"Request approved and member notified.":"Request rejected and member notified.");}catch(err){showVisitsMessage(err.message,"error");}finally{setButtonBusy(b,false);}});
-    byId("dailyVisitRows").addEventListener("click",async e=>{const b=e.target.closest("[data-correct-visit]");if(!b)return;const v=visitData.visits.find(x=>x.id===b.dataset.correctVisit);if(!v)return;
-      const currentDoctor=visitData.doctors.find(d=>d.id===v.doctor_id);let doctorName=null,doctorId=null,specialty=null,pharmacyName=null;
-      if(v.visit_type==="doctor"){
-        doctorName=prompt("Doctor name (use a name from the doctor directory or enter a name):",currentDoctor?.full_name||v.doctor_name_snapshot||"");if(doctorName===null)return;
-        const matched=visitData.doctors.find(d=>d.full_name.toLowerCase()===doctorName.trim().toLowerCase());doctorId=matched?.id||null;
-        specialty=prompt("Doctor specialty:",v.specialty_snapshot||matched?.specialty||"");if(specialty===null)return;
-      }else{pharmacyName=prompt("Pharmacy name:",v.pharmacy_name||"");if(pharmacyName===null)return;}
-      const currentLocation=visitData.locations.find(l=>l.id===v.location_id);const locationName=prompt("Location name (leave blank for none):",currentLocation?.name||"");if(locationName===null)return;
-      const matchedLocation=visitData.locations.find(l=>l.name.toLowerCase()===locationName.trim().toLowerCase());if(locationName.trim()&&!matchedLocation){showVisitsMessage("Please use an active location from the location list.","error");return;}
-      const notes=prompt("Visit notes:",v.notes||"");if(notes===null)return;setButtonBusy(b,true,"Saving…");try{const {error}=await supabaseClient.rpc("member_correct_visit",{p_visit_id:v.id,p_doctor_id:doctorId,p_doctor_name:v.visit_type==="doctor"?(doctorId?null:doctorName.trim()):null,p_specialty:specialty?.trim()||null,p_pharmacy_name:v.visit_type==="pharmacy"?pharmacyName.trim():null,p_location_id:matchedLocation?.id||null,p_notes:notes.trim()||null});if(error)throw error;await openOrLoadVisitReport(false);showVisitsMessage("Visit details corrected within the 10-minute window. Sample quantities remain unchanged.");}catch(err){showVisitsMessage(err.message,"error");}finally{setButtonBusy(b,false);}});
+    function visitCorrectionDialog(v){return new Promise(resolve=>{
+      const dlg=document.createElement("dialog");dlg.style.cssText="border:1px solid #e4eaf0;border-radius:14px;padding:22px;max-width:460px;width:92%";
+      const isDoc=v.visit_type==="doctor";
+      const docs=visitData.doctors.map(d=>`<option value="${escapeHtml(d.id)}" ${d.id===v.doctor_id?"selected":""}>${escapeHtml(d.full_name)}</option>`).join("");
+      const locs='<option value="">No location</option>'+visitData.locations.map(l=>`<option value="${escapeHtml(l.id)}" ${l.id===v.location_id?"selected":""}>${escapeHtml(l.name)}</option>`).join("");
+      dlg.innerHTML=`<form method="dialog" class="doctor-form" style="grid-template-columns:1fr"><h2 style="margin:0;font-size:17px">Correct visit</h2>${isDoc?`<div><label>Doctor (your assigned doctors)</label><select name="doc" required>${docs}</select></div><div><label>Specialty</label><input name="sp" maxlength="160" value="${escapeHtml(v.specialty_snapshot||"")}"></div>`:`<div><label>Pharmacy name</label><input name="ph" required maxlength="180" value="${escapeHtml(v.pharmacy_name||"")}"></div>`}<div><label>Location</label><select name="loc">${locs}</select></div><div><label>Notes</label><textarea name="nt" maxlength="2000">${escapeHtml(v.notes||"")}</textarea></div><div class="admin-actions"><button class="action-btn" value="ok">Save correction</button><button class="action-btn secondary" value="cancel" formnovalidate>Cancel</button></div></form>`;
+      document.body.appendChild(dlg);
+      dlg.addEventListener("close",()=>{const f=dlg.querySelector("form");const ok=dlg.returnValue==="ok";const out=ok?{doctorId:f.elements.doc?.value||null,specialty:f.elements.sp?.value.trim()||null,pharmacy:f.elements.ph?.value.trim()||null,locationId:f.elements.loc.value||null,notes:f.elements.nt.value.trim()||null}:null;dlg.remove();resolve(out);});
+      dlg.showModal();});}
+    byId("dailyVisitRows").addEventListener("click",async e=>{const b=e.target.closest("[data-correct-visit]");if(!b)return;const v=visitData.visits.find(x=>x.id===b.dataset.correctVisit);if(!v)return;const r=await visitCorrectionDialog(v);if(!r)return;setButtonBusy(b,true,"Saving…");try{const {error}=await supabaseClient.rpc("member_correct_visit",{p_visit_id:v.id,p_doctor_id:v.visit_type==="doctor"?r.doctorId:null,p_doctor_name:null,p_specialty:r.specialty,p_pharmacy_name:v.visit_type==="pharmacy"?r.pharmacy:null,p_location_id:r.locationId,p_notes:r.notes});if(error)throw error;await openOrLoadVisitReport(false);showVisitsMessage("Visit corrected within the 10-minute window. Sample quantities are unchanged.");}catch(err){showVisitsMessage(err.message,"error");}finally{setButtonBusy(b,false);}});
 
     function showDayOffMessage(message,type="success") {
       const el=byId("dayOffNotice");el.textContent=message;el.className="doctor-message show "+(type==="error"?"error":type==="warning"?"warning":"success");
@@ -1669,12 +1657,18 @@
     }
     async function loadDashboardData(){
       if(!supabaseClient||!currentProfile)return;
-      const from=stage8DateOffset(-29),to=stage8Today();const data=await fetchStage8Data(from,to);
-      const doctorCounts=stage8CountDoctors(data.visits,data.reports);const doctors=[...doctorCounts.values()].reduce((a,b)=>a+b,0);const pharmacies=data.visits.filter(v=>v.visit_type==='pharmacy').length;
-      const submitted=data.reports.filter(r=>r.status!=='open').length;
-      byId("dashDoctorVisits").textContent=doctors.toLocaleString();byId("dashPharmacyVisits").textContent=pharmacies.toLocaleString();byId("dashReports").textContent=data.reports.length.toLocaleString();byId("dashSubmittedNote").textContent=`${submitted.toLocaleString()} submitted or reviewed`;
-      byId("dashMembers").textContent=data.profiles.filter(p=>p.role==='member').length.toLocaleString();
-      renderDashboardReports(data.reports,data.profiles);
+      const from=stage8DateOffset(-29),to=stage8Today();
+      const [sumRes,recentRes,memberRes]=await Promise.all([
+        supabaseClient.rpc("analytics_summary",{p_from:from,p_to:to}),
+        supabaseClient.from("daily_reports").select("id,member_id,visit_date,status").order("visit_date",{ascending:false}).order("id",{ascending:false}).limit(8),
+        supabaseClient.from("profiles").select("id",{count:"exact",head:true}).eq("role","member").eq("status","active")
+      ]);
+      if(sumRes.error)throw sumRes.error;if(recentRes.error)throw recentRes.error;const a=sumRes.data;
+      byId("dashDoctorVisits").textContent=Number(a.doctor_visits).toLocaleString();byId("dashPharmacyVisits").textContent=Number(a.pharmacy_visits).toLocaleString();byId("dashReports").textContent=Number(a.reports_total).toLocaleString();byId("dashSubmittedNote").textContent=`${Number(a.reports_submitted).toLocaleString()} submitted or reviewed`;
+      byId("dashMembers").textContent=Number(memberRes.count||0).toLocaleString();
+      const recent=recentRes.data||[];const ids=[...new Set(recent.map(x=>x.member_id))];let names=[];
+      if(ids.length){const pr=await supabaseClient.from("profiles").select("id,full_name").in("id",ids);names=pr.data||[];}
+      renderDashboardReports(recent,names);
       try{
         const [dayOffRows,exceptionRows,lateRows]=await Promise.all([
           fetchAllStage8Rows(()=>supabaseClient.from("day_off_requests").select("id").eq("status","pending").order("id",{ascending:true})),
@@ -1691,7 +1685,7 @@
       }
       try{const notifications=await fetchNotifications();updateNotificationBadges(notifications);renderNotificationItems("dashboardRecentNotifications",notifications.slice(0,4),true);}catch(err){byId("dashboardRecentNotifications").innerHTML='<div class="stage8-empty">Notifications could not be loaded.</div>';console.warn(err);}
     }
-    function analyticsCSV(){
+    async function analyticsCSV(){const f0=byId("analyticsFrom").value,t0=byId("analyticsTo").value;if(!f0||!t0||f0>t0){showAnalyticsMessage("Choose a valid date range.","error");return;}try{await fetchStage8Data(f0,t0);}catch(err){showAnalyticsMessage(err.message,"error");return;}
       const reports=stage8Data.reports,visits=stage8Data.visits,profiles=stage8Data.profiles,people=new Map(profiles.map(p=>[p.id,p]));const doctorCounts=stage8CountDoctors(visits,reports);
       const rows=[["Date","Member","Member Code","Report Status","Doctor Visits","Pharmacy Visits","Late"]];
       reports.forEach(r=>{const p=people.get(r.member_id);rows.push([r.visit_date,p?.full_name||"Member",p?.member_code||"",r.status,doctorCounts.get(r.id)||0,visits.filter(v=>v.daily_report_id===r.id&&v.visit_type==="pharmacy").length,r.is_late?"Yes":"No"]);});
@@ -1703,15 +1697,15 @@
       const from=byId("analyticsFrom").value,to=byId("analyticsTo").value;if(!from||!to||from>to)throw new Error("Choose a valid date range.");
       const btn=byId("runAnalyticsButton");setButtonBusy(btn,true,"Loading…");
       try{
-        const data=await fetchStage8Data(from,to);const doctorCounts=stage8CountDoctors(data.visits,data.reports);const doctorTotal=[...doctorCounts.values()].reduce((a,b)=>a+b,0);const pharmacyTotal=data.visits.filter(v=>v.visit_type==='pharmacy').length;
-        const completed=data.reports.filter(r=>r.status!=='open');const attained=completed.filter(r=>(doctorCounts.get(r.id)||0)>=12).length;const rate=completed.length?Math.round(attained/completed.length*100):0;
-        byId("anDoctorVisits").textContent=doctorTotal.toLocaleString();byId("anPharmacyVisits").textContent=pharmacyTotal.toLocaleString();byId("anReportsSubmitted").textContent=completed.length.toLocaleString();byId("anReportsTotal").textContent=`${data.reports.length.toLocaleString()} reports in total`;byId("anTargetRate").textContent=completed.length?`${rate}%`:"—";
-        const daily=new Map();data.reports.forEach(r=>daily.set(r.visit_date,(daily.get(r.visit_date)||0)+(doctorCounts.get(r.id)||0)));const sorted=[...daily.entries()].sort((a,b)=>a[0].localeCompare(b[0])).slice(-21);const max=Math.max(12,...sorted.map(x=>x[1]));
-        byId("analyticsDailyChart").innerHTML=sorted.length?sorted.map(([date,count])=>`<div class="stage8-barrow"><span>${escapeHtml(date.slice(5))}</span><div class="stage8-track"><div class="stage8-fill" style="width:${Math.min(100,count/max*100)}%"></div></div><strong>${count}</strong></div>`).join(''):'<div class="stage8-empty">No daily report data in this period.</div>';
+        const {data:a,error}=await supabaseClient.rpc("analytics_summary",{p_from:from,p_to:to});if(error)throw error;
+        const doctorTotal=Number(a.doctor_visits),pharmacyTotal=Number(a.pharmacy_visits),completed=Number(a.reports_submitted),total=Number(a.reports_total);
+        const rate=completed?Math.round(Number(a.reports_target)/completed*100):0;
+        byId("anDoctorVisits").textContent=doctorTotal.toLocaleString();byId("anPharmacyVisits").textContent=pharmacyTotal.toLocaleString();byId("anReportsSubmitted").textContent=completed.toLocaleString();byId("anReportsTotal").textContent=`${total.toLocaleString()} reports in total`;byId("anTargetRate").textContent=completed?`${rate}%`:"—";
+        const sorted=(a.daily||[]).slice(-21);const max=Math.max(12,...sorted.map(x=>Number(x.doctors)));
+        byId("analyticsDailyChart").innerHTML=sorted.length?sorted.map(x=>`<div class="stage8-barrow"><span>${escapeHtml(String(x.date).slice(5))}</span><div class="stage8-track"><div class="stage8-fill" style="width:${Math.min(100,Number(x.doctors)/max*100)}%"></div></div><strong>${Number(x.doctors)}</strong></div>`).join(''):'<div class="stage8-empty">No daily report data in this period.</div>';
         const mixMax=Math.max(1,doctorTotal,pharmacyTotal);byId("analyticsVisitMix").innerHTML=`<div class="stage8-barrow"><span>Doctor</span><div class="stage8-track"><div class="stage8-fill" style="width:${doctorTotal/mixMax*100}%"></div></div><strong>${doctorTotal}</strong></div><div class="stage8-barrow"><span>Pharmacy</span><div class="stage8-track"><div class="stage8-fill" style="width:${pharmacyTotal/mixMax*100}%"></div></div><strong>${pharmacyTotal}</strong></div>`;
-        const byMember=new Map();data.reports.forEach(r=>{const item=byMember.get(r.member_id)||{reports:0,doctors:0,pharmacies:0,submitted:0};item.reports++;item.doctors+=doctorCounts.get(r.id)||0;item.pharmacies+=data.visits.filter(v=>v.daily_report_id===r.id&&v.visit_type==='pharmacy').length;if(r.status!=='open')item.submitted++;byMember.set(r.member_id,item);});
-        const memberRows=[...byMember.entries()].map(([id,x])=>({id,...x,name:data.profiles.find(p=>p.id===id)?.full_name||'Member',code:data.profiles.find(p=>p.id===id)?.member_code||'—'})).sort((a,b)=>b.doctors-a.doctors);
-        byId("analyticsMemberTable").innerHTML=memberRows.length?`<table class="admin-table"><thead><tr><th>Member</th><th>Code</th><th>Reports</th><th>Doctor visits</th><th>Pharmacy visits</th><th>Submitted</th></tr></thead><tbody>${memberRows.map(m=>`<tr><td>${escapeHtml(m.name)}</td><td>${escapeHtml(m.code)}</td><td>${m.reports}</td><td><strong>${m.doctors}</strong></td><td>${m.pharmacies}</td><td>${m.submitted}</td></tr>`).join('')}</tbody></table>`:'<div class="stage8-empty">No member performance data in this period.</div>';
+        const memberRows=a.members||[];
+        byId("analyticsMemberTable").innerHTML=memberRows.length?`<table class="admin-table"><thead><tr><th>Member</th><th>Code</th><th>Reports</th><th>Doctor visits</th><th>Pharmacy visits</th><th>Submitted</th></tr></thead><tbody>${memberRows.map(m=>`<tr><td>${escapeHtml(m.name||'Member')}</td><td>${escapeHtml(m.code||'—')}</td><td>${Number(m.reports)}</td><td><strong>${Number(m.doctors)}</strong></td><td>${Number(m.pharmacies)}</td><td>${Number(m.submitted)}</td></tr>`).join('')}</tbody></table>`:'<div class="stage8-empty">No member performance data in this period.</div>';
         showAnalyticsMessage(`Analytics updated for ${from} through ${to}. Data is limited to records your account is permitted to see.`);
       }finally{setButtonBusy(btn,false);}
     }
