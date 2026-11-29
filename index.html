@@ -9,8 +9,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <title>Medfield Ops Enterprise</title>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@e965/xlsx@0.20.3/dist/xlsx.full.min.js"></script>
   <style>
     :root{--navy:#10243a;--navy2:#18344f;--teal:#0f8b83;--bg:#f3f6fa;--card:#fff;--ink:#172b40;--muted:#718096;--line:#e4eaf0;--shadow:0 12px 34px rgba(16,36,58,.08)}
     *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -52,7 +52,7 @@
 
     .doctor-wrap{display:grid;gap:18px}.doctor-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}.doctor-stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px}.doctor-stat small{display:block;color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase}.doctor-stat strong{display:block;font-size:24px;margin-top:5px}.doctor-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.doctor-card{background:#fff;border:1px solid var(--line);border-radius:13px;padding:19px;min-width:0}.doctor-card h2{font-size:16px;margin:0 0 5px}.doctor-card .hint{font-size:12px;color:var(--muted);margin:0 0 14px}.doctor-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}.doctor-form .wide{grid-column:1/-1}.doctor-form label{margin:0 0 5px}.doctor-form input,.doctor-form select,.doctor-form textarea{width:100%;padding:10px 11px;border:1px solid #d9e2ea;border-radius:8px;background:#fff;color:var(--ink);font:inherit;font-size:13px}.doctor-form select[multiple]{min-height:100px}.doctor-form textarea{min-height:64px;resize:vertical}.doctor-message{padding:10px 12px;border-radius:8px;font-size:12px;margin:0 0 12px;display:none}.doctor-message.show{display:block}.doctor-message.error{background:#fff0ef;color:#a52b23;border:1px solid #ffd8d4}.doctor-message.success{background:#e8f7f1;color:#08734f;border:1px solid #c9ebdd}.doctor-message.warning,.admin-message.warning{background:#fff6df;color:#946200;border:1px solid #f3dfa8}.doctor-toolbar{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.doctor-toolbar input{max-width:320px;padding:9px 11px;border:1px solid #d9e2ea;border-radius:8px;font:inherit;font-size:13px}.doctor-note{padding:10px 12px;background:#f5f8fb;border:1px solid #e4eaf0;border-radius:9px;color:#607286;font-size:12px;margin-top:12px}
 
-    [dir=rtl] body{font-family:Tahoma,"Segoe UI",Inter,system-ui,sans-serif}[dir=rtl] .navitem,[dir=rtl] .admin-table th,[dir=rtl] .admin-table td,[dir=rtl] .loginform,[dir=rtl] .heading,[dir=rtl] .notice{text-align:right}[dir=rtl] #notificationBadge{margin-left:0!important;margin-right:auto}[dir=rtl] .loginvisual:after{right:auto;left:-140px}[dir=rtl] input[type=email],[dir=rtl] input[type=tel],[dir=rtl] input[type=number],[dir=rtl] input[type=password]{direction:ltr;text-align:right}[dir=rtl] .stage8-barrow strong{text-align:left}.langbtn{border:1px solid var(--line);background:white;border-radius:8px;padding:8px 12px;cursor:pointer;color:#526477}
+    [dir=rtl] body{font-family:Tahoma,"Segoe UI",Inter,system-ui,sans-serif}[dir=rtl] .navitem,[dir=rtl] .admin-table th,[dir=rtl] .admin-table td,[dir=rtl] .loginform,[dir=rtl] .heading,[dir=rtl] .notice{text-align:right}[dir=rtl] #notificationBadge{margin-left:0!important;margin-right:auto}[dir=rtl] .loginvisual:after{right:auto;left:-140px}[dir=rtl] input[type=email],[dir=rtl] input[type=tel],[dir=rtl] input[type=number],[dir=rtl] input[type=password]{direction:ltr;text-align:right}[dir=rtl] .stage8-barrow strong{text-align:left}#avatar{overflow:hidden}#avatar img{width:100%;height:100%;object-fit:cover;display:block}.person-cell{display:flex;align-items:center;gap:10px}.mini-avatar{width:30px;height:30px;border-radius:50%;object-fit:cover;background:#d8efec;color:#08756f;display:inline-grid;place-items:center;font-weight:700;font-size:12px;flex:none}.langbtn{border:1px solid var(--line);background:white;border-radius:8px;padding:8px 12px;cursor:pointer;color:#526477}
     @media(max-width:950px){.grid{grid-template-columns:repeat(2,1fr)}.shell{grid-template-columns:210px 1fr}.content{padding:26px 22px}}
     @media(max-width:680px){.doctor-stats{grid-template-columns:repeat(2,1fr)}.doctor-grid{grid-template-columns:1fr}.doctor-form{grid-template-columns:1fr}.loginpage{grid-template-columns:1fr}.loginvisual{display:none}.shell{display:block}aside{padding:12px 14px;gap:12px}.brand{padding:0}.brand small,.navlabel,.sidefoot{display:none}nav{display:flex;overflow:auto}.navitem{white-space:nowrap;padding:9px}.navitem .ico{display:none}.topbar{height:64px;padding:0 16px}.content{padding:22px 15px}.grid{gap:10px}.card{padding:15px}.metric-value{font-size:23px}.usertext{display:none}.heading{display:block}.heading .pill{margin-top:12px}}
   </style>
@@ -92,6 +92,7 @@
         <button class="navitem" data-page="dayoff"><span class="ico">◷</span>Day-off management</button>
         <button class="navitem" data-page="inventory"><span class="ico">▤</span>Inventory</button>
         <button class="navitem" data-page="approvals"><span class="ico">✓</span>Approvals</button>
+        <button class="navitem hidden" data-page="audit"><span class="ico">≡</span>Audit log</button>
         <button class="navitem" data-page="reports"><span class="ico">▥</span>Analytics</button>
         <button class="navitem" data-page="notifications"><span class="ico">♢</span>Notifications <span id="notificationBadge" class="status-tag pending hidden" style="margin-left:auto">0</span></button>
       </nav></div>
@@ -446,6 +447,8 @@
             <div><label for="analyticsTo">To</label><input id="analyticsTo" type="date"></div>
             <button class="action-btn" id="runAnalyticsButton" type="button">Update analytics</button>
             <button class="action-btn secondary" id="exportAnalyticsButton" type="button">Export CSV</button>
+            <button class="action-btn secondary" id="exportExcelButton" type="button">Export Excel</button>
+            <button class="action-btn secondary" id="printAnalyticsButton" type="button">Print / PDF</button>
           </div>
           <div class="stage8-grid">
             <div class="stage8-stat"><small>Doctor visits</small><strong id="anDoctorVisits">—</strong><span>Including approved credits</span></div>
@@ -500,7 +503,7 @@
               <div><label for="myProfilePhone">Phone</label><input id="myProfilePhone" type="tel" maxlength="60"></div>
               <div><label for="myProfileDob">Date of birth</label><input id="myProfileDob" type="date"></div>
               <div class="wide"><label for="myProfileAddress">Address</label><textarea id="myProfileAddress" rows="3" maxlength="1000"></textarea></div>
-              <div class="wide"><label for="myProfilePhoto">Profile photo (JPG, PNG or WEBP; maximum 5 MB)</label><input id="myProfilePhoto" type="file" accept="image/jpeg,image/png,image/webp"><div id="myProfilePhotoPreview" class="profile-photo-preview"></div></div>
+              <div class="wide"><label for="myProfilePhoto">Profile photo (JPG, PNG or WEBP; resized automatically)</label><input id="myProfilePhoto" type="file" accept="image/jpeg,image/png,image/webp"><div id="myProfilePhotoPreview" class="profile-photo-preview"></div><button type="button" id="removeMyPhotoButton" class="action-btn danger hidden" style="margin-top:8px">Remove photo</button></div>
               <div class="wide"><button id="saveMyProfileButton" class="action-btn" type="submit">Save profile changes</button></div>
             </form>
             <p class="fine">Email changes may require confirmation from your new email address before they become active.</p>
@@ -549,6 +552,22 @@
             </div>
           </section>
         </div>
+        <div id="auditManagementPage" class="hidden">
+          <div id="auditNotice" class="doctor-message" role="status"></div>
+          <section class="stage8-panel">
+            <h2>Audit log</h2><p class="hint">Every sensitive change is recorded here. Visible to the Platform Administrator only.</p>
+            <div class="stage8-toolbar">
+              <div><label for="auditFrom">From</label><input id="auditFrom" type="date"></div>
+              <div><label for="auditTo">To</label><input id="auditTo" type="date"></div>
+              <div><label for="auditAction">Action contains</label><input id="auditAction" maxlength="60" placeholder="e.g. status"></div>
+              <div><label for="auditTable">Table</label><input id="auditTable" list="auditTableList" maxlength="60" placeholder="All tables"><datalist id="auditTableList"></datalist></div>
+              <button class="action-btn" id="auditApplyButton" type="button">Apply filters</button>
+              <button class="action-btn secondary" id="auditExportButton" type="button">Export Excel</button>
+            </div>
+            <div id="auditTableWrap" class="admin-table-wrap"><div class="admin-empty">Loading audit log…</div></div>
+            <div class="admin-toolbar" style="margin-top:12px"><span id="auditPageInfo" class="hint" style="margin:0"></span><div class="admin-actions" style="margin:0"><button class="action-btn secondary" id="auditNewerButton" type="button">Newer</button><button class="action-btn secondary" id="auditOlderButton" type="button">Older</button></div></div>
+          </section>
+        </div>
         <div id="modulePage" class="hidden"><div class="panel"><h2 id="moduleHeading" style="margin-top:0">Module</h2><div class="empty">This module will be enabled as its operational database workflows and permissions are implemented.</div></div></div>
       </div>
     </main>
@@ -591,6 +610,7 @@
       } else {
         document.querySelectorAll('#navigation .navitem').forEach(item => item.classList.remove('hidden'));
         document.querySelector('[data-page="teams"]').classList.toggle("hidden", profile.role !== "platform_admin");
+        document.querySelector('[data-page="audit"]').classList.toggle("hidden", profile.role !== "platform_admin");
         document.querySelector('[data-page="approvals"]').classList.toggle("hidden", profile.role === "member");
         document.querySelector('[data-page="history"]').classList.toggle("hidden", profile.role !== "member");
         document.querySelector('#navigation').previousElementSibling?.classList.remove('hidden');
@@ -600,7 +620,7 @@
       const name = profile.full_name || profile.email || "Medfield User";
       document.getElementById("userName").textContent = name;
       document.getElementById("userRole").textContent = (profile.role || "user").replaceAll("_", " ") + (suspendedReadOnly ? " · suspended · read only" : "");
-      document.getElementById("avatar").textContent = name.trim().charAt(0).toUpperCase();
+      renderAvatar(profile);
       document.getElementById("roleMetric").textContent = (profile.role || "—").replaceAll("_", " ");
       document.getElementById("statusMetric").textContent = profile.status || "—";
       document.getElementById("pageTitle").textContent = suspendedReadOnly ? "Your historical records" : `Welcome, ${name.split(" ")[0]}`;
@@ -682,7 +702,7 @@
       const button = event.target.closest("button[data-page]");
       if (!button) return;
       document.querySelectorAll(".navitem").forEach(item => item.classList.toggle("active", item === button));
-      const labels = {overview:"Overview",teams:"Teams & people",schedule:"Team schedule",profile:"My profile",history:"My history",doctors:"Doctors",visits:"Visits & reports",dayoff:"Day-off management",inventory:"Inventory",approvals:"Approvals",reports:"Analytics",notifications:"Notifications"};
+      const labels = {overview:"Overview",teams:"Teams & people",schedule:"Team schedule",profile:"My profile",history:"My history",doctors:"Doctors",visits:"Visits & reports",dayoff:"Day-off management",inventory:"Inventory",approvals:"Approvals",reports:"Analytics",notifications:"Notifications",audit:"Audit log"};
       const page = button.dataset.page;
       if (currentProfile?.status === "suspended" && page !== "history") return;
       const label = labels[page];
@@ -700,6 +720,7 @@
       const canOpenSchedule = page === "schedule";
       const canOpenProfile = page === "profile";
       const canOpenApprovals = page === "approvals";
+      const canOpenAudit = page === "audit" && currentProfile?.role === "platform_admin";
       document.getElementById("teamsManagementPage").classList.toggle("hidden", !canManageTeams);
       document.getElementById("doctorsManagementPage").classList.toggle("hidden", !canOpenDoctors);
       document.getElementById("inventoryManagementPage").classList.toggle("hidden", !canOpenInventory);
@@ -711,7 +732,8 @@
       document.getElementById("profileManagementPage").classList.toggle("hidden", !canOpenProfile);
       document.getElementById("historyPage").classList.toggle("hidden", page !== "history");
       document.getElementById("approvalsManagementPage").classList.toggle("hidden", !canOpenApprovals);
-      document.getElementById("modulePage").classList.toggle("hidden", page === "overview" || page === "history" || canManageTeams || canOpenDoctors || canOpenInventory || canOpenVisits || canOpenDayOff || canOpenAnalytics || canOpenNotifications || canOpenSchedule || canOpenProfile || canOpenApprovals);
+      document.getElementById("auditManagementPage").classList.toggle("hidden", !canOpenAudit);
+      document.getElementById("modulePage").classList.toggle("hidden", page === "overview" || page === "history" || canManageTeams || canOpenDoctors || canOpenInventory || canOpenVisits || canOpenDayOff || canOpenAnalytics || canOpenNotifications || canOpenSchedule || canOpenProfile || canOpenApprovals || canOpenAudit);
       if (canOpenDayOff) loadDayOffPage().catch(err => showDayOffMessage(err.message,"error"));
       if (canOpenAnalytics) loadAnalytics().catch(err => showAnalyticsMessage(err.message,"error"));
       if (canOpenNotifications) loadNotifications().catch(err => showNotificationMessage(err.message,"error"));
@@ -719,6 +741,7 @@
       if (canOpenProfile) loadMyProfile().catch(err => showProfileMessage(err.message,"error"));
       if (page === "history") loadAccountHistory().catch(err => showHistoryError(err));
       if (canOpenApprovals) loadApprovalsPage().catch(err => showApprovalsMessage(err.message,"error"));
+      if (canOpenAudit) loadAuditLog(0).catch(err => showAuditMessage(err.message,"error"));
       document.getElementById("moduleHeading").textContent = label;
       if (page === "teams" && currentProfile?.role === "platform_admin") { clearAdminMessage(); await loadOrganizationData(); }
       if (page === "doctors") { clearDoctorMessage(); await loadDoctorsData(); }
@@ -819,7 +842,7 @@
     function renderPeopleTable() {
       const term=(byId("peopleSearch").value||"").trim().toLowerCase();
       const rows=orgData.profiles.filter(p=>`${p.full_name} ${p.email} ${p.member_code||""} ${p.role} ${p.status}`.toLowerCase().includes(term));
-      const html=rows.map(p=>`<tr><td><strong>${escapeHtml(p.full_name)}</strong><div style="color:#718096">${escapeHtml(p.email)}</div></td><td>${escapeHtml(p.role.replaceAll("_"," "))}</td><td>${escapeHtml(p.member_code||"—")}</td><td><span class="status-tag ${escapeHtml(p.status)}">${escapeHtml(p.status)}</span></td><td>${p.id===currentProfile.id?'<span style="color:#718096">Current account</span>':`<select class="inline-select" data-status-select="${escapeHtml(p.id)}"><option value="active" ${p.status==="active"?"selected":""}>Active</option><option value="inactive" ${p.status==="inactive"?"selected":""}>Inactive</option><option value="suspended" ${p.status==="suspended"?"selected":""}>Suspended</option><option value="pending" ${p.status==="pending"?"selected":""}>Pending</option></select> <button class="action-btn secondary" data-save-status="${escapeHtml(p.id)}">Save</button>`}</td></tr>`).join("");
+      const html=rows.map(p=>`<tr><td><div class="person-cell">${miniAvatar(p)}<div><strong>${escapeHtml(p.full_name)}</strong><div style="color:#718096">${escapeHtml(p.email)}</div></div></div></td><td>${escapeHtml(p.role.replaceAll("_"," "))}</td><td>${escapeHtml(p.member_code||"—")}</td><td><span class="status-tag ${escapeHtml(p.status)}">${escapeHtml(p.status)}</span></td><td>${p.id===currentProfile.id?'<span style="color:#718096">Current account</span>':`<select class="inline-select" data-status-select="${escapeHtml(p.id)}"><option value="active" ${p.status==="active"?"selected":""}>Active</option><option value="inactive" ${p.status==="inactive"?"selected":""}>Inactive</option><option value="suspended" ${p.status==="suspended"?"selected":""}>Suspended</option><option value="pending" ${p.status==="pending"?"selected":""}>Pending</option></select> <button class="action-btn secondary" data-save-status="${escapeHtml(p.id)}">Save</button>`}</td></tr>`).join("");
       byId("peopleTable").innerHTML=html?`<table class="admin-table"><thead><tr><th>Person</th><th>Role</th><th>Member code</th><th>Status</th><th>Change status</th></tr></thead><tbody>${html}</tbody></table>`:'<div class="admin-empty">No matching profiles.</div>';
     }
     function loadEditTeamDetails() {
@@ -1552,20 +1575,22 @@
     async function loadMyProfile(){
       const {data,error}=await supabaseClient.from("profiles").select("id,full_name,email,phone,address,date_of_birth,photo_path,member_code,role").eq("id",currentProfile.id).single();if(error)throw error;
       currentProfile={...currentProfile,...data};if(currentProfile.status!=="active"){byId("myProfileForm").classList.add("hidden");}byId("myProfileName").value=data.full_name||"";byId("myProfileEmail").value=data.email||"";byId("myProfilePhone").value=data.phone||"";byId("myProfileAddress").value=data.address||"";byId("myProfileDob").value=data.date_of_birth||"";
-      const preview=byId("myProfilePhotoPreview");if(data.photo_path){const url=supabaseClient.storage.from("medfield-profile-photos").getPublicUrl(data.photo_path).data.publicUrl;preview.innerHTML=`<img src="${escapeHtml(url)}" alt="Profile photo">`;}else preview.innerHTML="";
+      showPhotoPreview(data.photo_path?photoUrl(data.photo_path):null,false);renderAvatar(currentProfile);
     }
     byId("myProfileForm").addEventListener("submit",async e=>{
       e.preventDefault();const button=e.submitter;setButtonBusy(button,true,"Saving…");
       try{
-        let photoPath=currentProfile.photo_path||null;const file=byId("myProfilePhoto").files[0];
-        if(file){const maxPhotoBytes=5*1024*1024;if(file.size>maxPhotoBytes)throw new Error(`Selected photo is ${(file.size/1024/1024).toFixed(2)} MiB (${file.size.toLocaleString()} bytes). Maximum allowed is 5.00 MiB (${maxPhotoBytes.toLocaleString()} bytes).`);if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw new Error("Choose a JPG, PNG or WEBP image.");const ext=file.type==="image/png"?"png":file.type==="image/webp"?"webp":"jpg";const path=`${currentProfile.id}/profile-${Date.now()}.${ext}`;const {error:uploadError}=await supabaseClient.storage.from("medfield-profile-photos").upload(path,file,{upsert:true,contentType:file.type});if(uploadError)throw uploadError;photoPath=path;}
+        let photoPath=currentProfile.photo_path||null;const oldPath=photoPath;let uploadedPath=null;
+        if(pendingPhotoBlob){const ext=pendingPhotoBlob.type==="image/webp"?"webp":"jpg";const path=`${currentProfile.id}/profile-${Date.now()}.${ext}`;const {error:uploadError}=await supabaseClient.storage.from(PHOTO_BUCKET).upload(path,pendingPhotoBlob,{upsert:false,contentType:pendingPhotoBlob.type,cacheControl:"31536000"});if(uploadError)throw uploadError;photoPath=path;uploadedPath=path;}
         const update={phone:byId("myProfilePhone").value.trim()||null,address:byId("myProfileAddress").value.trim()||null,date_of_birth:byId("myProfileDob").value||null,photo_path:photoPath};
-        const {error}=await supabaseClient.from("profiles").update(update).eq("id",currentProfile.id);if(error)throw error;
+        const {error}=await supabaseClient.from("profiles").update(update).eq("id",currentProfile.id);
+        if(error){if(uploadedPath)Promise.resolve(supabaseClient.storage.from(PHOTO_BUCKET).remove([uploadedPath])).catch(()=>{});throw error;}
+        if(uploadedPath&&oldPath&&oldPath!==uploadedPath)Promise.resolve(supabaseClient.storage.from(PHOTO_BUCKET).remove([oldPath])).catch(()=>{});
         const newEmail=byId("myProfileEmail").value.trim();let emailMessage="";
         if(newEmail&&newEmail.toLowerCase()!==String(currentProfile.email||"").toLowerCase()){
           const {error:authError}=await supabaseClient.auth.updateUser({email:newEmail});if(authError)throw authError;emailMessage=" A confirmation link has been sent to the new email address; the profile email will update after confirmation.";
         }
-        currentProfile={...currentProfile,...update};await loadMyProfile();byId("myProfilePhoto").value="";showProfileMessage("Profile details saved."+emailMessage);
+        currentProfile={...currentProfile,...update};pendingPhotoBlob=null;byId("myProfilePhoto").value="";await loadMyProfile();showProfileMessage("Profile details saved."+emailMessage);
       }catch(err){showProfileMessage(err.message,"error");}finally{setButtonBusy(button,false);}
     });
 
@@ -1695,11 +1720,12 @@
       }
       try{const notifications=await fetchNotifications();updateNotificationBadges(notifications);renderNotificationItems("dashboardRecentNotifications",notifications.slice(0,4),true);}catch(err){byId("dashboardRecentNotifications").innerHTML='<div class="stage8-empty">Notifications could not be loaded.</div>';console.warn(err);}
     }
+    const csvSafe=v=>{const t=String(v??"");return /^[=+\-@\t\r]/.test(t)?"'"+t:t;};
     async function analyticsCSV(){const f0=byId("analyticsFrom").value,t0=byId("analyticsTo").value;if(!f0||!t0||f0>t0){showAnalyticsMessage("Choose a valid date range.","error");return;}try{await fetchStage8Data(f0,t0);}catch(err){showAnalyticsMessage(err.message,"error");return;}
       const reports=stage8Data.reports,visits=stage8Data.visits,profiles=stage8Data.profiles,people=new Map(profiles.map(p=>[p.id,p]));const doctorCounts=stage8CountDoctors(visits,reports);
       const rows=[["Date","Member","Member Code","Report Status","Doctor Visits","Pharmacy Visits","Late"]];
       reports.forEach(r=>{const p=people.get(r.member_id);rows.push([r.visit_date,p?.full_name||"Member",p?.member_code||"",r.status,doctorCounts.get(r.id)||0,visits.filter(v=>v.daily_report_id===r.id&&v.visit_type==="pharmacy").length,r.is_late?"Yes":"No"]);});
-      const csv=rows.map(row=>row.map(v=>'"'+String(v??"").replaceAll('"','""')+'"').join(',')).join('\r\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`medfield-analytics-${byId('analyticsFrom').value}-to-${byId('analyticsTo').value}.csv`;a.click();URL.revokeObjectURL(url);
+      const csv=rows.map(row=>row.map(v=>'"'+csvSafe(v).replaceAll('"','""')+'"').join(',')).join('\r\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`medfield-analytics-${byId('analyticsFrom').value}-to-${byId('analyticsTo').value}.csv`;a.click();URL.revokeObjectURL(url);
     }
     async function loadAnalytics(){
       if(!supabaseClient||!currentProfile)return;
@@ -1753,6 +1779,9 @@
 "a personal record of account changes and your own medfield activity. this page is read-only.":"سجل شخصي لتغييرات الحساب ولنشاطك في ميدفيلد. هذه الصفحة للقراءة فقط.","loading your account history…":"جارٍ تحميل سجل حسابك…","loading account activity…":"جارٍ تحميل نشاط الحساب…","your own doctor and pharmacy visit records.":"سجلات زياراتك للأطباء والصيدليات.","submitted and historical daily reports.":"التقارير اليومية المرسلة والسابقة.","your own attendance exceptions, late-entry requests and day-off requests.":"استثناءات حضورك وطلبات الإدخال المتأخر وطلبات الإجازة.","your personal sample inventory movements.":"حركات مخزون عيناتك الشخصية.","of all daily reports":"من إجمالي التقارير اليومية","good day":"يوم سعيد","description":"الوصف","reason / notes":"السبب / ملاحظات","refresh data":"تحديث البيانات","loading transactions…":"جارٍ تحميل المعاملات…","complete transaction history visible to your account, ordered newest first.":"سجل المعاملات الكامل الظاهر لحسابك، الأحدث أولاً.","inventory transaction history":"سجل معاملات المخزون","central change":"تغيّر المركز"});
     Object.assign(I18N_AR,{"you are offline. visits are saved on this device and will sync automatically.":"أنت غير متصل. تُحفظ الزيارات على هذا الجهاز وتُزامَن تلقائياً.","waiting to sync":"بانتظار المزامنة","sync now":"زامن الآن","waiting":"بانتظار","failed":"فشل","retry":"إعادة المحاولة","discard":"حذف","offline: visit saved on this device and will sync automatically when you are back online.":"غير متصل: تم حفظ الزيارة على هذا الجهاز وستُزامَن تلقائياً عند عودة الاتصال.","weak connection: visit saved on this device and will sync automatically.":"الاتصال ضعيف: تم حفظ الزيارة على هذا الجهاز وستُزامَن تلقائياً.","offline mode: new visits are saved on this device and sync automatically when you are back online. submit the daily report after syncing.":"وضع عدم الاتصال: تُحفظ الزيارات الجديدة على هذا الجهاز وتُزامَن تلقائياً عند عودة الاتصال. أرسل التقرير اليومي بعد المزامنة.","saved visits appear below under waiting to sync.":"تظهر الزيارات المحفوظة أدناه ضمن «بانتظار المزامنة».","still offline. your visits will sync when the connection returns.":"ما زلت غير متصل. ستُزامَن زياراتك عند عودة الاتصال.","connection lost during sync. remaining visits will retry automatically.":"انقطع الاتصال أثناء المزامنة. ستُعاد محاولة الزيارات المتبقية تلقائياً.","you are offline and no saved doctor list is available on this device yet. open this page once while online first.":"أنت غير متصل ولا توجد قائمة أطباء محفوظة على هذا الجهاز بعد. افتح هذه الصفحة مرة واحدة أثناء الاتصال أولاً.","this device could not store the offline entry (storage is full or blocked).":"تعذّر على هذا الجهاز حفظ الإدخال دون اتصال (التخزين ممتلئ أو محظور).","friday is the weekly holiday":"الجمعة عطلة أسبوعية","connection lost while refreshing. your visit was saved; reload the report when online.":"انقطع الاتصال أثناء التحديث. تم حفظ زيارتك؛ أعد تحميل التقرير عند الاتصال.","enter a pharmacy name":"أدخل اسم الصيدلية","enter a valid positive sample quantity.":"أدخل كمية عينات صحيحة موجبة."});
     I18N_RX.push([/^(\d+) visit\(s\) waiting to sync$/,"$1 زيارة بانتظار المزامنة"],[/^(\d+) offline visit\(s\) synced to the server\.$/,"$1 زيارة مزامَنة مع الخادم."]);
+    Object.assign(I18N_AR,{"active teams":"الفرق النشطة","active supervisors":"المشرفون النشطون","active members":"الأعضاء النشطون","create a team":"إنشاء فريق","add a team to the medfield organization.":"أضف فريقاً إلى منظمة ميدفيلد.","team name":"اسم الفريق","normal meeting day":"يوم الاجتماع المعتاد","create team":"إنشاء الفريق","edit a team":"تعديل فريق","update its name, description or normal meeting day.":"حدّث اسمه أو وصفه أو يوم اجتماعه المعتاد.","save team changes":"حفظ تغييرات الفريق","assign a supervisor":"تعيين مشرف","a supervisor can be assigned to more than one team.":"يمكن تعيين المشرف على أكثر من فريق.","active supervisor":"المشرف النشط","select supervisor":"اختر المشرف","active team":"الفريق النشط","assign supervisor":"تعيين المشرف","current supervisor assignments":"تعيينات المشرفين الحالية","loading assignments…":"جارٍ تحميل التعيينات…","assign or transfer a member":"تعيين عضو أو نقله","each member has one current team and one personally responsible supervisor.":"لكل عضو فريق حالي واحد ومشرف مسؤول عنه شخصياً.","supervisor for selected team":"مشرف الفريق المحدد","save member assignment":"حفظ تعيين العضو","changing a member’s assignment keeps the previous assignment in the database as history. the selected supervisor must already be actively assigned to the selected team.":"يحتفظ تغيير تعيين العضو بالتعيين السابق في قاعدة البيانات كسجل. يجب أن يكون المشرف المحدد معيّناً مسبقاً على الفريق المحدد.","teams directory":"دليل الفرق","activate or deactivate teams. a team with current members cannot be deactivated.":"فعّل الفرق أو عطّلها. لا يمكن تعطيل فريق فيه أعضاء حاليون.","people & account status":"الأشخاص وحالة الحسابات","manage existing medfield profiles. status changes are recorded in the audit log.":"أدر ملفات ميدفيلد الحالية. تُسجَّل تغييرات الحالة في سجل التدقيق.","loading people…":"جارٍ تحميل الأشخاص…","create a medfield profile":"إنشاء ملف ميدفيلد","the supabase auth user must exist before its medfield profile can be created.":"يجب أن يكون مستخدم المصادقة موجوداً في Supabase قبل إنشاء ملفه في ميدفيلد.","important:":"مهم:","this form creates the medfield profile only. first create the user in supabase dashboard → authentication → users → add user. then copy that user’s uuid here. this avoids exposing a privileged service-role key in the browser. secure in-app auth user creation will require a server-side edge function in a later step.":"ينشئ هذا النموذج ملف ميدفيلد فقط. أنشئ المستخدم أولاً في لوحة Supabase ← Authentication ← Users ← Add user، ثم انسخ معرّف المستخدم (UUID) إلى هنا. هذا يتجنب كشف مفتاح الخدمة ذي الصلاحيات الكاملة في المتصفح.","supabase auth user uuid":"معرّف مستخدم المصادقة (UUID)","medfield role":"دور ميدفيلد","create medfield profile":"إنشاء ملف ميدفيلد","delegated supervisor authority":"صلاحيات المشرف المفوَّضة","grant a supervisor temporary or ongoing permission to change their team's weekly meeting schedule. expired and revoked grants stop working automatically.":"امنح المشرف إذناً مؤقتاً أو مستمراً لتغيير جدول اجتماع فريقه الأسبوعي. تتوقف التفويضات المنتهية والملغاة عن العمل تلقائياً.","authority":"الصلاحية","manage weekly meeting schedule":"إدارة جدول الاجتماع الأسبوعي","duration":"المدة","1 day":"يوم واحد","custom period (more than 1 day)":"فترة مخصصة (أكثر من يوم)","1 week":"أسبوع واحد","ongoing until revoked":"مستمرة حتى الإلغاء","expires at":"تنتهي في","grant authority":"منح الصلاحية","loading authority grants…":"جارٍ تحميل التفويضات…","manage locations":"إدارة المواقع","platform admin only. locations can be linked to multiple doctors.":"لمدير المنصة فقط. يمكن ربط المواقع بعدة أطباء.","location name":"اسم الموقع","add location":"إضافة موقع","bulk import locations":"استيراد مواقع بالجملة","upload an excel or csv file with columns for location name (or name) and optional address. a preview will appear before anything is added.":"ارفع ملف Excel أو CSV يحتوي أعمدة لاسم الموقع (أو الاسم) والعنوان الاختياري. ستظهر معاينة قبل إضافة أي شيء.","location list (.xlsx, .xls or .csv)":"قائمة المواقع (xlsx أو xls أو csv)","preview location import":"معاينة استيراد المواقع","loading locations…":"جارٍ تحميل المواقع…","manage classifications":"إدارة التصنيفات","platform admin only. maintain the doctor classification list.":"لمدير المنصة فقط. أدر قائمة تصنيفات الأطباء.","classification name":"اسم التصنيف","add classification":"إضافة تصنيف","loading classifications…":"جارٍ تحميل التصنيفات…","bulk import doctors":"استيراد أطباء بالجملة","platform admin only. import an excel workbook or csv using columns for doctor name, specialty, classification, location and notes.":"لمدير المنصة فقط. استورد ملف Excel أو CSV بأعمدة اسم الطبيب والاختصاص والتصنيف والموقع والملاحظات.","doctor list file (.xlsx, .xls or .csv)":"ملف قائمة الأطباء (xlsx أو xls أو csv)","import doctor list":"استيراد قائمة الأطباء","required: doctor name and location. location names must already exist in manage locations. classification is matched by name; unknown classifications are reported rather than created automatically.":"المطلوب: اسم الطبيب والموقع. يجب أن تكون أسماء المواقع موجودة مسبقاً في إدارة المواقع. يُطابَق التصنيف بالاسم؛ ويُبلَّغ عن التصنيفات غير المعروفة بدلاً من إنشائها تلقائياً.","doctor approval queue":"قائمة موافقات الأطباء","review doctors submitted by supervisors.":"راجع الأطباء المرسلين من المشرفين.","receive office stock":"استلام مخزون المكتب","record new stock received into the central office.":"سجّل المخزون الجديد المستلم في المكتب المركزي.","reference / note":"مرجع / ملاحظة","receive stock":"استلام المخزون","adjust office stock":"تعديل مخزون المكتب","use a positive number to add stock or a negative number to remove stock. a reason is required.":"استخدم رقماً موجباً لإضافة مخزون أو سالباً لإنقاصه. السبب مطلوب.","save adjustment":"حفظ التعديل","add a sample product":"إضافة منتج عينة","platform admin only. new products start with zero central stock.":"لمدير المنصة فقط. تبدأ المنتجات الجديدة بمخزون مركزي صفر.","product name":"اسم المنتج","add product":"إضافة منتج","import sample catalogue":"استيراد كتالوج العينات","import excel or csv. only the product name column is used.":"استورد Excel أو CSV. يُستخدم عمود اسم المنتج فقط.","excel / csv file":"ملف Excel / CSV","import products":"استيراد المنتجات","administrators approve or reject supervisor submissions. for approval, first create the matching auth user in supabase authentication and enter its uuid.":"يوافق المديرون على طلبات المشرفين أو يرفضونها. للموافقة، أنشئ أولاً مستخدم المصادقة المطابق في Supabase وأدخل معرّفه (UUID).","these modules retain their existing secure review workflows.":"تحتفظ هذه الأقسام بمسارات المراجعة الآمنة الحالية.","module":"قسم","this module will be enabled as its operational database workflows and permissions are implemented.":"سيتم تفعيل هذا القسم عند تنفيذ مساراته وصلاحياته التشغيلية.","optional team description":"وصف اختياري للفريق","search name, email or member code":"ابحث بالاسم أو البريد أو رمز العضو","required for members":"مطلوب للأعضاء","optional reason for this authority":"سبب اختياري لهذه الصلاحية","e.g. supplier delivery reference":"مثال: مرجع تسليم المورّد","e.g. 25 or -3":"مثال: 25 أو -3","explain the adjustment":"اشرح التعديل","e.g. team 6":"مثال: الفريق 6","select active team":"اختر الفريق النشط","select active supervisor":"اختر المشرف النشط","select a team":"اختر فريقاً","select supervisor for this team":"اختر مشرف هذا الفريق","supervisors":"المشرفون","current members":"الأعضاء الحاليون","meeting day":"يوم الاجتماع","person":"الشخص","role":"الدور","change status":"تغيير الحالة","starts":"يبدأ","expires":"ينتهي","revoke":"إلغاء","deactivate":"تعطيل","activate":"تفعيل","admin action":"إجراء المدير","submitted by":"أرسله","current account":"الحساب الحالي","no description":"بدون وصف","not set":"غير محدد","until revoked":"حتى الإلغاء","scheduled":"مجدول","expired":"منتهية","revoked":"ملغاة","no teams found.":"لم يتم العثور على فرق.","no matching profiles.":"لا توجد ملفات مطابقة.","platform admin":"مدير المنصة",
+"export excel":"تصدير Excel","print / pdf":"طباعة / PDF","preparing…":"جارٍ التحضير…","removing…":"جارٍ الإزالة…","remove photo":"إزالة الصورة","new photo — not saved yet":"صورة جديدة — لم تُحفظ بعد","no photo yet":"لا توجد صورة بعد","profile photo removed.":"تمت إزالة الصورة الشخصية.","profile photo (jpg, png or webp; resized automatically)":"الصورة الشخصية (JPG أو PNG أو WEBP؛ يتم تغيير حجمها تلقائياً)","this image could not be read. try another photo.":"تعذّرت قراءة هذه الصورة. جرّب صورة أخرى.","this image could not be processed. try another photo.":"تعذّرت معالجة هذه الصورة. جرّب صورة أخرى.","audit log":"سجل التدقيق","every sensitive change is recorded here. visible to the platform administrator only.":"تُسجَّل هنا كل التغييرات الحساسة. يظهر لمدير المنصة فقط.","action contains":"الإجراء يحتوي","apply filters":"تطبيق التصفية","all tables":"كل الجداول","loading audit log…":"جارٍ تحميل سجل التدقيق…","newer":"الأحدث","older":"الأقدم","time":"الوقت","who":"المنفّذ","table":"الجدول","changes":"التغييرات","no audit entries match these filters.":"لا توجد سجلات تدقيق مطابقة لهذه التصفية.","the spreadsheet library did not load. check your connection and try again.":"لم تُحمَّل مكتبة الجداول. تحقق من اتصالك وحاول مجدداً."});
+    I18N_RX.push([/^Showing (\d+)–(\d+) of (\d+)$/,"عرض $1–$2 من $3"]);
     const AR_MAP={};Object.keys(I18N_AR).forEach(k=>AR_MAP[k.toLowerCase()]=I18N_AR[k]);
     const i18nOrig=new WeakMap();
     function getLang(){try{return localStorage.getItem("medfield_lang")==="ar"?"ar":"en";}catch(_){return "en";}}
@@ -1883,6 +1912,138 @@
     setInterval(()=>{if(currentProfile?.role==="member"&&navigator.onLine&&loadQueue().length)syncOfflineQueue();},60000);
     if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));}
     updateOfflineBanner();
+
+    // ------------------------------------------------------------------
+    // PROFILE PHOTO, EXPORTS (Excel / print-PDF) AND AUDIT LOG VIEWER
+    // ------------------------------------------------------------------
+    const PHOTO_BUCKET="medfield-profile-photos";
+    const photoUrl=path=>supabaseClient.storage.from(PHOTO_BUCKET).getPublicUrl(path).data.publicUrl;
+    function renderAvatar(profile){
+      const el=byId("avatar");const name=profile.full_name||profile.email||"M";
+      el.textContent=name.trim().charAt(0).toUpperCase();
+      if(profile.photo_path&&supabaseClient){const img=new Image();img.alt="";img.onload=()=>{el.textContent="";el.appendChild(img);};img.src=photoUrl(profile.photo_path);}
+    }
+    function miniAvatar(p){
+      return p.photo_path&&supabaseClient?`<img class="mini-avatar" src="${escapeHtml(photoUrl(p.photo_path))}" alt="" loading="lazy">`:`<span class="mini-avatar">${escapeHtml((p.full_name||"?").trim().charAt(0).toUpperCase())}</span>`;
+    }
+    let pendingPhotoBlob=null,previewObjectUrl=null;
+    function showPhotoPreview(url,pending){
+      byId("myProfilePhotoPreview").innerHTML=url?`<img src="${escapeHtml(url)}" alt="Profile photo">${pending?'<div class="metric-note">New photo — not saved yet</div>':''}`:'<div class="metric-note">No photo yet</div>';
+      byId("removeMyPhotoButton").classList.toggle("hidden",!currentProfile?.photo_path||pending);
+    }
+    async function prepareProfilePhoto(file){
+      if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw new Error("Choose a JPG, PNG or WEBP image.");
+      if(file.size>20*1024*1024)throw new Error(`This photo is ${(file.size/1048576).toFixed(1)} MB. Please choose one under 20 MB.`);
+      let bmp;try{bmp=await createImageBitmap(file,{imageOrientation:"from-image"});}catch(_){throw new Error("This image could not be read. Try another photo.");}
+      const size=512,side=Math.min(bmp.width,bmp.height),sx=(bmp.width-side)/2,sy=(bmp.height-side)/2;
+      const c=document.createElement("canvas");c.width=c.height=size;c.getContext("2d").drawImage(bmp,sx,sy,side,side,0,0,size,size);if(bmp.close)bmp.close();
+      const toBlob=(type,q)=>new Promise(res=>c.toBlob(b=>res(b),type,q));
+      let blob=await toBlob("image/webp",0.85);if(!blob||blob.type!=="image/webp")blob=await toBlob("image/jpeg",0.88);
+      if(!blob)throw new Error("This image could not be processed. Try another photo.");
+      return blob;
+    }
+    byId("myProfilePhoto").addEventListener("change",async()=>{
+      const file=byId("myProfilePhoto").files[0];pendingPhotoBlob=null;const current=currentProfile.photo_path?photoUrl(currentProfile.photo_path):null;
+      if(!file){showPhotoPreview(current,false);return;}
+      try{const blob=await prepareProfilePhoto(file);pendingPhotoBlob=blob;if(previewObjectUrl)URL.revokeObjectURL(previewObjectUrl);previewObjectUrl=URL.createObjectURL(blob);showPhotoPreview(previewObjectUrl,true);}
+      catch(err){byId("myProfilePhoto").value="";showProfileMessage(err.message,"error");showPhotoPreview(current,false);}
+    });
+    byId("removeMyPhotoButton").addEventListener("click",async e=>{
+      const b=e.currentTarget;if(!currentProfile.photo_path||!confirm("Remove your profile photo?"))return;setButtonBusy(b,true,"Removing…");
+      try{const old=currentProfile.photo_path;const {error}=await supabaseClient.from("profiles").update({photo_path:null}).eq("id",currentProfile.id);if(error)throw error;
+        Promise.resolve(supabaseClient.storage.from(PHOTO_BUCKET).remove([old])).catch(()=>{});currentProfile={...currentProfile,photo_path:null};pendingPhotoBlob=null;byId("myProfilePhoto").value="";await loadMyProfile();showProfileMessage("Profile photo removed.");}
+      catch(err){showProfileMessage(err.message,"error");}finally{setButtonBusy(b,false);}
+    });
+
+    async function collectExportData(){
+      const f=byId("analyticsFrom").value,t=byId("analyticsTo").value;if(!f||!t||f>t)throw new Error("Choose a valid date range.");
+      const [reports,visits,people,locations,sum]=await Promise.all([
+        fetchAllStage8Rows(()=>supabaseClient.from("daily_reports").select("id,member_id,visit_date,status").gte("visit_date",f).lte("visit_date",t).order("visit_date").order("id")),
+        fetchAllStage8Rows(()=>supabaseClient.from("visits").select("id,daily_report_id,member_id,visit_date,visit_type,doctor_name_snapshot,specialty_snapshot,pharmacy_name,location_id,notes").gte("visit_date",f).lte("visit_date",t).order("visit_date").order("id")),
+        fetchAllStage8Rows(()=>supabaseClient.from("profiles").select("id,full_name,member_code").order("id")),
+        fetchAllStage8Rows(()=>supabaseClient.from("locations").select("id,name").order("id")),
+        supabaseClient.rpc("analytics_summary",{p_from:f,p_to:t})
+      ]);
+      if(sum.error)throw sum.error;
+      return {f,t,reports,visits,people:new Map(people.map(p=>[p.id,p])),locs:new Map(locations.map(l=>[l.id,l.name])),sum:sum.data};
+    }
+    async function exportAnalyticsExcel(){
+      const btn=byId("exportExcelButton");setButtonBusy(btn,true,"Preparing…");
+      try{
+        if(!window.XLSX)throw new Error("The spreadsheet library did not load. Check your connection and try again.");
+        const d=await collectExportData(),a=d.sum;const wb=XLSX.utils.book_new();if(getLang()==="ar")wb.Workbook={Views:[{RTL:true}]};
+        const add=(name,rows,widths)=>{const ws=XLSX.utils.aoa_to_sheet(rows);ws["!cols"]=widths.map(w=>({wch:w}));XLSX.utils.book_append_sheet(wb,ws,name);};
+        add("Summary",[["Period",`${d.f} to ${d.t}`],["Doctor visits (incl. credits)",Number(a.doctor_visits)],["Pharmacy visits",Number(a.pharmacy_visits)],["Reports total",Number(a.reports_total)],["Reports submitted",Number(a.reports_submitted)],["Reports with 12+ doctors",Number(a.reports_target)]],[34,26]);
+        add("Members",[["Member","Code","Reports","Doctor visits","Pharmacy visits","Submitted"],...(a.members||[]).map(m=>[m.name||"Member",m.code||"",Number(m.reports),Number(m.doctors),Number(m.pharmacies),Number(m.submitted)])],[28,14,10,14,16,12]);
+        add("Daily",[["Date","Doctor visits"],...(a.daily||[]).map(x=>[x.date,Number(x.doctors)])],[14,14]);
+        add("Visits",[["Date","Member","Code","Type","Name","Specialty","Location","Notes"],...d.visits.map(v=>{const p=d.people.get(v.member_id);return [v.visit_date,p?.full_name||"Member",p?.member_code||"",v.visit_type,v.doctor_name_snapshot||v.pharmacy_name||"",v.specialty_snapshot||"",d.locs.get(v.location_id)||"",v.notes||""];})],[12,26,12,10,28,20,22,40]);
+        XLSX.writeFile(wb,`medfield-analytics-${d.f}-to-${d.t}.xlsx`);
+        showAnalyticsMessage(`Excel file prepared: ${d.visits.length} visit row(s).`);
+      }catch(err){showAnalyticsMessage(err.message,"error");}finally{setButtonBusy(btn,false);}
+    }
+    const REPORT_LABELS={en:{title:"Medfield Ops — Field Activity Report",period:"Period",generated:"Generated",doctors:"Doctor visits",pharm:"Pharmacy visits",rep:"Reports submitted",rate:"12+ doctor report rate",daily:"Daily doctor visits",members:"Member performance",member:"Member",code:"Code",reports:"Reports",submitted:"Submitted",date:"Date"},ar:{title:"ميدفيلد أوبس — تقرير النشاط الميداني",period:"الفترة",generated:"تاريخ الإنشاء",doctors:"زيارات الأطباء",pharm:"زيارات الصيدليات",rep:"التقارير المرسلة",rate:"نسبة التقارير بـ12 طبيباً فأكثر",daily:"زيارات الأطباء اليومية",members:"أداء الأعضاء",member:"العضو",code:"الرمز",reports:"التقارير",submitted:"المرسلة",date:"التاريخ"}};
+    async function printAnalyticsReport(){
+      const btn=byId("printAnalyticsButton");setButtonBusy(btn,true,"Preparing…");
+      try{
+        const f=byId("analyticsFrom").value,t=byId("analyticsTo").value;if(!f||!t||f>t)throw new Error("Choose a valid date range.");
+        const {data:a,error}=await supabaseClient.rpc("analytics_summary",{p_from:f,p_to:t});if(error)throw error;
+        const ar=getLang()==="ar",L=REPORT_LABELS[ar?"ar":"en"],done=Number(a.reports_submitted),rate=done?Math.round(Number(a.reports_target)/done*100)+"%":"—";
+        const css=`body{font:13px/1.5 ${ar?"Tahoma,":""}Arial,sans-serif;color:#172b40;margin:24px}h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:22px 0 8px}.meta{color:#607286;margin-bottom:14px}.kpis{display:flex;gap:10px;flex-wrap:wrap}.kpi{border:1px solid #d9e2ea;border-radius:8px;padding:10px 14px;min-width:130px}.kpi b{display:block;font-size:20px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #d9e2ea;padding:6px 8px;text-align:${ar?"right":"left"}}th{background:#f2f6f9}@media print{body{margin:0}}`;
+        const kpi=(n,l)=>`<div class="kpi"><b>${escapeHtml(n)}</b>${escapeHtml(l)}</div>`;
+        const html=`<!doctype html><html lang="${ar?"ar":"en"}" dir="${ar?"rtl":"ltr"}"><head><meta charset="utf-8"><title>${escapeHtml(L.title)}</title><style>${css}</style></head><body><h1>${escapeHtml(L.title)}</h1><div class="meta">${escapeHtml(L.period)}: ${escapeHtml(f)} → ${escapeHtml(t)} · ${escapeHtml(L.generated)}: ${escapeHtml(todayISO())}</div><div class="kpis">${kpi(Number(a.doctor_visits),L.doctors)}${kpi(Number(a.pharmacy_visits),L.pharm)}${kpi(done,L.rep)}${kpi(rate,L.rate)}</div><h2>${escapeHtml(L.daily)}</h2><table><thead><tr><th>${escapeHtml(L.date)}</th><th>${escapeHtml(L.doctors)}</th></tr></thead><tbody>${(a.daily||[]).map(x=>`<tr><td>${escapeHtml(x.date)}</td><td>${Number(x.doctors)}</td></tr>`).join("")}</tbody></table><h2>${escapeHtml(L.members)}</h2><table><thead><tr><th>${escapeHtml(L.member)}</th><th>${escapeHtml(L.code)}</th><th>${escapeHtml(L.reports)}</th><th>${escapeHtml(L.doctors)}</th><th>${escapeHtml(L.pharm)}</th><th>${escapeHtml(L.submitted)}</th></tr></thead><tbody>${(a.members||[]).map(m=>`<tr><td>${escapeHtml(m.name||"—")}</td><td>${escapeHtml(m.code||"—")}</td><td>${Number(m.reports)}</td><td>${Number(m.doctors)}</td><td>${Number(m.pharmacies)}</td><td>${Number(m.submitted)}</td></tr>`).join("")}</tbody></table></body></html>`;
+        const frame=document.createElement("iframe");frame.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0";document.body.appendChild(frame);
+        frame.onload=()=>{try{frame.contentWindow.focus();frame.contentWindow.print();}catch(e){showAnalyticsMessage(e.message,"error");}setTimeout(()=>frame.remove(),60000);};
+        frame.srcdoc=html;window.__lastReportHtml=html;
+      }catch(err){showAnalyticsMessage(err.message,"error");}finally{setButtonBusy(btn,false);}
+    }
+    byId("exportExcelButton").addEventListener("click",exportAnalyticsExcel);
+    byId("printAnalyticsButton").addEventListener("click",printAnalyticsReport);
+
+    let auditPage=0,auditTotal=0;const AUDIT_SIZE=50,auditTables=new Set();
+    function showAuditMessage(message,type="success"){const el=byId("auditNotice");el.textContent=message;el.className=`doctor-message show ${type}`;}
+    function auditFilters(q){
+      const f=byId("auditFrom").value,t=byId("auditTo").value,act=byId("auditAction").value.trim(),tbl=byId("auditTable").value.trim();
+      if(f)q=q.gte("created_at",`${f}T00:00:00+03:00`);if(t)q=q.lte("created_at",`${t}T23:59:59.999+03:00`);
+      if(act)q=q.ilike("action",`%${act.replace(/[%_]/g,"")}%`);if(tbl)q=q.eq("table_name",tbl);return q;
+    }
+    const auditCols="id,actor_id,action,table_name,record_id,reason,old_values,new_values,created_at";
+    const fmtAuditVal=v=>{if(v===null||v===undefined)return "—";const s=typeof v==="object"?JSON.stringify(v):String(v);return s.length>70?s.slice(0,70)+"…":s;};
+    function auditChanges(o,n){
+      const oo=o||{},nn=n||{};const keys=[...new Set([...Object.keys(oo),...Object.keys(nn)])].filter(k=>k!=="updated_at"&&JSON.stringify(oo[k])!==JSON.stringify(nn[k]));
+      if(!keys.length)return "—";
+      return keys.slice(0,6).map(k=>`<div><strong>${escapeHtml(k)}</strong>: ${escapeHtml(fmtAuditVal(oo[k]))} → ${escapeHtml(fmtAuditVal(nn[k]))}</div>`).join("")+(keys.length>6?`<div class="metric-note">+${keys.length-6} more</div>`:"");
+    }
+    const auditTime=iso=>new Date(iso).toLocaleString([],{timeZone:DAMASCUS_TZ});
+    async function auditActorNames(rows){
+      const ids=[...new Set(rows.map(r=>r.actor_id).filter(Boolean))];if(!ids.length)return new Map();
+      const {data}=await supabaseClient.from("profiles").select("id,full_name").in("id",ids);return new Map((data||[]).map(p=>[p.id,p.full_name]));
+    }
+    async function loadAuditLog(page=0){
+      if(currentProfile?.role!=="platform_admin")return;auditPage=Math.max(0,page);
+      byId("auditTableWrap").innerHTML='<div class="admin-empty">Loading audit log…</div>';
+      const {data,error,count}=await auditFilters(supabaseClient.from("audit_logs").select(auditCols,{count:"exact"}).order("created_at",{ascending:false}).order("id",{ascending:false})).range(auditPage*AUDIT_SIZE,auditPage*AUDIT_SIZE+AUDIT_SIZE-1);
+      if(error)throw error;const rows=data||[];auditTotal=count??rows.length;const names=await auditActorNames(rows);
+      rows.forEach(r=>auditTables.add(r.table_name));byId("auditTableList").innerHTML=[...auditTables].sort().map(t=>`<option value="${escapeHtml(t)}">`).join("");
+      byId("auditTableWrap").innerHTML=rows.length?`<table class="admin-table"><thead><tr><th>Time</th><th>Who</th><th>Action</th><th>Table</th><th>Changes</th><th>Reason</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${escapeHtml(auditTime(r.created_at))}</td><td>${escapeHtml(names.get(r.actor_id)||(r.actor_id?"Unknown user":"System"))}</td><td>${escapeHtml(String(r.action||"").replaceAll("_"," "))}</td><td>${escapeHtml(r.table_name||"—")}</td><td>${auditChanges(r.old_values,r.new_values)}</td><td>${escapeHtml(r.reason||"—")}</td></tr>`).join("")}</tbody></table>`:'<div class="admin-empty">No audit entries match these filters.</div>';
+      const from=rows.length?auditPage*AUDIT_SIZE+1:0,to=auditPage*AUDIT_SIZE+rows.length;
+      byId("auditPageInfo").textContent=`Showing ${from}–${to} of ${auditTotal}`;
+      byId("auditNewerButton").disabled=auditPage===0;byId("auditOlderButton").disabled=to>=auditTotal;
+    }
+    async function exportAuditExcel(){
+      const btn=byId("auditExportButton");setButtonBusy(btn,true,"Preparing…");
+      try{
+        if(!window.XLSX)throw new Error("The spreadsheet library did not load. Check your connection and try again.");
+        const rows=(await fetchAllStage8Rows(()=>auditFilters(supabaseClient.from("audit_logs").select(auditCols).order("created_at",{ascending:false}).order("id",{ascending:false})))).slice(0,20000);
+        const names=await auditActorNames(rows);
+        const ws=XLSX.utils.aoa_to_sheet([["Time","Who","Action","Table","Record","Reason","Old values","New values"],...rows.map(r=>[auditTime(r.created_at),names.get(r.actor_id)||(r.actor_id?"Unknown user":"System"),r.action||"",r.table_name||"",r.record_id||"",r.reason||"",r.old_values?JSON.stringify(r.old_values):"",r.new_values?JSON.stringify(r.new_values):""])]);
+        ws["!cols"]=[22,26,28,22,38,30,50,50].map(w=>({wch:w}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Audit log");XLSX.writeFile(wb,`medfield-audit-log-${todayISO()}.xlsx`);
+        showAuditMessage(`Exported ${rows.length} audit entr${rows.length===1?"y":"ies"}.`);
+      }catch(err){showAuditMessage(err.message,"error");}finally{setButtonBusy(btn,false);}
+    }
+    byId("auditApplyButton").addEventListener("click",()=>loadAuditLog(0).catch(e=>showAuditMessage(e.message,"error")));
+    byId("auditNewerButton").addEventListener("click",()=>loadAuditLog(auditPage-1).catch(e=>showAuditMessage(e.message,"error")));
+    byId("auditOlderButton").addEventListener("click",()=>loadAuditLog(auditPage+1).catch(e=>showAuditMessage(e.message,"error")));
+    byId("auditExportButton").addEventListener("click",exportAuditExcel);
 
     async function restoreSession() {
       if (!window.supabase || SUPABASE_URL.includes("PASTE_") || SUPABASE_ANON_KEY.includes("PASTE_")) return;
