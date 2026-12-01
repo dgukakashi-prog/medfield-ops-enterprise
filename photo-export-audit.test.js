@@ -9,7 +9,7 @@ if(!w.crypto||!w.crypto.randomUUID)Object.defineProperty(w,"crypto",{value:{rand
 w.URL.createObjectURL=()=>"blob:x";w.URL.revokeObjectURL=()=>{};
 const test=`
 const submitForm=id=>{const f=byId(id);const ev=new Event('submit',{cancelable:true,bubbles:true});ev.submitter=f.querySelector('button[type=submit],button:not([type])');f.dispatchEvent(ev);};
-const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const lastToast=()=>[...document.querySelectorAll('#toastHost .toast span')].at(-1)?.textContent||'';const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const tables={},rec=[],storageCalls=[];let updateError=null,profileUpdates=[];
 const chain=t=>{const o=new Proxy({},{get:(_,k)=>{if(k==='then')return res=>{const rows=tables[t]||[];res({data:rows,error:null,count:rows.length});};return(...a)=>{rec.push([t,k,a]);return o;};}});return o;};
 const profileRow=()=>({id:'m1',full_name:'Sara T',email:'s@x.com',phone:null,address:null,date_of_birth:null,photo_path:currentProfile.photo_path||null,member_code:'M1',role:'member'});
@@ -54,7 +54,7 @@ const ImgInstances=[];window.Image=function(){const i=document.createElement('im
  Object.defineProperty(fileInput,'files',{value:[mk('image/jpeg')],configurable:true});fileInput.dispatchEvent(new Event('change'));await wait(20);
  submitForm('myProfileForm');await wait(60);
  const uploaded=storageCalls.find(c=>c[0]==='upload')[1];
- ok('if the profile update fails the new upload is cleaned up and old photo kept',storageCalls.some(c=>c[0]==='remove'&&c[1][0]===uploaded)&&!storageCalls.some(c=>c[0]==='remove'&&c[1][0]==='m1/old-photo.jpg')&&byId('profileNotice').textContent==='row-level security');
+ ok('if the profile update fails the new upload is cleaned up and old photo kept',storageCalls.some(c=>c[0]==='remove'&&c[1][0]===uploaded)&&!storageCalls.some(c=>c[0]==='remove'&&c[1][0]==='m1/old-photo.jpg')&&lastToast()==='row-level security');
  updateError=null;
  // remove photo
  storageCalls.length=0;profileUpdates.length=0;currentProfile.photo_path='m1/cur.webp';showPhotoPreview(photoUrl('m1/cur.webp'),false);
@@ -82,7 +82,7 @@ const ImgInstances=[];window.Image=function(){const i=document.createElement('im
  ok('excel: members sheet has numeric totals',XLSX.utils.sheet_to_json(wbOut.Sheets.Members,{header:1})[1][3]===13);
  ok('excel: LTR workbook in English',!(wbOut.Workbook&&wbOut.Workbook.Views));
  localStorage.setItem('medfield_lang','ar');await exportAnalyticsExcel();ok('excel: right-to-left workbook in Arabic',wbOut.Workbook.Views[0].RTL===true);localStorage.setItem('medfield_lang','en');
- const saved=window.XLSX;window.XLSX=undefined;await exportAnalyticsExcel();ok('excel: friendly error if library failed to load',byId('analyticsNotice').textContent.includes('spreadsheet library'));window.XLSX=saved;
+ const saved=window.XLSX;window.XLSX=undefined;await exportAnalyticsExcel();ok('excel: friendly error if library failed to load',lastToast().includes('spreadsheet library'));window.XLSX=saved;
  // ---------- print / PDF report
  await printAnalyticsReport();let h=window.__lastReportHtml;
  ok('print: report has KPIs, rate and escaped member names',h.includes('dir="ltr"')&&h.includes('>100%<')&&h.includes('Test &lt;b&gt;')&&!h.includes('Test <b>'));
