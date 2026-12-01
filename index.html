@@ -55,9 +55,11 @@
     [dir=rtl] body{font-family:Tahoma,"Segoe UI",Inter,system-ui,sans-serif}[dir=rtl] .navitem,[dir=rtl] .admin-table th,[dir=rtl] .admin-table td,[dir=rtl] .loginform,[dir=rtl] .heading,[dir=rtl] .notice{text-align:right}[dir=rtl] #notificationBadge{margin-left:0!important;margin-right:auto}[dir=rtl] .loginvisual:after{right:auto;left:-140px}[dir=rtl] input[type=email],[dir=rtl] input[type=tel],[dir=rtl] input[type=number],[dir=rtl] input[type=password]{direction:ltr;text-align:right}[dir=rtl] .stage8-barrow strong{text-align:left}#avatar{overflow:hidden}#avatar img{width:100%;height:100%;object-fit:cover;display:block}.person-cell{display:flex;align-items:center;gap:10px}.mini-avatar{width:30px;height:30px;border-radius:50%;object-fit:cover;background:#d8efec;color:#08756f;display:inline-grid;place-items:center;font-weight:700;font-size:12px;flex:none}.langbtn{border:1px solid var(--line);background:white;border-radius:8px;padding:8px 12px;cursor:pointer;color:#526477}
     @media(max-width:950px){.grid{grid-template-columns:repeat(2,1fr)}.shell{grid-template-columns:210px 1fr}.content{padding:26px 22px}}
     @media(max-width:680px){.doctor-stats{grid-template-columns:repeat(2,1fr)}.doctor-grid{grid-template-columns:1fr}.doctor-form{grid-template-columns:1fr}.loginpage{grid-template-columns:1fr}.loginvisual{display:none}.shell{display:block}aside{padding:12px 14px;gap:12px}.brand{padding:0}.brand small,.navlabel,.sidefoot{display:none}nav{display:flex;overflow:auto}.navitem{white-space:nowrap;padding:9px}.navitem .ico{display:none}.topbar{height:64px;padding:0 16px}.content{padding:22px 15px}.grid{gap:10px}.card{padding:15px}.metric-value{font-size:23px}.usertext{display:none}.heading{display:block}.heading .pill{margin-top:12px}}
+    #toastHost{position:fixed;bottom:16px;inset-inline-end:16px;z-index:100;display:flex;flex-direction:column;gap:8px;width:min(380px,calc(100vw - 32px));pointer-events:none}.toast{display:flex;gap:10px;align-items:flex-start;padding:11px 13px;border-radius:10px;font-size:13px;line-height:1.45;box-shadow:0 6px 22px rgba(20,40,60,.18);pointer-events:auto;overflow-wrap:anywhere}.toast span{flex:1;min-width:0}.toast button{border:0;background:none;color:inherit;font-size:18px;line-height:1;cursor:pointer;padding:0 2px}.toast.success{background:#e8f7f1;color:#08734f;border:1px solid #c9ebdd}.toast.error{background:#fff0ef;color:#a52b23;border:1px solid #ffd8d4}.toast.warning{background:#fff6df;color:#946200;border:1px solid #f3dfa8}@media print{#toastHost{display:none}}
   </style>
 </head>
 <body>
+  <div id="toastHost"></div>
   <div id="offlineBanner" class="hidden" role="status" style="position:fixed;top:0;left:0;right:0;z-index:50;background:#946200;color:#fff;text-align:center;padding:7px 12px;font-size:13px"></div>
   <section id="loginPage" class="loginpage">
     <div class="loginvisual">
@@ -118,7 +120,7 @@
               <div class="stage8-stat"><small>Unread notifications</small><strong id="dashUnread">—</strong><span>Personal alerts and updates</span></div>
               <div class="stage8-stat"><small>Active members in scope</small><strong id="dashMembers">—</strong><span>Visible to your role</span></div>
               <div class="stage8-stat"><small>Pending approvals</small><strong id="dashPending">—</strong><span>Day-off and attendance requests</span></div>
-              <div class="stage8-stat"><small>Low-stock products</small><strong id="dashLowStock">—</strong><span>Central office stock · Admin/supervisor</span></div>
+              <div class="stage8-stat"><small>Low-stock products</small><strong id="dashLowStock">—</strong><span id="dashLowStockNote">Central office stock · Admin/supervisor</span></div>
             </div>
           </div>
           <div class="section stage8-layout">
@@ -127,7 +129,6 @@
           </div>
         </div>
         <div id="teamsManagementPage" class="hidden">
-          <div id="adminNotice" class="admin-message" role="status"></div>
           <div class="admin-wrap">
             <div class="admin-stats">
               <div class="admin-stat"><small>Active teams</small><strong id="statTeams">—</strong></div>
@@ -211,7 +212,6 @@
           </div>
         </div>
         <div id="doctorsManagementPage" class="hidden">
-          <div id="doctorNotice" class="doctor-message" role="status"></div>
           <div class="doctor-wrap">
             <div class="doctor-stats">
               <div class="doctor-stat"><small>Active doctors</small><strong id="doctorStatActive">—</strong></div>
@@ -289,22 +289,21 @@
           </div>
         </div>
         <div id="inventoryManagementPage" class="hidden">
-          <div id="inventoryNotice" class="doctor-message" role="status"></div>
           <div class="doctor-wrap">
             <div class="doctor-stats">
               <div class="doctor-stat"><small>Active products</small><strong id="invStatProducts">—</strong></div>
-              <div class="doctor-stat"><small>Central units</small><strong id="invStatCentral">—</strong></div>
+              <div class="doctor-stat" id="invStatCentralCard"><small>Central units</small><strong id="invStatCentral">—</strong></div>
               <div class="doctor-stat"><small id="invStatMemberLabel">Your inventory units</small><strong id="invStatMember">—</strong></div>
-              <div class="doctor-stat"><small>Low-stock products</small><strong id="invStatLow">—</strong></div>
+              <div class="doctor-stat"><small id="invStatLowLabel">Low-stock products</small><strong id="invStatLow">—</strong></div>
             </div>
             <section class="doctor-card" id="memberCollectionCard">
-              <h2>Collect samples from office</h2><p class="hint">Collection is recorded immediately. The available office balance is checked securely before stock is transferred to your inventory.</p>
+              <h2>Collect samples from office</h2><p class="hint">Collection is recorded immediately and added to your inventory.</p>
               <form id="memberCollectionForm" class="doctor-form">
                 <div><label for="collectProduct">Sample product *</label><select id="collectProduct" required><option value="">Select product</option></select></div>
                 <div><label for="collectQuantity">Quantity *</label><input id="collectQuantity" type="number" min="1" step="1" required placeholder="Enter quantity"></div>
                 <div class="wide"><button class="action-btn" type="submit" id="collectButton">Collect samples</button></div>
               </form>
-              <div class="doctor-note">Only available central stock can be collected. There is no limit based on samples you collected previously.</div>
+              <div class="doctor-note">There is no limit based on samples you collected previously.</div>
             </section>
             <div class="doctor-grid" id="adminInventoryControls">
               <section class="doctor-card">
@@ -336,7 +335,7 @@
               </section>
             </div>
             <section class="doctor-card">
-              <div class="doctor-toolbar"><div><h2>Sample catalogue & stock</h2><p class="hint" style="margin:4px 0 0">Live product balances. Platform Admin can also set minimum stock thresholds.</p></div><input id="sampleSearch" type="search" placeholder="Search sample products"></div>
+              <div class="doctor-toolbar"><div><h2 id="catalogueTitle">Sample catalogue & stock</h2><p class="hint" id="catalogueHint" style="margin:4px 0 0">Live product balances. Platform Admin can also set minimum stock thresholds.</p></div><input id="sampleSearch" type="search" placeholder="Search sample products"></div>
               <div id="sampleCatalogueTable" class="admin-table-wrap"><div class="admin-empty">Loading sample catalogue…</div></div>
             </section>
             <section class="doctor-card" id="memberInventoryCard">
@@ -350,7 +349,6 @@
           </div>
         </div>
         <div id="visitsManagementPage" class="hidden">
-          <div id="visitsNotice" class="doctor-message" role="status"></div>
           <div class="doctor-wrap">
             <div class="doctor-stats">
               <div class="doctor-stat"><small>Doctor target / day</small><strong>12</strong></div>
@@ -412,7 +410,6 @@
           </div>
         </div>
         <div id="dayOffManagementPage" class="hidden">
-          <div id="dayOffNotice" class="doctor-message" role="status"></div>
           <div class="doctor-wrap">
             <div class="doctor-stats">
               <div class="doctor-stat"><small>Paid allowance</small><strong>2 / month</strong></div>
@@ -441,7 +438,6 @@
           </div>
         </div>
         <div id="analyticsManagementPage" class="hidden">
-          <div id="analyticsNotice" class="doctor-message" role="status"></div>
           <div class="stage8-toolbar">
             <div><label for="analyticsFrom">From</label><input id="analyticsFrom" type="date"></div>
             <div><label for="analyticsTo">To</label><input id="analyticsTo" type="date"></div>
@@ -463,7 +459,6 @@
           <section class="stage8-panel section"><h2>Member performance</h2><p class="hint">Members and report counts available within your access scope.</p><div id="analyticsMemberTable" class="admin-table-wrap"><div class="admin-empty">No analytics loaded.</div></div></section>
         </div>
         <div id="notificationsManagementPage" class="hidden">
-          <div id="notificationsNotice" class="doctor-message" role="status"></div>
           <section class="stage8-panel">
             <div class="admin-toolbar"><div><h2>Notification center</h2><p class="hint" style="margin:4px 0 0">Alerts and updates sent to your account. Notifications are private to their recipient.</p></div><button class="action-btn secondary" id="refreshNotificationsButton" type="button">Refresh</button></div>
             <div class="stage8-toolbar"><label for="notificationFilter">Show</label><select id="notificationFilter"><option value="all">All notifications</option><option value="unread">Unread only</option><option value="read">Read only</option></select><button class="action-btn secondary" id="markAllNotificationsButton" type="button">Mark all as read</button></div>
@@ -471,7 +466,6 @@
           </section>
         </div>
         <div id="scheduleManagementPage" class="hidden">
-          <div id="scheduleNotice" class="doctor-message" role="status"></div>
           <section class="stage8-panel">
             <h2>Weekly team meeting schedule</h2>
             <p class="hint">Friday is the weekly holiday and cannot be selected. A schedule change takes effect from the selected date. Supervisors need an active delegated authority grant.</p>
@@ -494,7 +488,6 @@
           </section>
         </div>
         <div id="profileManagementPage" class="hidden">
-          <div id="profileNotice" class="doctor-message" role="status"></div>
           <section class="stage8-panel" style="max-width:820px">
             <h2>My profile</h2><p class="hint">Update your contact details and profile photo. Your role, member code, team and supervisor are managed by the Platform Administrator.</p>
             <form id="myProfileForm" class="admin-form">
@@ -524,7 +517,6 @@
           <div class="admin-actions"><button id="refreshHistoryButton" class="action-btn secondary" type="button">Refresh history</button></div>
         </div>
         <div id="approvalsManagementPage" class="hidden">
-          <div id="approvalsNotice" class="doctor-message" role="status"></div>
           <section id="memberRegistrationCard" class="stage8-panel">
             <h2>Register a new member</h2><p class="hint">Supervisors submit member details here. A Platform Administrator reviews the request and links it to a Supabase Auth account before activation.</p>
             <form id="memberRegistrationForm" class="admin-form">
@@ -553,7 +545,6 @@
           </section>
         </div>
         <div id="auditManagementPage" class="hidden">
-          <div id="auditNotice" class="doctor-message" role="status"></div>
           <section class="stage8-panel">
             <h2>Audit log</h2><p class="hint">Every sensitive change is recorded here. Visible to the Platform Administrator only.</p>
             <div class="stage8-toolbar">
@@ -651,14 +642,35 @@
       }
       cacheProfile(data);showApp(data);
     }
+    // Leaving an account always reloads the page, so nothing from one user is left for the next one.
+    // The offline visit queue is stored per user on the device and is deliberately kept.
+    let endingSession = false;
+    let reloadApp = () => location.reload();
+    function endSession(message) {
+      endingSession = true;
+      clearTimeout(inactivityTimer);
+      currentProfile = null;
+      loginForm.reset();
+      showLogin();
+      try { if (message) sessionStorage.setItem("medfield_signin_message", message); } catch (_) {}
+      reloadApp();
+    }
+    async function signOutAndReset(message) {
+      if (endingSession) return;
+      endingSession = true;
+      showLogin();
+      let failed = false;
+      try { if (supabaseClient) failed = !!(await supabaseClient.auth.signOut())?.error; } catch (_) { failed = true; }
+      // Offline, the library can keep the stored session; remove it so the reload cannot sign back in.
+      if (failed) { try { localStorage.removeItem(`sb-${new URL(SUPABASE_URL).hostname.split(".")[0]}-auth-token`); } catch (_) {} }
+      endSession(message);
+    }
     function resetInactivityTimer() {
       if (!supabaseClient) return;
       clearTimeout(inactivityTimer);
       if (!appPage.classList.contains("hidden")) {
-        inactivityTimer = setTimeout(async () => {
-          await supabaseClient.auth.signOut();
-          alert("You have been signed out after 30 minutes of inactivity.");
-          showLogin();
+        inactivityTimer = setTimeout(() => {
+          signOutAndReset("You have been signed out after 30 minutes of inactivity.");
         }, INACTIVITY_LIMIT_MS);
       }
     }
@@ -693,11 +705,7 @@
       }
     });
 
-    document.getElementById("logoutButton").addEventListener("click", async () => {
-      if (supabaseClient) await supabaseClient.auth.signOut();
-      clearTimeout(inactivityTimer);
-      showLogin();
-    });
+    document.getElementById("logoutButton").addEventListener("click", () => signOutAndReset());
     document.getElementById("navigation").addEventListener("click", async event => {
       const button = event.target.closest("button[data-page]");
       if (!button) return;
@@ -743,28 +751,30 @@
       if (canOpenApprovals) loadApprovalsPage().catch(err => showApprovalsMessage(err.message,"error"));
       if (canOpenAudit) loadAuditLog(0).catch(err => showAuditMessage(err.message,"error"));
       document.getElementById("moduleHeading").textContent = label;
-      if (page === "teams" && currentProfile?.role === "platform_admin") { clearAdminMessage(); await loadOrganizationData(); }
-      if (page === "doctors") { clearDoctorMessage(); await loadDoctorsData(); }
-      if (page === "inventory") { clearInventoryMessage(); await loadInventoryData(); }
-      if (page === "visits") { clearVisitsMessage(); await loadVisitsData(); }
+      if (page === "teams" && currentProfile?.role === "platform_admin") { await loadOrganizationData(); }
+      if (page === "doctors") { await loadDoctorsData(); }
+      if (page === "inventory") { await loadInventoryData(); }
+      if (page === "visits") { await loadVisitsData(); }
       if (page === "overview") loadDashboardData().catch(err => console.warn("Dashboard refresh failed:",err));
     });
 
 
     const meetingDayNames = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
     const byId = id => document.getElementById(id);
+    function toast(message,type="success"){
+      const host=byId("toastHost"),msg=String(message??"");
+      [...host.children].filter(t=>t.dataset.msg===msg).forEach(t=>t.remove());
+      const el=document.createElement("div"),text=document.createElement("span"),close=document.createElement("button");
+      el.className=`toast ${type}`;el.dataset.msg=msg;el.setAttribute("role",type==="error"?"alert":"status");
+      text.textContent=msg;close.type="button";close.textContent="×";close.title="Close";close.addEventListener("click",()=>el.remove());
+      el.append(text,close);host.append(el);
+      while(host.children.length>4)host.firstElementChild.remove();
+      if(type!=="error")setTimeout(()=>el.remove(),type==="warning"?8000:4000);
+    }
     function escapeHtml(value) {
       return String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
     }
-    function showAdminMessage(message, type="success") {
-      const el = byId("adminNotice");
-      el.textContent = message;
-      el.className = `admin-message show ${type}`;
-      el.scrollIntoView({behavior:"smooth",block:"nearest"});
-    }
-    function clearAdminMessage() {
-      const el = byId("adminNotice"); el.textContent = ""; el.className = "admin-message";
-    }
+    function showAdminMessage(message,type="success"){toast(message,type);}
     function setButtonBusy(button, busy, busyText="Working…") {
       if (!button.dataset.originalText) button.dataset.originalText = button.textContent;
       button.disabled = busy; button.textContent = busy ? busyText : button.dataset.originalText;
@@ -887,7 +897,7 @@
       catch(err){showAdminMessage(err.message,"error");}finally{setButtonBusy(button,false);}
     });
     byId("memberTeamSelect").addEventListener("change",updateMemberSupervisorOptions);
-    byId("refreshOrgButton").addEventListener("click",()=>{clearAdminMessage();loadOrganizationData();});
+    byId("refreshOrgButton").addEventListener("click",()=>{loadOrganizationData();});
     byId("peopleSearch").addEventListener("input",renderPeopleTable);
     byId("teamsTable").addEventListener("click",async e=>{
       const button=e.target.closest("[data-team-toggle]");if(!button)return;
@@ -961,11 +971,7 @@
     // DOCTORS MODULE
     // ------------------------------------------------------------------
     let doctorData = {doctors:[],locations:[],classifications:[],doctorLocations:[],assignments:[],members:[]};
-    function clearDoctorMessage(){const el=byId("doctorNotice");el.textContent="";el.className="doctor-message";}
-    function showDoctorMessage(message,type="success"){
-      const el=byId("doctorNotice");el.textContent=message;el.className=`doctor-message show ${type}`;
-      el.scrollIntoView({behavior:"smooth",block:"nearest"});
-    }
+    function showDoctorMessage(message,type="success"){toast(message,type);}
     function doctorLocationNames(doctorId){
       const ids=doctorData.doctorLocations.filter(x=>x.doctor_id===doctorId).map(x=>x.location_id);
       return doctorData.locations.filter(x=>ids.includes(x.id)).map(x=>x.name);
@@ -1178,16 +1184,15 @@
     // Stage 4 — Sample catalogue and inventory
     let inventoryData = {products:[], central:[], ledger:[], transactions:[]};
     let pendingSampleImportNames = [];
-    function showInventoryMessage(message,type="success"){
-      const el=byId("inventoryNotice");el.textContent=message;el.className=`doctor-message show ${type}`;
-      el.scrollIntoView({behavior:"smooth",block:"nearest"});
-    }
-    function clearInventoryMessage(){const el=byId("inventoryNotice");el.textContent="";el.className="doctor-message";}
+    function showInventoryMessage(message,type="success"){toast(message,type);}
     function inventoryBalances(){
       const map=new Map();
       for(const row of inventoryData.ledger){map.set(row.product_id,(map.get(row.product_id)||0)+Number(row.quantity_delta));}
       return map;
     }
+    const MEMBER_LOW_STOCK=5;
+    // Products this member has held that are now down to MEMBER_LOW_STOCK units or fewer.
+    function ownLowStockCount(rows){const m=new Map();for(const r of rows)m.set(r.product_id,(m.get(r.product_id)||0)+Number(r.quantity_delta));return [...m.values()].filter(q=>q<=MEMBER_LOW_STOCK).length;}
     function renderInventoryData(){
       const role=currentProfile.role,isAdmin=role==="platform_admin",isMember=role==="member";
       byId("adminInventoryControls").classList.toggle("hidden",!isAdmin);
@@ -1203,17 +1208,22 @@
       byId("invStatCentral").textContent=isMember?"—":centralTotal.toLocaleString();
       byId("invStatMember").textContent=isMember?memberTotal.toLocaleString():"—";
       byId("invStatMemberLabel").textContent=isMember?"Your inventory units":"Member inventory units";
-      byId("invStatLow").textContent=isMember?"—":low;
+      byId("invStatLow").textContent=isMember?ownLowStockCount(inventoryData.ledger):low;
+      byId("invStatLowLabel").textContent=isMember?"Your low-stock samples":"Low-stock products";
+      byId("invStatCentralCard").classList.toggle("hidden",isMember);
+      byId("catalogueTitle").textContent=isMember?"Sample catalogue":"Sample catalogue & stock";
+      byId("catalogueHint").textContent=isMember?"Products you can collect from the office.":"Live product balances. Platform Admin can also set minimum stock thresholds.";
       const options=inventoryData.products.map(p=>`<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join("");
       ["collectProduct","receiveProduct","adjustProduct"].forEach(id=>{const el=byId(id);if(el){const old=el.value;el.innerHTML='<option value="">Select product</option>'+options;el.value=old;}});
       const q=(byId("sampleSearch")?.value||"").trim().toLowerCase();
       const rows=inventoryData.products.filter(p=>p.name.toLowerCase().includes(q)).map(p=>{
+        if(isMember)return `<tr><td><strong>${escapeHtml(p.name)}</strong></td></tr>`;
         const c=centralMap.get(p.id);const qty=c?Number(c.quantity):0;const min=c?Number(c.minimum_quantity):0;
-        const stock=isMember?`${qty.toLocaleString()} available`:`${qty.toLocaleString()}${qty<=min?` <span class="status-tag pending">Low stock</span>`:""}`;
+        const stock=`${qty.toLocaleString()}${qty<=min?` <span class="status-tag pending">Low stock</span>`:""}`;
         const minimum=isAdmin?`<input type="number" min="0" step="1" value="${min}" data-minimum-value="${escapeHtml(p.id)}" style="width:80px;padding:6px;border:1px solid #d9e2ea;border-radius:6px"> <button class="action-btn secondary" data-save-minimum="${escapeHtml(p.id)}">Save</button>`:"—";
         return `<tr><td><strong>${escapeHtml(p.name)}</strong></td><td>${stock}</td><td>${minimum}</td></tr>`;
       }).join("");
-      byId("sampleCatalogueTable").innerHTML=rows?`<table class="admin-table"><thead><tr><th>Product</th><th>Central availability</th><th>Minimum stock</th></tr></thead><tbody>${rows}</tbody></table>`:'<div class="admin-empty">No matching sample products.</div>';
+      byId("sampleCatalogueTable").innerHTML=rows?`<table class="admin-table"><thead><tr><th>Product</th>${isMember?"":"<th>Central availability</th><th>Minimum stock</th>"}</tr></thead><tbody>${rows}</tbody></table>`:'<div class="admin-empty">No matching sample products.</div>';
       const invRows=inventoryData.products.map(p=>({name:p.name,quantity:balances.get(p.id)||0})).filter(x=>x.quantity!==0).sort((a,b)=>a.name.localeCompare(b.name));
       byId("memberInventoryTable").innerHTML=invRows.length?`<table class="admin-table"><thead><tr><th>Sample product</th><th>Current quantity</th></tr></thead><tbody>${invRows.map(x=>`<tr><td>${escapeHtml(x.name)}</td><td><strong>${x.quantity.toLocaleString()}</strong></td></tr>`).join("")}</tbody></table>`:'<div class="admin-empty">No sample inventory recorded yet.</div>';
       if(!isMember){
@@ -1227,7 +1237,7 @@
       try{
         const [productsRows,centralRows,ledgerRows,transactions]=await Promise.all([
           fetchAllStage8Rows(()=>supabaseClient.from("sample_products").select("id,name,is_active").eq("is_active",true).order("name").order("id")),
-          fetchAllStage8Rows(()=>supabaseClient.from("central_stock").select("product_id,quantity,minimum_quantity,updated_at").order("product_id")),
+          currentProfile.role==="member"?Promise.resolve([]):fetchAllStage8Rows(()=>supabaseClient.from("central_stock").select("product_id,quantity,minimum_quantity,updated_at").order("product_id")),
           fetchAllStage8Rows(()=>supabaseClient.from("member_inventory_ledger").select("member_id,product_id,quantity_delta,transaction_id,created_at").order("created_at").order("id")),
           currentProfile.role==="member"?Promise.resolve([]):fetchAllStage8Rows(()=>supabaseClient.from("inventory_transactions").select("id,transaction_type,product_id,quantity,central_quantity_delta,member_id,reason,created_at").order("created_at",{ascending:false}).order("id",{ascending:false}))
         ]);
@@ -1305,8 +1315,7 @@
     const DAMASCUS_TZ="Asia/Damascus";
     const todayISO=()=>new Intl.DateTimeFormat("en-CA",{timeZone:DAMASCUS_TZ}).format(new Date());
     const shiftISO=(iso,days)=>{const d=new Date(iso+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);};
-    function clearVisitsMessage(){const el=byId("visitsNotice");el.textContent="";el.className="doctor-message";}
-    function showVisitsMessage(message,type="success"){const el=byId("visitsNotice");el.textContent=message;el.className=`doctor-message show ${type}`;}
+    function showVisitsMessage(message,type="success"){toast(message,type);}
     function renderVisitCounts(){const doctors=visitData.visits.filter(v=>v.visit_type==="doctor").length+Number(visitData.report?.credited_doctor_visits||0);const pharmacies=visitData.visits.filter(v=>v.visit_type==="pharmacy").length;byId("visitDoctorCount").textContent=doctors;byId("visitPharmacyCount").textContent=pharmacies;}
     function localDateISO(date){const y=date.getFullYear(),m=String(date.getMonth()+1).padStart(2,"0"),d=String(date.getDate()).padStart(2,"0");return `${y}-${m}-${d}`;}
     async function loadMemberWeeklyTarget(){
@@ -1360,7 +1369,7 @@
         if(isMember){const mine=await fetchAllStage8Rows(()=>supabaseClient.from("doctor_assignments").select("doctor_id").eq("member_id",currentProfile.id).is("removed_at",null).order("doctor_id"));const ids=new Set(mine.map(x=>x.doctor_id));visitData.doctors=visitData.doctors.filter(d=>ids.has(d.id));saveRefCache();}
         if(isMember){
           const {data:assignment,error:assignmentError}=await supabaseClient.from("member_team_assignments").select("team_id").eq("member_id",currentProfile.id).eq("is_current",true).maybeSingle();if(assignmentError)throw assignmentError;
-          if(assignment?.team_id){const members=await fetchAllStage8Rows(()=>supabaseClient.from("member_team_assignments").select("member_id").eq("team_id",assignment.team_id).eq("is_current",true).order("member_id"));const memberIds=(members||[]).map(x=>x.member_id).filter(id=>id!==currentProfile.id);const people=memberIds.length?await fetchAllStage8Rows(()=>supabaseClient.from("profiles").select("id,full_name,member_code").in("id",memberIds).order("id")):[];visitData.teamMembers=people||[];}
+          {const {data:mates,error:matesError}=await supabaseClient.rpc("member_team_directory");if(matesError)throw matesError;visitData.teamMembers=mates||[];}
           byId("exceptionOtherMember").innerHTML='<option value="">Select member</option>'+visitData.teamMembers.map(p=>`<option value="${escapeHtml(p.id)}">${escapeHtml(p.full_name)}${p.member_code?' · '+escapeHtml(p.member_code):''}</option>`).join("");
           await loadMemberWeeklyTarget();
           byId("exceptionDate").value=todayISO();byId("lateEntryDate").max=shiftISO(todayISO(),-2);byId("exceptionType").dispatchEvent(new Event("change"));await loadMemberExceptionHistory();
@@ -1450,9 +1459,7 @@
       dlg.showModal();});}
     byId("dailyVisitRows").addEventListener("click",async e=>{const b=e.target.closest("[data-correct-visit]");if(!b)return;const v=visitData.visits.find(x=>x.id===b.dataset.correctVisit);if(!v)return;const r=await visitCorrectionDialog(v);if(!r)return;setButtonBusy(b,true,"Saving…");try{const {error}=await supabaseClient.rpc("member_correct_visit",{p_visit_id:v.id,p_doctor_id:v.visit_type==="doctor"?r.doctorId:null,p_doctor_name:null,p_specialty:r.specialty,p_pharmacy_name:v.visit_type==="pharmacy"?r.pharmacy:null,p_location_id:r.locationId,p_notes:r.notes});if(error)throw error;await openOrLoadVisitReport(false);showVisitsMessage("Visit corrected within the 10-minute window. Sample quantities are unchanged.");}catch(err){showVisitsMessage(err.message,"error");}finally{setButtonBusy(b,false);}});
 
-    function showDayOffMessage(message,type="success") {
-      const el=byId("dayOffNotice");el.textContent=message;el.className="doctor-message show "+(type==="error"?"error":type==="warning"?"warning":"success");
-    }
+    function showDayOffMessage(message,type="success"){toast(message,type);}
     function localTimezone(){return DAMASCUS_TZ;}
     function todayLocal(){return todayISO();}
     async function loadDayOffPage(){
@@ -1489,9 +1496,9 @@
     // ------------------------------------------------------------------
     const scheduleData={teams:[],rows:[],canManage:false};
     function localDateInputValue(){return todayISO();}
-    function showScheduleMessage(message,type="success"){const el=byId("scheduleNotice");el.textContent=message;el.className=`doctor-message show ${type}`;}
-    function showProfileMessage(message,type="success"){const el=byId("profileNotice");el.textContent=message;el.className=`doctor-message show ${type}`;}
-    function showApprovalsMessage(message,type="success"){const el=byId("approvalsNotice");el.textContent=message;el.className=`doctor-message show ${type}`;}
+    function showScheduleMessage(message,type="success"){toast(message,type);}
+    function showProfileMessage(message,type="success"){toast(message,type);}
+    function showApprovalsMessage(message,type="success"){toast(message,type);}
     async function loadSchedulePage(){
       const [teams,scheduleRes,permissionRes]=await Promise.all([
         fetchAllStage8Rows(()=>supabaseClient.from("teams").select("id,name,normal_meeting_day,is_active").eq("is_active",true).order("name").order("id")),
@@ -1632,8 +1639,8 @@
     let stage8Data={reports:[],visits:[],notifications:[],profiles:[]};
     const stage8Today=()=>todayISO();
     const stage8DateOffset=(days)=>shiftISO(todayISO(),days);
-    function showAnalyticsMessage(message,type="success"){const el=byId("analyticsNotice");el.textContent=message;el.className=`doctor-message show ${type}`;}
-    function showNotificationMessage(message,type="success"){const el=byId("notificationsNotice");el.textContent=message;el.className=`doctor-message show ${type}`;}
+    function showAnalyticsMessage(message,type="success"){toast(message,type);}
+    function showNotificationMessage(message,type="success"){toast(message,type);}
     function stage8CountDoctors(visits,reports){const byReport=new Map();(visits||[]).forEach(v=>{if(v.visit_type==="doctor")byReport.set(v.daily_report_id,(byReport.get(v.daily_report_id)||0)+1);});(reports||[]).forEach(r=>{byReport.set(r.id,(byReport.get(r.id)||0)+Number(r.credited_doctor_visits||0));});return byReport;}
     async function fetchAllStage8Rows(buildQuery,pageSize=1000){
       const all=[];
@@ -1712,7 +1719,13 @@
         ]);
         const pending=dayOffRows.length+exceptionRows.length+lateRows.length;byId("dashPending").textContent=pending.toLocaleString();
       }catch(_){byId("dashPending").textContent="—";}
-      if(currentProfile.role==='member'){byId("dashLowStock").textContent="—";}else{
+      byId("dashLowStockNote").textContent=currentProfile.role==='member'?"Your inventory · 5 units or fewer":"Central office stock · Admin/supervisor";
+      if(currentProfile.role==='member'){
+        try{
+          const own=await fetchAllStage8Rows(()=>supabaseClient.from("member_inventory_ledger").select("product_id,quantity_delta").eq("member_id",currentProfile.id).order("id",{ascending:true}));
+          byId("dashLowStock").textContent=ownLowStockCount(own).toLocaleString();
+        }catch(_){byId("dashLowStock").textContent="—";}
+      }else{
         try{
           const stock=await fetchAllStage8Rows(()=>supabaseClient.from("central_stock").select("product_id,quantity,minimum_quantity").order("product_id",{ascending:true}));
           byId("dashLowStock").textContent=stock.filter(x=>Number(x.quantity)<=Number(x.minimum_quantity)).length.toLocaleString();
@@ -1782,6 +1795,8 @@
     Object.assign(I18N_AR,{"active teams":"الفرق النشطة","active supervisors":"المشرفون النشطون","active members":"الأعضاء النشطون","create a team":"إنشاء فريق","add a team to the medfield organization.":"أضف فريقاً إلى منظمة ميدفيلد.","team name":"اسم الفريق","normal meeting day":"يوم الاجتماع المعتاد","create team":"إنشاء الفريق","edit a team":"تعديل فريق","update its name, description or normal meeting day.":"حدّث اسمه أو وصفه أو يوم اجتماعه المعتاد.","save team changes":"حفظ تغييرات الفريق","assign a supervisor":"تعيين مشرف","a supervisor can be assigned to more than one team.":"يمكن تعيين المشرف على أكثر من فريق.","active supervisor":"المشرف النشط","select supervisor":"اختر المشرف","active team":"الفريق النشط","assign supervisor":"تعيين المشرف","current supervisor assignments":"تعيينات المشرفين الحالية","loading assignments…":"جارٍ تحميل التعيينات…","assign or transfer a member":"تعيين عضو أو نقله","each member has one current team and one personally responsible supervisor.":"لكل عضو فريق حالي واحد ومشرف مسؤول عنه شخصياً.","supervisor for selected team":"مشرف الفريق المحدد","save member assignment":"حفظ تعيين العضو","changing a member’s assignment keeps the previous assignment in the database as history. the selected supervisor must already be actively assigned to the selected team.":"يحتفظ تغيير تعيين العضو بالتعيين السابق في قاعدة البيانات كسجل. يجب أن يكون المشرف المحدد معيّناً مسبقاً على الفريق المحدد.","teams directory":"دليل الفرق","activate or deactivate teams. a team with current members cannot be deactivated.":"فعّل الفرق أو عطّلها. لا يمكن تعطيل فريق فيه أعضاء حاليون.","people & account status":"الأشخاص وحالة الحسابات","manage existing medfield profiles. status changes are recorded in the audit log.":"أدر ملفات ميدفيلد الحالية. تُسجَّل تغييرات الحالة في سجل التدقيق.","loading people…":"جارٍ تحميل الأشخاص…","create a medfield profile":"إنشاء ملف ميدفيلد","the supabase auth user must exist before its medfield profile can be created.":"يجب أن يكون مستخدم المصادقة موجوداً في Supabase قبل إنشاء ملفه في ميدفيلد.","important:":"مهم:","this form creates the medfield profile only. first create the user in supabase dashboard → authentication → users → add user. then copy that user’s uuid here. this avoids exposing a privileged service-role key in the browser. secure in-app auth user creation will require a server-side edge function in a later step.":"ينشئ هذا النموذج ملف ميدفيلد فقط. أنشئ المستخدم أولاً في لوحة Supabase ← Authentication ← Users ← Add user، ثم انسخ معرّف المستخدم (UUID) إلى هنا. هذا يتجنب كشف مفتاح الخدمة ذي الصلاحيات الكاملة في المتصفح.","supabase auth user uuid":"معرّف مستخدم المصادقة (UUID)","medfield role":"دور ميدفيلد","create medfield profile":"إنشاء ملف ميدفيلد","delegated supervisor authority":"صلاحيات المشرف المفوَّضة","grant a supervisor temporary or ongoing permission to change their team's weekly meeting schedule. expired and revoked grants stop working automatically.":"امنح المشرف إذناً مؤقتاً أو مستمراً لتغيير جدول اجتماع فريقه الأسبوعي. تتوقف التفويضات المنتهية والملغاة عن العمل تلقائياً.","authority":"الصلاحية","manage weekly meeting schedule":"إدارة جدول الاجتماع الأسبوعي","duration":"المدة","1 day":"يوم واحد","custom period (more than 1 day)":"فترة مخصصة (أكثر من يوم)","1 week":"أسبوع واحد","ongoing until revoked":"مستمرة حتى الإلغاء","expires at":"تنتهي في","grant authority":"منح الصلاحية","loading authority grants…":"جارٍ تحميل التفويضات…","manage locations":"إدارة المواقع","platform admin only. locations can be linked to multiple doctors.":"لمدير المنصة فقط. يمكن ربط المواقع بعدة أطباء.","location name":"اسم الموقع","add location":"إضافة موقع","bulk import locations":"استيراد مواقع بالجملة","upload an excel or csv file with columns for location name (or name) and optional address. a preview will appear before anything is added.":"ارفع ملف Excel أو CSV يحتوي أعمدة لاسم الموقع (أو الاسم) والعنوان الاختياري. ستظهر معاينة قبل إضافة أي شيء.","location list (.xlsx, .xls or .csv)":"قائمة المواقع (xlsx أو xls أو csv)","preview location import":"معاينة استيراد المواقع","loading locations…":"جارٍ تحميل المواقع…","manage classifications":"إدارة التصنيفات","platform admin only. maintain the doctor classification list.":"لمدير المنصة فقط. أدر قائمة تصنيفات الأطباء.","classification name":"اسم التصنيف","add classification":"إضافة تصنيف","loading classifications…":"جارٍ تحميل التصنيفات…","bulk import doctors":"استيراد أطباء بالجملة","platform admin only. import an excel workbook or csv using columns for doctor name, specialty, classification, location and notes.":"لمدير المنصة فقط. استورد ملف Excel أو CSV بأعمدة اسم الطبيب والاختصاص والتصنيف والموقع والملاحظات.","doctor list file (.xlsx, .xls or .csv)":"ملف قائمة الأطباء (xlsx أو xls أو csv)","import doctor list":"استيراد قائمة الأطباء","required: doctor name and location. location names must already exist in manage locations. classification is matched by name; unknown classifications are reported rather than created automatically.":"المطلوب: اسم الطبيب والموقع. يجب أن تكون أسماء المواقع موجودة مسبقاً في إدارة المواقع. يُطابَق التصنيف بالاسم؛ ويُبلَّغ عن التصنيفات غير المعروفة بدلاً من إنشائها تلقائياً.","doctor approval queue":"قائمة موافقات الأطباء","review doctors submitted by supervisors.":"راجع الأطباء المرسلين من المشرفين.","receive office stock":"استلام مخزون المكتب","record new stock received into the central office.":"سجّل المخزون الجديد المستلم في المكتب المركزي.","reference / note":"مرجع / ملاحظة","receive stock":"استلام المخزون","adjust office stock":"تعديل مخزون المكتب","use a positive number to add stock or a negative number to remove stock. a reason is required.":"استخدم رقماً موجباً لإضافة مخزون أو سالباً لإنقاصه. السبب مطلوب.","save adjustment":"حفظ التعديل","add a sample product":"إضافة منتج عينة","platform admin only. new products start with zero central stock.":"لمدير المنصة فقط. تبدأ المنتجات الجديدة بمخزون مركزي صفر.","product name":"اسم المنتج","add product":"إضافة منتج","import sample catalogue":"استيراد كتالوج العينات","import excel or csv. only the product name column is used.":"استورد Excel أو CSV. يُستخدم عمود اسم المنتج فقط.","excel / csv file":"ملف Excel / CSV","import products":"استيراد المنتجات","administrators approve or reject supervisor submissions. for approval, first create the matching auth user in supabase authentication and enter its uuid.":"يوافق المديرون على طلبات المشرفين أو يرفضونها. للموافقة، أنشئ أولاً مستخدم المصادقة المطابق في Supabase وأدخل معرّفه (UUID).","these modules retain their existing secure review workflows.":"تحتفظ هذه الأقسام بمسارات المراجعة الآمنة الحالية.","module":"قسم","this module will be enabled as its operational database workflows and permissions are implemented.":"سيتم تفعيل هذا القسم عند تنفيذ مساراته وصلاحياته التشغيلية.","optional team description":"وصف اختياري للفريق","search name, email or member code":"ابحث بالاسم أو البريد أو رمز العضو","required for members":"مطلوب للأعضاء","optional reason for this authority":"سبب اختياري لهذه الصلاحية","e.g. supplier delivery reference":"مثال: مرجع تسليم المورّد","e.g. 25 or -3":"مثال: 25 أو -3","explain the adjustment":"اشرح التعديل","e.g. team 6":"مثال: الفريق 6","select active team":"اختر الفريق النشط","select active supervisor":"اختر المشرف النشط","select a team":"اختر فريقاً","select supervisor for this team":"اختر مشرف هذا الفريق","supervisors":"المشرفون","current members":"الأعضاء الحاليون","meeting day":"يوم الاجتماع","person":"الشخص","role":"الدور","change status":"تغيير الحالة","starts":"يبدأ","expires":"ينتهي","revoke":"إلغاء","deactivate":"تعطيل","activate":"تفعيل","admin action":"إجراء المدير","submitted by":"أرسله","current account":"الحساب الحالي","no description":"بدون وصف","not set":"غير محدد","until revoked":"حتى الإلغاء","scheduled":"مجدول","expired":"منتهية","revoked":"ملغاة","no teams found.":"لم يتم العثور على فرق.","no matching profiles.":"لا توجد ملفات مطابقة.","platform admin":"مدير المنصة",
 "export excel":"تصدير Excel","print / pdf":"طباعة / PDF","preparing…":"جارٍ التحضير…","removing…":"جارٍ الإزالة…","remove photo":"إزالة الصورة","new photo — not saved yet":"صورة جديدة — لم تُحفظ بعد","no photo yet":"لا توجد صورة بعد","profile photo removed.":"تمت إزالة الصورة الشخصية.","profile photo (jpg, png or webp; resized automatically)":"الصورة الشخصية (JPG أو PNG أو WEBP؛ يتم تغيير حجمها تلقائياً)","this image could not be read. try another photo.":"تعذّرت قراءة هذه الصورة. جرّب صورة أخرى.","this image could not be processed. try another photo.":"تعذّرت معالجة هذه الصورة. جرّب صورة أخرى.","audit log":"سجل التدقيق","every sensitive change is recorded here. visible to the platform administrator only.":"تُسجَّل هنا كل التغييرات الحساسة. يظهر لمدير المنصة فقط.","action contains":"الإجراء يحتوي","apply filters":"تطبيق التصفية","all tables":"كل الجداول","loading audit log…":"جارٍ تحميل سجل التدقيق…","newer":"الأحدث","older":"الأقدم","time":"الوقت","who":"المنفّذ","table":"الجدول","changes":"التغييرات","no audit entries match these filters.":"لا توجد سجلات تدقيق مطابقة لهذه التصفية.","the spreadsheet library did not load. check your connection and try again.":"لم تُحمَّل مكتبة الجداول. تحقق من اتصالك وحاول مجدداً."});
     I18N_RX.push([/^Showing (\d+)–(\d+) of (\d+)$/,"عرض $1–$2 من $3"]);
+    Object.assign(I18N_AR,{"close":"إغلاق","this product is not available":"هذا المنتج غير متوفر","you have an approved day off on this date":"لديك إجازة معتمدة في هذا التاريخ","you have been signed out after 30 minutes of inactivity.":"تم تسجيل خروجك بعد 30 دقيقة من عدم النشاط.","collection is recorded immediately and added to your inventory.":"يُسجَّل الاستلام فوراً ويُضاف إلى مخزونك.","there is no limit based on samples you collected previously.":"لا يوجد حد بناءً على العينات التي استلمتها سابقاً.","sample catalogue":"دليل العينات","products you can collect from the office.":"المنتجات التي يمكنك استلامها من المكتب.","your low-stock samples":"عيناتك منخفضة المخزون","your inventory · 5 units or fewer":"مخزونك · 5 وحدات أو أقل","daily report submitted":"تم إرسال التقرير اليومي","daily report needs attention":"تقرير يومي يحتاج إلى مراجعة"});
+    I18N_RX.push([/^(.+) submitted the report for (\d{4}-\d{2}-\d{2})\.$/,"أرسل $1 تقرير يوم $2."],[/^(.+) submitted the report for (\d{4}-\d{2}-\d{2}): (.+)\.$/,"أرسل $1 تقرير يوم $2: $3."]);
     const AR_MAP={};Object.keys(I18N_AR).forEach(k=>AR_MAP[k.toLowerCase()]=I18N_AR[k]);
     const i18nOrig=new WeakMap();
     function getLang(){try{return localStorage.getItem("medfield_lang")==="ar"?"ar":"en";}catch(_){return "en";}}
@@ -2000,7 +2015,7 @@
     byId("printAnalyticsButton").addEventListener("click",printAnalyticsReport);
 
     let auditPage=0,auditTotal=0;const AUDIT_SIZE=50,auditTables=new Set();
-    function showAuditMessage(message,type="success"){const el=byId("auditNotice");el.textContent=message;el.className=`doctor-message show ${type}`;}
+    function showAuditMessage(message,type="success"){toast(message,type);}
     function auditFilters(q){
       const f=byId("auditFrom").value,t=byId("auditTo").value,act=byId("auditAction").value.trim(),tbl=byId("auditTable").value.trim();
       if(f)q=q.gte("created_at",`${f}T00:00:00+03:00`);if(t)q=q.lte("created_at",`${t}T23:59:59.999+03:00`);
@@ -2046,6 +2061,7 @@
     byId("auditExportButton").addEventListener("click",exportAuditExcel);
 
     async function restoreSession() {
+      try { const note = sessionStorage.getItem("medfield_signin_message"); if (note) { sessionStorage.removeItem("medfield_signin_message"); showError(note); } } catch (_) {}
       if (!window.supabase || SUPABASE_URL.includes("PASTE_") || SUPABASE_ANON_KEY.includes("PASTE_")) return;
       supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
       const { data: { session } } = await supabaseClient.auth.getSession();
@@ -2053,7 +2069,9 @@
         try { await loadProfile(session.user); resetInactivityTimer(); }
         catch (error) { const cached = readCachedProfile(session.user.id); if (cached && isNetworkError(error)) { showApp(cached); resetInactivityTimer(); } else { showLogin(); showError(error.message); } }
       }
-      supabaseClient.auth.onAuthStateChange((_event, session) => {
+      supabaseClient.auth.onAuthStateChange((event, session) => {
+        // Signed out elsewhere, or another account signed in on this device: start from a clean page.
+        if (currentProfile && (event === "SIGNED_OUT" || (session?.user && session.user.id !== currentProfile.id))) { if (!endingSession) endSession(); return; }
         if (!session) { clearTimeout(inactivityTimer); showLogin(); }
       });
     }
