@@ -88,6 +88,20 @@
       [dir=rtl] .admin-table td{text-align:start}
       #addVisitBar{position:sticky;bottom:0;z-index:20;background:var(--card);margin:6px -2px 0;padding:10px 2px 12px;border-top:1px solid var(--line)}#addVisitButton{width:100%}
     }
+    .subnav{display:none;margin:-2px 0 6px;padding-inline-start:12px;gap:2px}.subnav.open{display:grid}
+    .navitem.hidden+.subnav{display:none!important}
+    .subitem{border:0;background:transparent;color:#9fb2c4;text-align:start;padding:7px 12px 7px 14px;border-radius:8px;cursor:pointer;font-size:13px;border-inline-start:2px solid #294158;border-start-start-radius:0;border-end-start-radius:0}
+    .subitem:hover{color:#fff;background:#1d3650}.subitem.active{color:#fff;border-inline-start-color:#19a79a;background:#1d3650;font-weight:600}.subitem.hidden{display:none}
+    .subhide{display:none!important}
+    .chips{display:flex;flex-wrap:wrap;gap:8px}.chip{display:inline-flex;align-items:center;gap:6px;background:var(--tealbg);color:var(--tealfg);border-radius:30px;padding:5px 6px 5px 12px;font-size:13px;font-weight:600}
+    .chip-x{border:0;background:rgba(0,0,0,.08);color:inherit;width:22px;height:22px;border-radius:50%;cursor:pointer;line-height:1;font-size:12px;padding:0}.chip-x:hover{background:var(--badbg);color:var(--badfg)}
+    .task-item{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;background:var(--card)}.task-item.is-done{opacity:.78}
+    .task-main{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.task-text{margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--soft);font-size:13px}
+    .task-item details summary{cursor:pointer;font-size:13px;color:var(--soft)}
+    .gift-pill{border:1px solid var(--okbd);background:var(--okbg);color:var(--okfg);border-radius:30px;padding:4px 10px;font-size:12px;font-weight:700;cursor:pointer}
+    .metric-note{overflow-wrap:anywhere}
+    .page-sub .doctor-grid,.page-sub .admin-grid{grid-template-columns:1fr}
+    @media(max-width:680px){.subitem{padding:11px 12px}}
     #toastHost{position:fixed;bottom:16px;inset-inline-end:16px;z-index:100;display:flex;flex-direction:column;gap:8px;width:min(380px,calc(100vw - 32px));pointer-events:none}.toast{display:flex;gap:10px;align-items:flex-start;padding:11px 13px;border-radius:10px;font-size:13px;line-height:1.45;box-shadow:0 6px 22px rgba(20,40,60,.18);pointer-events:auto;overflow-wrap:anywhere}.toast span{flex:1;min-width:0}.toast button{border:0;background:none;color:inherit;font-size:18px;line-height:1;cursor:pointer;padding:0 2px}.toast.success{background:var(--okbg);color:var(--okfg);border:1px solid var(--okbd)}.toast.error{background:var(--badbg);color:var(--badfg);border:1px solid var(--badbd)}.toast.warning{background:var(--warnbg);color:var(--warnfg);border:1px solid var(--warnbd)}@media print{#toastHost{display:none}}
   .loc-boxes{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;max-height:260px;overflow:auto;padding:8px;border:1px solid var(--bd);border-radius:10px}#memLocForm{margin-top:18px}.loc-opt{display:flex;gap:8px;align-items:center;font-weight:400;margin:0}.loc-opt input{width:auto;margin:0}
     .period-ctl{display:contents}.rv-back{position:fixed;inset:0;background:rgba(15,23,42,.5);display:flex;align-items:center;justify-content:center;z-index:60;padding:12px}.rv-card{background:var(--card);color:var(--ink);max-width:920px;width:100%;max-height:90vh;overflow:auto;border-radius:14px;padding:18px}.rv-back.hidden{display:none}.person-photo{width:72px;height:72px;border-radius:50%;object-fit:cover;margin-bottom:10px}.person-row{display:flex;gap:8px;flex-wrap:wrap}
@@ -129,6 +143,8 @@
         <button class="navitem" data-page="coverage"><span class="ico">◎</span>Coverage</button>
         <button class="navitem" data-page="visits"><span class="ico">⌖</span>Visits & reports</button>
         <button class="navitem" data-page="dayoff"><span class="ico">◷</span>Day-off management</button>
+        <button class="navitem" data-page="tasks"><span class="ico">☑</span>Tasks <span class="status-tag pending navbadge hidden" style="margin-inline-start:auto">0</span></button>
+        <button class="navitem" data-page="gifts"><span class="ico">✦</span>Gifts <span class="status-tag pending navbadge hidden" style="margin-inline-start:auto">0</span></button>
         <button class="navitem" data-page="inventory"><span class="ico">▤</span>Inventory</button>
         <button class="navitem" data-page="approvals"><span class="ico">✓</span>Approvals</button>
         <button class="navitem hidden" data-page="audit"><span class="ico">≡</span>Audit log</button>
@@ -177,7 +193,7 @@
               <div class="admin-stat"><small>Active members</small><strong id="statMembers">—</strong></div>
             </div>
             <div class="admin-grid">
-              <section class="admin-card">
+              <section class="admin-card" data-sub="dir">
                 <h2>Create a team</h2><p class="hint">Add a team to the Medfield organization.</p>
                 <form id="createTeamForm" class="admin-form">
                   <div><label for="newTeamName">Team name *</label><input id="newTeamName" required maxlength="100" placeholder="e.g. Team 6"></div>
@@ -186,7 +202,7 @@
                   <div class="wide"><button class="action-btn" type="submit">Create team</button></div>
                 </form>
               </section>
-              <section class="admin-card">
+              <section class="admin-card" data-sub="dir">
                 <h2>Edit a team</h2><p class="hint">Update its name, description or normal meeting day.</p>
                 <form id="editTeamForm" class="admin-form">
                   <div class="wide"><label for="editTeamSelect">Select team</label><select id="editTeamSelect" required><option value="">Loading teams…</option></select></div>
@@ -196,7 +212,7 @@
                   <div class="wide"><button class="action-btn" type="submit">Save team changes</button></div>
                 </form>
               </section>
-              <section class="admin-card">
+              <section class="admin-card" data-sub="sup">
                 <h2>Assign a supervisor</h2><p class="hint">A supervisor can be assigned to more than one team.</p>
                 <form id="assignSupervisorForm" class="admin-form">
                   <div><label for="supervisorSelect">Active supervisor *</label><select id="supervisorSelect" required><option value="">Select supervisor</option></select></div>
@@ -206,7 +222,7 @@
                 <div class="sectionhead" style="margin:18px 0 9px"><h2 style="font-size:13px">Current supervisor assignments</h2></div>
                 <div id="supervisorAssignments" class="admin-table-wrap"><div class="admin-empty">Loading assignments…</div></div>
               </section>
-              <section class="admin-card">
+              <section class="admin-card" data-sub="people">
                 <h2>Assign or transfer a member</h2><p class="hint">Each member has one current team and one personally responsible supervisor.</p>
                 <form id="assignMemberForm" class="admin-form">
                   <div class="wide"><label for="memberSelect">Active member *</label><select id="memberSelect" required><option value="">Select member</option></select></div>
@@ -217,15 +233,15 @@
                 <div class="admin-note" style="margin-top:13px">Changing a member’s assignment keeps the previous assignment in the database as history. The selected supervisor must already be actively assigned to the selected team.</div>
               </section>
             </div>
-            <section class="admin-card">
+            <section class="admin-card" data-sub="dir">
               <div class="admin-toolbar"><div><h2>Teams directory</h2><p class="hint" style="margin:4px 0 0">Activate or deactivate teams. A team with current members cannot be deactivated.</p></div><button id="refreshOrgButton" class="action-btn secondary" type="button">Refresh data</button></div>
               <div id="teamsTable" class="admin-table-wrap"><div class="admin-empty">Loading teams…</div></div>
             </section>
-            <section class="admin-card">
+            <section class="admin-card" data-sub="people">
               <div class="admin-toolbar"><div><h2>People & account status</h2><p class="hint" style="margin:4px 0 0">Manage existing Medfield profiles. Status changes are recorded in the audit log.</p></div><input id="peopleSearch" type="search" placeholder="Search name, email or member code"></div>
               <div id="peopleTable" class="admin-table-wrap"><div class="admin-empty">Loading people…</div></div>
             </section>
-            <section class="admin-card">
+            <section class="admin-card" data-sub="people">
               <h2>Create a Medfield profile</h2><p class="hint">The Supabase Auth user must exist before its Medfield profile can be created.</p>
               <div class="admin-note"><strong>Important:</strong> This form creates the Medfield profile only. First create the user in Supabase Dashboard → Authentication → Users → Add user. Then copy that user’s UUID here. This avoids exposing a privileged service-role key in the browser. Secure in-app Auth user creation will require a server-side Edge Function in a later step.</div>
               <form id="createProfileForm" class="admin-form" style="margin-top:13px">
@@ -237,7 +253,7 @@
                 <div class="wide"><button class="action-btn" type="submit">Create Medfield profile</button></div>
               </form>
             </section>
-            <section class="admin-card">
+            <section class="admin-card" data-sub="sup">
               <h2>Delegated supervisor authority</h2>
               <p class="hint">Grant a supervisor temporary or ongoing permission to change their team's weekly meeting schedule. Expired and revoked grants stop working automatically.</p>
               <form id="grantPermissionForm" class="admin-form">
@@ -254,14 +270,14 @@
         </div>
         <div id="doctorsManagementPage" class="hidden">
           <div class="doctor-wrap">
-            <div class="doctor-stats">
+            <div class="doctor-stats" data-sub="browse">
               <div class="doctor-stat"><small>Active doctors</small><strong id="doctorStatActive">—</strong></div>
               <div class="doctor-stat"><small>Pending approval</small><strong id="doctorStatPending">—</strong></div>
               <div class="doctor-stat"><small>Locations</small><strong id="doctorStatLocations">—</strong></div>
               <div class="doctor-stat"><small>Member locations</small><strong id="doctorStatAssignments">—</strong></div>
             </div>
             <div class="doctor-grid">
-              <section class="doctor-card" id="doctorCreateCard">
+              <section class="doctor-card" id="doctorCreateCard" data-sub="add">
                 <h2>Add a doctor</h2><p class="hint" id="doctorCreateHint">Submit a doctor for approval.</p>
                 <form id="doctorCreateForm" class="doctor-form">
                   <div class="wide"><label for="doctorName">Doctor full name *</label><input id="doctorName" required maxlength="180" placeholder="Doctor name"></div>
@@ -273,20 +289,20 @@
                 </form>
                 <div class="doctor-note" id="doctorApprovalNote">Supervisor submissions remain pending until approved by a Platform Administrator.</div>
               </section>
-              <section class="doctor-card" id="doctorAssignCard">
+              <section class="doctor-card" id="doctorAssignCard" data-sub="assign">
                 <h2>Assign locations</h2><p class="hint">The Platform Admin gives locations to supervisors. Each supervisor assigns some of them to team members. A member sees the doctors of the locations assigned to them.</p>
                 <form id="supLocForm" class="doctor-form hidden">
                   <div class="wide"><label for="supLocSupervisor">Supervisor *</label><select id="supLocSupervisor" required></select></div>
-                  <div class="wide"><label>Locations of this supervisor</label><div id="supLocBoxes" class="loc-boxes"></div></div>
+                  <div class="wide"><label>Current locations</label><div id="supLocCurrent" class="chips"></div></div><div class="wide"><label>Locations of this supervisor</label><div id="supLocBoxes" class="loc-boxes"></div></div>
                   <div class="wide"><button class="action-btn" type="submit">Save supervisor locations</button></div>
                 </form>
                 <form id="memLocForm" class="doctor-form">
                   <div class="wide"><label for="memLocMember">Member *</label><select id="memLocMember" required></select></div>
-                  <div class="wide"><label>Locations of this member</label><div id="memLocBoxes" class="loc-boxes"></div></div>
+                  <div class="wide"><label>Current locations</label><div id="memLocCurrent" class="chips"></div></div><div class="wide"><label>Locations of this member</label><div id="memLocBoxes" class="loc-boxes"></div></div>
                   <div class="wide"><button class="action-btn" type="submit">Save member locations</button></div>
                 </form>
               </section>
-              <section class="doctor-card" id="doctorLocationCard">
+              <section class="doctor-card" id="doctorLocationCard" data-sub="locations">
                 <h2>Manage locations</h2><p class="hint">Platform Admin only. Locations can be linked to multiple doctors.</p>
                 <form id="locationCreateForm" class="doctor-form">
                   <div><label for="newLocationName">Location name *</label><input id="newLocationName" required maxlength="160"></div>
@@ -302,7 +318,7 @@
                 </div>
                 <div id="locationsList" class="doctor-note">Loading locations…</div>
               </section>
-              <section class="doctor-card" id="doctorClassificationCard">
+              <section class="doctor-card" id="doctorClassificationCard" data-sub="classes">
                 <h2>Manage classifications</h2><p class="hint">Platform Admin only. Maintain the doctor classification list.</p>
                 <form id="classificationCreateForm" class="doctor-form">
                   <div class="wide"><label for="newClassificationName">Classification name *</label><input id="newClassificationName" required maxlength="120"></div>
@@ -311,7 +327,7 @@
                 <div id="classificationsList" class="doctor-note">Loading classifications…</div>
               </section>
             </div>
-            <section class="doctor-card" id="doctorImportCard">
+            <section class="doctor-card" id="doctorImportCard" data-sub="import">
               <h2>Bulk import doctors</h2><p class="hint">Platform Admin only. Import an Excel workbook or CSV using columns for doctor name, specialty, classification, location and notes.</p>
               <form id="doctorImportForm" class="doctor-form">
                 <div class="wide"><label for="doctorImportFile">Doctor list file (.xlsx, .xls or .csv) *</label><input id="doctorImportFile" type="file" accept=".xlsx,.xls,.csv" required></div>
@@ -320,11 +336,11 @@
               <div class="doctor-note">Required: Doctor Name and Location. Location names must already exist in Manage Locations. Classification is matched by name; unknown classifications are reported rather than created automatically.</div>
               <div id="doctorImportResult" class="doctor-note hidden"></div>
             </section>
-            <section class="doctor-card" id="doctorApprovalCard">
+            <section class="doctor-card" id="doctorApprovalCard" data-sub="pending">
               <div class="doctor-toolbar"><div><h2>Doctor approval queue</h2><p class="hint" style="margin:4px 0 0">Review doctors submitted by supervisors.</p></div><span class="status-tag pending">Platform Admin</span></div>
               <div id="doctorPendingTable" class="admin-table-wrap"><div class="admin-empty">Loading…</div></div>
             </section>
-            <section class="doctor-card" id="doctorBrowseCard">
+            <section class="doctor-card" id="doctorBrowseCard" data-sub="browse">
               <div class="doctor-toolbar"><div><h2>Doctors</h2><p class="hint" style="margin:4px 0 0">Search by name or specialty. Pick a location to narrow the list.</p></div></div>
               <div class="doctor-form">
                 <div id="browseTeamField" class="hidden"><label for="browseTeam">Team</label><select id="browseTeam"></select></div>
@@ -335,11 +351,11 @@
               <div id="browseTable" class="admin-table-wrap"><div class="admin-empty">Loading doctors…</div></div>
               <div class="doctor-toolbar" id="browsePager"><span id="browseRange"></span><span><button type="button" class="action-btn secondary" id="browsePrev">Previous</button> <button type="button" class="action-btn secondary" id="browseNext">Next</button></span></div>
             </section>
-            <section class="doctor-card" id="doctorDirectoryCard">
+            <section class="doctor-card" id="doctorDirectoryCard" data-sub="directory">
               <div class="doctor-toolbar"><div><h2>All doctors (administration)</h2><p class="hint" style="margin:4px 0 0">Approved doctors and their locations.</p></div><input id="doctorSearch" type="search" placeholder="Search doctor, specialty or location"></div>
               <div id="doctorDirectoryTable" class="admin-table-wrap"><div class="admin-empty">Loading doctors…</div></div>
             </section>
-            <section class="doctor-card" id="doctorAssignmentsCard">
+            <section class="doctor-card" id="doctorAssignmentsCard" data-sub="history">
               <div class="doctor-toolbar"><div><h2>Location assignment history</h2><p class="hint" style="margin:4px 0 0">Current and previously removed assignments are shown here.</p></div></div>
               <div id="doctorAssignmentsTable" class="admin-table-wrap"><div class="admin-empty">Loading assignments…</div></div>
             </section>
@@ -353,7 +369,7 @@
               <div class="doctor-stat"><small id="invStatMemberLabel">Your inventory units</small><strong id="invStatMember">—</strong></div>
               <div class="doctor-stat"><small id="invStatLowLabel">Low-stock products</small><strong id="invStatLow">—</strong></div>
             </div>
-            <section class="doctor-card" id="memberCollectionCard">
+            <section class="doctor-card" id="memberCollectionCard" data-sub="mine">
               <h2>Collect samples from office</h2><p class="hint">Collection is recorded immediately and added to your inventory.</p>
               <form id="memberCollectionForm" class="doctor-form">
                 <div><label for="collectProduct">Sample product *</label><select id="collectProduct" required><option value="">Select product</option></select></div>
@@ -363,7 +379,7 @@
               <div class="doctor-note">There is no limit based on samples you collected previously.</div>
             </section>
             <div class="doctor-grid" id="adminInventoryControls">
-              <section class="doctor-card">
+              <section class="doctor-card" data-sub="stock">
                 <h2>Receive office stock</h2><p class="hint">Record new stock received into the central office.</p>
                 <form id="stockReceiveForm" class="doctor-form">
                   <div class="wide"><label for="receiveProduct">Product *</label><select id="receiveProduct" required><option value="">Select product</option></select></div>
@@ -372,7 +388,7 @@
                   <div class="wide"><button class="action-btn" type="submit">Receive stock</button></div>
                 </form>
               </section>
-              <section class="doctor-card">
+              <section class="doctor-card" data-sub="stock">
                 <h2>Adjust office stock</h2><p class="hint">Use a positive number to add stock or a negative number to remove stock. A reason is required.</p>
                 <form id="stockAdjustForm" class="doctor-form">
                   <div class="wide"><label for="adjustProduct">Product *</label><select id="adjustProduct" required><option value="">Select product</option></select></div>
@@ -381,25 +397,25 @@
                   <div class="wide"><button class="action-btn" type="submit">Save adjustment</button></div>
                 </form>
               </section>
-              <section class="doctor-card">
+              <section class="doctor-card" data-sub="products">
                 <h2>Add a sample product</h2><p class="hint">Platform Admin only. New products start with zero central stock.</p>
                 <form id="sampleProductForm" class="doctor-form"><div class="wide"><label for="newSampleName">Product name *</label><input id="newSampleName" required maxlength="180"></div><div class="wide"><button class="action-btn" type="submit">Add product</button></div></form>
               </section>
-              <section class="doctor-card">
+              <section class="doctor-card" data-sub="products">
                 <h2>Import sample catalogue</h2><p class="hint">Import Excel or CSV. Only the product name column is used.</p>
                 <form id="sampleImportForm" class="doctor-form"><div class="wide"><label for="sampleImportFile">Excel / CSV file *</label><input id="sampleImportFile" type="file" accept=".xlsx,.xls,.csv" required></div><div class="wide"><button class="action-btn" type="submit" id="sampleImportButton">Import products</button></div></form>
                 <div id="sampleImportResult" class="doctor-note hidden"></div>
               </section>
             </div>
-            <section class="doctor-card">
+            <section class="doctor-card" data-sub="stock">
               <div class="doctor-toolbar"><div><h2 id="catalogueTitle">Sample catalogue & stock</h2><p class="hint" id="catalogueHint" style="margin:4px 0 0">Live product balances. Platform Admin can also set minimum stock thresholds.</p></div><input id="sampleSearch" type="search" placeholder="Search sample products"></div>
               <div id="sampleCatalogueTable" class="admin-table-wrap"><div class="admin-empty">Loading sample catalogue…</div></div>
             </section>
-            <section class="doctor-card" id="memberInventoryCard">
+            <section class="doctor-card" id="memberInventoryCard" data-sub="mine">
               <div class="doctor-toolbar"><div><h2>My sample inventory</h2><p class="hint" style="margin:4px 0 0">Your current balance is calculated from the permanent inventory ledger.</p></div></div>
               <div id="memberInventoryTable" class="admin-table-wrap"><div class="admin-empty">Loading inventory…</div></div>
             </section>
-            <section class="doctor-card" id="inventoryHistoryCard">
+            <section class="doctor-card" id="inventoryHistoryCard" data-sub="history">
               <div class="doctor-toolbar"><div><h2>Inventory transaction history</h2><p class="hint" style="margin:4px 0 0">Complete transaction history visible to your account, ordered newest first.</p></div></div>
               <div id="inventoryHistoryTable" class="admin-table-wrap"><div class="admin-empty">Loading transactions…</div></div>
             </section>
@@ -414,7 +430,7 @@
               <div class="doctor-stat"><small>Doctor visits</small><strong id="visitDoctorCount">—</strong></div>
               <div class="doctor-stat"><small>Pharmacy visits</small><strong id="visitPharmacyCount">—</strong></div>
             </div>
-            <section class="doctor-card" id="memberVisitEntryCard">
+            <section class="doctor-card" id="memberVisitEntryCard" data-sub="report">
               <div class="doctor-toolbar"><div><h2>Daily field report</h2><p class="hint" style="margin:4px 0 0">Record doctor and pharmacy visits. Pharmacy visits are additional and do not count toward the 12-doctor target.</p></div></div>
               <div class="doctor-form" style="margin-bottom:14px">
                 <div><label for="visitReportDate">Visit date</label><input id="visitReportDate" type="date"></div>
@@ -436,7 +452,7 @@
               <div class="sectionhead" style="margin-top:22px"><h2>Visits in this report</h2><button class="action-btn" type="button" id="submitVisitReportButton" disabled>Submit daily report</button></div>
               <div id="dailyVisitRows" class="admin-table-wrap"><div class="admin-empty">Open a daily report to view visits.</div></div>
             </section>
-            <section class="doctor-card" id="memberExceptionsCard">
+            <section class="doctor-card" id="memberExceptionsCard" data-sub="attend">
               <h2>Attendance & day exceptions</h2>
               <p class="hint">Submit an Admin Day or Double Visit record. Your supervisor must review it.</p>
               <form id="dayExceptionForm" class="doctor-form">
@@ -456,7 +472,7 @@
               </form>
               <div id="memberExceptionHistory" class="admin-table-wrap" style="margin-top:14px"><div class="admin-empty">Your exception and late-entry requests will appear here.</div></div>
             </section>
-            <section class="doctor-card" id="supervisorReportsCard">
+            <section class="doctor-card" id="supervisorReportsCard" data-sub="team">
               <div class="doctor-toolbar"><div><h2>Team daily reports</h2><p class="hint" style="margin:4px 0 0">Review submitted reports for members within your supervision scope.</p></div><button class="action-btn secondary" type="button" id="refreshVisitReportsButton">Refresh</button></div>
               <div class="doctor-form" style="margin-top:12px"><div id="svTeamField" class="hidden"><label for="svTeam">Team</label><select id="svTeam"></select></div><div><label for="svMember">Member</label><select id="svMember"></select></div><div id="visitsPeriod"></div></div>
               <p class="hint" id="svRange"></p>
@@ -525,11 +541,11 @@
           </section>
         </div>
         <div id="scheduleManagementPage" class="hidden">
-          <section class="stage8-panel">
+          <section class="stage8-panel" data-sub="meetings">
             <h2>Upcoming meetings</h2><p class="hint">Times are Damascus time.</p>
             <div id="upcomingMeetings"><div class="admin-empty">Loading…</div></div>
           </section>
-          <section class="stage8-panel section hidden" id="meetingChangeCard">
+          <section class="stage8-panel section hidden" id="meetingChangeCard" data-sub="meetings">
             <h2>Change the upcoming meeting</h2><p class="hint">This changes one meeting only. After it takes place, the normal schedule returns. The team is notified.</p>
             <form id="meetingChangeForm" class="admin-form">
               <div><label for="meetingChangeTeam">Team *</label><select id="meetingChangeTeam" required></select></div>
@@ -539,7 +555,7 @@
               <div class="wide admin-actions"><button class="action-btn" type="submit">Save this change</button><button class="action-btn secondary hidden" type="button" id="meetingResetButton">Return to normal date</button></div>
             </form>
           </section>
-          <section class="stage8-panel section hidden" id="meetingTimeCard">
+          <section class="stage8-panel section hidden" id="meetingTimeCard" data-sub="meetings">
             <h2>Normal meeting time</h2><p class="hint">Used every week, together with the normal meeting day.</p>
             <form id="meetingTimeForm" class="admin-form">
               <div><label for="meetingTimeTeam">Team *</label><select id="meetingTimeTeam" required></select></div>
@@ -547,7 +563,7 @@
               <div class="wide"><button class="action-btn" type="submit">Save normal time</button></div>
             </form>
           </section>
-          <section class="stage8-panel section">
+          <section class="stage8-panel section" data-sub="weekly">
             <h2>Weekly team meeting schedule</h2>
             <p class="hint">Friday is the weekly holiday and cannot be selected. A schedule change takes effect from the selected date. Supervisors need an active delegated authority grant.</p>
             <div id="schedulePermissionNote" class="admin-note" style="margin-bottom:14px"></div>
@@ -559,11 +575,11 @@
               <div class="wide"><button id="saveScheduleButton" class="action-btn" type="submit">Save weekly schedule</button></div>
             </form>
           </section>
-          <section class="stage8-panel section">
+          <section class="stage8-panel section" data-sub="weekly">
             <div class="admin-toolbar"><div><h2>Schedule history</h2><p class="hint" style="margin:4px 0 0">Effective dates and temporary meeting-day changes visible to your account.</p></div><button id="refreshScheduleButton" class="action-btn secondary" type="button">Refresh</button></div>
             <div id="scheduleHistoryTable" class="admin-table-wrap"><div class="admin-empty">Loading schedule…</div></div>
           </section>
-          <section class="stage8-panel section">
+          <section class="stage8-panel section" data-sub="leave">
             <div class="admin-toolbar"><div><h2>Approved upcoming days off</h2><p class="hint" style="margin:4px 0 0">Approved absences for you and the teams in your access scope. Private request reasons are not shown here.</p></div><button id="refreshApprovedDaysButton" class="action-btn secondary" type="button">Refresh</button></div>
             <div id="approvedDaysScheduleTable" class="admin-table-wrap"><div class="admin-empty">Loading approved days off…</div></div>
           </section>
@@ -640,6 +656,64 @@
             </div>
           </section>
         </div>
+        <div id="tasksManagementPage" class="hidden">
+          <div class="doctor-wrap">
+            <section class="doctor-card" id="taskMineCard" data-sub="mine">
+              <div class="doctor-toolbar"><div><h2>My tasks</h2><p class="hint" style="margin:4px 0 0">Tasks assigned to you. Mark them done when they are finished.</p></div>
+                <select id="taskMineFilter" class="inline-select" aria-label="Show"><option value="open">Open</option><option value="done">Done</option><option value="all">All</option></select></div>
+              <div id="taskMineList"><div class="admin-empty">Loading tasks…</div></div>
+            </section>
+            <section class="doctor-card hidden" id="taskAssignCard" data-sub="assign">
+              <h2>Assign a task</h2><p class="hint" id="taskAssignHint">People you choose are notified and can mark the task as done.</p>
+              <form id="taskForm" class="doctor-form">
+                <div class="wide"><label for="taskTitle">Task title *</label><input id="taskTitle" required maxlength="160" placeholder="What needs to be done?"></div>
+                <div class="wide"><label for="taskDescription">Details</label><textarea id="taskDescription" maxlength="2000" placeholder="Optional instructions"></textarea></div>
+                <div><label for="taskDue">Due date</label><input id="taskDue" type="date"></div>
+                <div id="taskAudienceField" class="hidden"><label for="taskAudience">Send to</label><select id="taskAudience"><option value="members">Members only</option><option value="supervisors">Supervisors only</option><option value="both">Supervisors and members</option></select></div>
+                <div id="taskAdminTargets" class="wide hidden"><label>Teams</label>
+                  <div class="admin-actions" style="margin-top:0"><label class="loc-opt"><input type="radio" name="taskTeamMode" value="all" checked> <span>All teams</span></label><label class="loc-opt"><input type="radio" name="taskTeamMode" value="selected"> <span>Selected teams</span></label></div>
+                  <div id="taskTeamBoxes" class="loc-boxes hidden" style="margin-top:8px"></div></div>
+                <div id="taskSupTargets" class="wide hidden"><label>Who should do it?</label>
+                  <div class="admin-actions" style="margin-top:0"><label class="loc-opt"><input type="radio" name="taskMemberMode" value="team" checked> <span>My whole team</span></label><label class="loc-opt"><input type="radio" name="taskMemberMode" value="members"> <span>Selected members</span></label></div>
+                  <div id="taskMemberBoxes" class="loc-boxes hidden" style="margin-top:8px"></div></div>
+                <div class="wide"><button class="action-btn" type="submit" id="taskSubmit">Assign task</button></div>
+              </form>
+            </section>
+            <section class="doctor-card hidden" id="taskSentCard" data-sub="sent">
+              <div class="doctor-toolbar"><div><h2>Assigned tasks</h2><p class="hint" style="margin:4px 0 0">Follow progress and see who has finished.</p></div></div>
+              <div id="taskSentList"><div class="admin-empty">Loading tasks…</div></div>
+            </section>
+          </div>
+        </div>
+        <div id="giftsManagementPage" class="hidden">
+          <div class="doctor-wrap">
+            <section class="doctor-card hidden" id="giftRequestCard" data-sub="request">
+              <h2>Request a gift</h2><p class="hint">Your supervisor reviews the request first, then the administrator decides. You are notified at every step.</p>
+              <form id="giftForm" class="doctor-form">
+                <div><label for="giftLocation">Location *</label><select id="giftLocation" required><option value="">Select a location</option></select></div>
+                <div><label for="giftDoctor">Doctor *</label><select id="giftDoctor" required><option value="">Select a location first</option></select></div>
+                <div class="wide"><label for="giftDescription">Describe the gift *</label><textarea id="giftDescription" required minlength="3" maxlength="1000" placeholder="What is the gift?"></textarea></div>
+                <div><label for="giftPrice">Estimated price *</label><input id="giftPrice" type="number" min="0" step="0.01" inputmode="decimal" required placeholder="0"></div>
+                <div><label>Who will buy it? *</label>
+                  <div class="admin-actions" style="margin-top:0;flex-direction:column;align-items:flex-start"><label class="loc-opt"><input type="radio" name="giftBuyer" value="member" checked> <span>Me, I will buy it</span></label><label class="loc-opt"><input type="radio" name="giftBuyer" value="office"> <span>I need it ready at the office</span></label></div></div>
+                <div class="wide"><button class="action-btn" type="submit" id="giftSubmit">Send request</button></div>
+              </form>
+            </section>
+            <section class="doctor-card hidden" id="giftMineCard" data-sub="mine">
+              <div class="doctor-toolbar"><div><h2>My requests</h2><p class="hint" style="margin:4px 0 0">Follow each request from your supervisor to the administrator.</p></div></div>
+              <div id="giftMineList"><div class="admin-empty">Loading requests…</div></div>
+            </section>
+            <section class="doctor-card hidden" id="giftReviewCard" data-sub="review">
+              <div class="doctor-toolbar"><div><h2>Requests to review</h2><p class="hint" style="margin:4px 0 0" id="giftReviewHint">Requests waiting for your decision.</p></div></div>
+              <div id="giftReviewList"><div class="admin-empty">Loading requests…</div></div>
+            </section>
+            <section class="doctor-card hidden" id="giftAllCard" data-sub="all">
+              <div class="doctor-toolbar"><div><h2>All requests</h2><p class="hint" style="margin:4px 0 0">The latest 200 requests in your scope.</p></div>
+                <select id="giftAllFilter" class="inline-select" aria-label="Show"><option value="all">All</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select></div>
+              <div id="giftAllTable" class="admin-table-wrap"><div class="admin-empty">Loading requests…</div></div>
+            </section>
+          </div>
+        </div>
         <div id="auditManagementPage" class="hidden">
           <section class="stage8-panel">
             <h2>Audit log</h2><p class="hint">Every sensitive change is recorded here. Visible to the Platform Administrator only.</p>
@@ -687,6 +761,7 @@
     }
     function showApp(profile) {
       currentProfile = profile;
+      setupTasksGiftsRoles();
       const suspendedReadOnly = profile.role === "member" && profile.status === "suspended";
       document.querySelector('[data-page="teams"]').classList.toggle("hidden", profile.role !== "platform_admin" || suspendedReadOnly);
       document.querySelector('[data-page="approvals"]').classList.toggle("hidden", profile.role === "member" || suspendedReadOnly);
@@ -808,7 +883,7 @@
       const button = event.target.closest("button[data-page]");
       if (!button) return;
       document.querySelectorAll(".navitem").forEach(item => item.classList.toggle("active", item === button));
-      const labels = {overview:"Overview",teams:"Teams & people",schedule:"Team schedule",profile:"My profile",history:"My history",doctors:"Doctors",coverage:"Coverage",visits:"Visits & reports",dayoff:"Day-off management",inventory:"Inventory",approvals:"Approvals",reports:"Analytics",notifications:"Notifications",audit:"Audit log"};
+      const labels = {overview:"Overview",teams:"Teams & people",schedule:"Team schedule",profile:"My profile",history:"My history",doctors:"Doctors",coverage:"Coverage",visits:"Visits & reports",dayoff:"Day-off management",inventory:"Inventory",approvals:"Approvals",reports:"Analytics",notifications:"Notifications",audit:"Audit log",tasks:"Tasks",gifts:"Gifts"};
       const page = button.dataset.page;
       if (currentProfile?.status === "suspended" && page !== "history") return;
       const label = labels[page];
@@ -828,6 +903,8 @@
       const canOpenApprovals = page === "approvals";
       const canOpenAudit = page === "audit" && currentProfile?.role === "platform_admin";
       const canOpenCoverage = page === "coverage";
+      const canOpenTasks = page === "tasks";
+      const canOpenGifts = page === "gifts";
       document.getElementById("teamsManagementPage").classList.toggle("hidden", !canManageTeams);
       document.getElementById("doctorsManagementPage").classList.toggle("hidden", !canOpenDoctors);
       document.getElementById("inventoryManagementPage").classList.toggle("hidden", !canOpenInventory);
@@ -841,7 +918,9 @@
       document.getElementById("approvalsManagementPage").classList.toggle("hidden", !canOpenApprovals);
       document.getElementById("auditManagementPage").classList.toggle("hidden", !canOpenAudit);
       document.getElementById("coverageManagementPage").classList.toggle("hidden", !canOpenCoverage);
-      document.getElementById("modulePage").classList.toggle("hidden", page === "overview" || page === "history" || canManageTeams || canOpenDoctors || canOpenInventory || canOpenVisits || canOpenDayOff || canOpenAnalytics || canOpenNotifications || canOpenSchedule || canOpenProfile || canOpenApprovals || canOpenAudit || canOpenCoverage);
+      document.getElementById("tasksManagementPage").classList.toggle("hidden", !canOpenTasks);
+      document.getElementById("giftsManagementPage").classList.toggle("hidden", !canOpenGifts);
+      document.getElementById("modulePage").classList.toggle("hidden", page === "overview" || page === "history" || canManageTeams || canOpenDoctors || canOpenInventory || canOpenVisits || canOpenDayOff || canOpenAnalytics || canOpenNotifications || canOpenSchedule || canOpenProfile || canOpenApprovals || canOpenAudit || canOpenCoverage || canOpenTasks || canOpenGifts);
       if (canOpenDayOff) loadDayOffPage().catch(err => showDayOffMessage(err.message,"error"));
       if (canOpenAnalytics) loadAnalytics().catch(err => showAnalyticsMessage(err.message,"error"));
       if (canOpenNotifications) loadNotifications().catch(err => showNotificationMessage(err.message,"error"));
@@ -851,6 +930,8 @@
       if (canOpenApprovals) loadApprovalsPage().catch(err => showApprovalsMessage(err.message,"error"));
       if (canOpenAudit) loadAuditLog(0).catch(err => showAuditMessage(err.message,"error"));
       if (canOpenCoverage) loadCoverage().catch(err => toast(err.message,"error"));
+      if (canOpenTasks) loadTasksData().catch(err => toast(err.message,"error"));
+      if (canOpenGifts) loadGiftsData().catch(err => toast(err.message,"error"));
       document.getElementById("moduleHeading").textContent = label;
       if (page === "teams" && currentProfile?.role === "platform_admin") { await loadOrganizationData(); }
       if (page === "doctors") { await loadDoctorsData(); }
@@ -1148,8 +1229,12 @@
       byId("locationsList").innerHTML=locLines||"No locations have been added yet.";
       const clsLines=doctorData.classifications.map(c=>`${escapeHtml(c.name)} <span class="status-tag ${c.is_active?"active":"inactive"}">${c.is_active?"Active":"Inactive"}</span>`).join("<br>");
       byId("classificationsList").innerHTML=clsLines||"No classifications have been added yet.";
-      renderDoctorPending();renderDoctorDirectory();renderDoctorAssignments();
-      renderLocationAssign();setupBrowse();
+      showSub("doctors");
+    }
+    function renderDoctorsSection(key){
+      if(!currentProfile||!doctorData.doctors.length&&!doctorData.locations.length)return;
+      if(key==="pending")renderDoctorPending();else if(key==="directory"){renderDoctorDirectory();loadDoctorGifts();}else if(key==="history")renderDoctorAssignments();
+      else if(key==="assign")renderLocationAssign();else if(key==="browse")setupBrowse();
     }
     function renderDoctorPending(){
       if(currentProfile.role!=="platform_admin")return;
@@ -1164,9 +1249,9 @@
         const count=new Set(doctorData.assignments.filter(a=>!a.removed_at&&locIds.has(a.location_id)).map(a=>a.member_id)).size;
         const status=`<span class="status-tag ${d.status=== "active"?"active":d.status=== "pending"?"pending":"inactive"}">${escapeHtml(d.status)}</span>`;
         const action=currentProfile.role==="platform_admin"&&d.status!=="pending"?`<select class="inline-select" data-doctor-status="${escapeHtml(d.id)}"><option value="active" ${d.status==="active"?"selected":""}>Active</option><option value="inactive" ${d.status==="inactive"?"selected":""}>Inactive</option></select> <button class="action-btn secondary" data-doctor-status-save="${escapeHtml(d.id)}">Save</button>`:"—";
-        return `<tr><td><strong>${escapeHtml(d.full_name)}</strong><div style="color:var(--muted)">${escapeHtml(d.specialty||"No specialty")}</div></td><td>${escapeHtml(doctorClassificationName(d.classification_id))}</td><td>${escapeHtml(doctorLocationNames(d.id).join(", ")||"—")}</td><td>${status}</td><td>${count}</td><td>${action}</td></tr>`;
+        return `<tr><td><strong>${escapeHtml(d.full_name)}</strong><div style="color:var(--muted)">${escapeHtml(d.specialty||"No specialty")}</div></td><td>${escapeHtml(doctorClassificationName(d.classification_id))}</td><td>${escapeHtml(doctorLocationNames(d.id).join(", ")||"—")}</td><td>${status}</td><td>${count}</td>${giftCell(d.id)}<td>${action}</td></tr>`;
       }).join("");
-      byId("doctorDirectoryTable").innerHTML=html?`<table class="admin-table"><thead><tr><th>Doctor</th><th>Classification</th><th>Locations</th><th>Status</th><th>Assigned members</th><th>Admin action</th></tr></thead><tbody>${html}</tbody></table>`:'<div class="admin-empty">No doctors match your search.</div>';
+      byId("doctorDirectoryTable").innerHTML=html?`<table class="admin-table"><thead><tr><th>Doctor</th><th>Classification</th><th>Locations</th><th>Status</th><th>Assigned members</th><th>Gifts</th><th>Admin action</th></tr></thead><tbody>${html}</tbody></table>`:'<div class="admin-empty">No doctors match your search.</div>';
     }
     function renderDoctorAssignments(){
       const nameOf=id=>doctorData.locations.find(x=>x.id===id)?.name||"Location";
@@ -1184,7 +1269,7 @@
       byId("supLocForm").classList.toggle("hidden",!isAdmin);
       if(isAdmin){fillDoctorSelect("supLocSupervisor",doctorData.supervisors,"Select supervisor",p=>p.full_name);updateSupLocBoxes();}
       fillDoctorSelect("memLocMember",doctorData.members,"Select member",m=>`${m.full_name}${m.member_code?" · "+m.member_code:""}`);
-      updateMemLocBoxes();
+      updateMemLocBoxes();renderLocChips();
     }
     function updateSupLocBoxes(){const id=byId("supLocSupervisor").value;locBoxes(byId("supLocBoxes"),id?doctorData.locations.filter(l=>l.is_active):[],new Set(doctorData.supLocs.filter(r=>r.supervisor_id===id).map(r=>r.location_id)));}
     function memberAllowedLocations(memberId){
@@ -1196,8 +1281,8 @@
     function updateMemLocBoxes(){const id=byId("memLocMember").value,box=byId("memLocBoxes");
       locBoxes(box,memberAllowedLocations(id),new Set(doctorData.assignments.filter(a=>a.member_id===id&&!a.removed_at).map(a=>a.location_id)));
       if(id&&!box.querySelector("input"))box.innerHTML='<div class="admin-empty">Ask the Platform Admin to assign locations to this supervisor first.</div>';}
-    byId("supLocSupervisor").addEventListener("change",updateSupLocBoxes);
-    byId("memLocMember").addEventListener("change",updateMemLocBoxes);
+    byId("supLocSupervisor").addEventListener("change",()=>{updateSupLocBoxes();renderLocChips();});
+    byId("memLocMember").addEventListener("change",()=>{updateMemLocBoxes();renderLocChips();});
     byId("supLocForm").addEventListener("submit",async e=>{
       e.preventDefault();const button=e.submitter;setButtonBusy(button,true);
       try{const {data,error}=await supabaseClient.rpc("admin_set_supervisor_locations",{p_supervisor_id:byId("supLocSupervisor").value,p_location_ids:checkedIds(byId("supLocBoxes"))});if(error)throw error;
@@ -2011,7 +2096,7 @@
     byId("notificationsList").addEventListener("click",async e=>{
       const mark=e.target.closest("[data-mark-notification]");const open=e.target.closest("[data-open-notification]");
       try{if(mark){setButtonBusy(mark,true,"Saving…");await markNotificationRead(mark.dataset.markNotification);showNotificationMessage("Notification marked as read.");}
-        else if(open){const item=stage8Data.notifications.find(n=>n.id===open.dataset.openNotification);if(item&&!item.read_at)await markNotificationRead(item.id);const destination=item?.event_type==='meeting_changed'?'schedule':item?.event_type==='locations_changed'?'doctors':item?.event_type?.includes('day_off')?'dayoff':item?.event_type?.includes('exception')||item?.event_type?.includes('late_entry')||item?.event_type?.includes('daily_report')?'visits':'visits';document.querySelector(`[data-page="${destination}"]`).click();}
+        else if(open){const item=stage8Data.notifications.find(n=>n.id===open.dataset.openNotification);if(item&&!item.read_at)await markNotificationRead(item.id);const destination=/^task_/.test(item?.event_type||'')?'tasks':/^gift_/.test(item?.event_type||'')?'gifts':item?.event_type==='meeting_changed'?'schedule':item?.event_type==='locations_changed'?'doctors':item?.event_type?.includes('day_off')?'dayoff':item?.event_type?.includes('exception')||item?.event_type?.includes('late_entry')||item?.event_type?.includes('daily_report')?'visits':'visits';if(destination==='tasks')subState.tasks=item.event_type==='task_done'?'sent':'mine';if(destination==='gifts')subState.gifts=(item.event_type==='gift_request'||item.event_type==='gift_for_admin')?'review':(currentProfile.role==='member'?'mine':'all');document.querySelector(`[data-page="${destination}"]`).click();}
       }catch(err){showNotificationMessage(err.message,"error");}
     });
     byId("refreshNotificationsButton").addEventListener("click",()=>loadNotifications().then(()=>showNotificationMessage("Notifications refreshed.")).catch(e=>showNotificationMessage(e.message,"error")));
@@ -2158,6 +2243,305 @@
     document.addEventListener("keydown",e=>{if(e.key==="Escape"&&phoneNav()&&navOpen())setNav(false);});
     try{const mq=window.matchMedia&&window.matchMedia("(max-width:680px)");if(mq&&mq.addEventListener)mq.addEventListener("change",initNav);}catch(_){}
     initNav();
+    // ---- Dialogs (confirm / note) ----
+    const DLG_CSS="background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:22px;max-width:460px;width:92%";
+    function openDialog(inner,onReady){
+      return new Promise(resolve=>{
+        const dlg=document.createElement("dialog");dlg.style.cssText=DLG_CSS;dlg.innerHTML=inner;
+        let done=false;const finish=v=>{if(done)return;done=true;try{if(typeof dlg.close==="function")dlg.close();}catch(_){}dlg.remove();resolve(v);};
+        dlg.addEventListener("cancel",e=>{e.preventDefault();finish(null);});
+        document.body.appendChild(dlg);onReady(dlg,finish);
+        if(typeof dlg.showModal==="function")dlg.showModal();else dlg.setAttribute("open","");
+      });
+    }
+    function askConfirm(title,text,okLabel,danger){
+      return openDialog(`<div class="doctor-form" style="grid-template-columns:1fr"><h2 style="margin:0;font-size:17px">${escapeHtml(title)}</h2><p style="margin:0;color:var(--soft)">${escapeHtml(text)}</p><div class="admin-actions"><button type="button" class="action-btn ${danger?"danger":""}" data-ok>${escapeHtml(okLabel||"Confirm")}</button><button type="button" class="action-btn secondary" data-cancel>Cancel</button></div></div>`,
+        (d,fin)=>{d.querySelector("[data-ok]").addEventListener("click",()=>fin(true));d.querySelector("[data-cancel]").addEventListener("click",()=>fin(false));}).then(v=>v===true);
+    }
+    function askNote(title,text,opt){
+      const o=Object.assign({required:false,okLabel:"Save",placeholder:"",danger:false},opt||{});
+      return openDialog(`<div class="doctor-form" style="grid-template-columns:1fr"><h2 style="margin:0;font-size:17px">${escapeHtml(title)}</h2><p style="margin:0;color:var(--soft)">${escapeHtml(text)}</p><textarea data-note maxlength="1000" placeholder="${escapeHtml(o.placeholder)}" style="min-height:84px"></textarea><div class="error hidden" data-err style="margin:0">Please write a short reason.</div><div class="admin-actions"><button type="button" class="action-btn ${o.danger?"danger":""}" data-ok>${escapeHtml(o.okLabel)}</button><button type="button" class="action-btn secondary" data-cancel>Cancel</button></div></div>`,
+        (d,fin)=>{d.querySelector("[data-ok]").addEventListener("click",()=>{const v=d.querySelector("[data-note]").value.trim();if(o.required&&v.length<3){d.querySelector("[data-err]").classList.remove("hidden");return;}fin({note:v});});d.querySelector("[data-cancel]").addEventListener("click",()=>fin(null));});
+    }
+    function showInfoDialog(inner){return openDialog(`${inner}<div class="admin-actions"><button type="button" class="action-btn secondary" data-cancel>Close</button></div>`,(d,fin)=>{d.querySelector("[data-cancel]").addEventListener("click",()=>fin(true));});}
+    const fmtMoney=n=>Number(n||0).toLocaleString("en-US",{maximumFractionDigits:2});
+    const fmtDay=x=>x?(/^\d{4}-\d{2}-\d{2}$/.test(x)?x:new Date(x).toLocaleDateString()):"";
+    const dayTag=x=>`<bdi dir="ltr">${escapeHtml(fmtDay(x))}</bdi>`;
+    const checkedRadio=name=>document.querySelector(`input[name="${name}"]:checked`)?.value||"";
+    function setupTasksGiftsRoles(){
+      const r=currentProfile?.role,admin=r==="platform_admin",sup=r==="supervisor",mem=r==="member";
+      const set=(id,show)=>{const el=byId(id);if(el)el.classList.toggle("hidden",!show);};
+      set("taskAssignCard",admin||sup);set("taskSentCard",admin||sup);set("taskAudienceField",admin);set("taskAdminTargets",admin);set("taskSupTargets",sup);
+      set("giftRequestCard",mem);set("giftMineCard",mem);set("giftReviewCard",admin||sup);set("giftAllCard",admin||sup);
+      byId("taskAssignHint").textContent=admin?"Send a task to teams. Choose whether supervisors, members or both receive it.":"Send a task to your whole team or to selected members.";
+      byId("giftReviewHint").textContent=admin?"Requests approved by supervisors, waiting for your final decision.":"Your members' requests waiting for your decision. Approving sends the request to the administrator.";
+    }
+    // ---- Tasks ----
+    const taskData={mine:[],sent:[],members:[],teams:[],names:new Map(),loaded:false};
+    const fromWho=r=>r==="platform_admin"?"From the administrator":"From your supervisor";
+    function taskDueTag(t,done){if(!t.due_date)return "";const late=!done&&t.due_date<todayISO();return `<span class="status-tag ${late?"suspended":"inactive"}">${late?"Overdue ·":"Due"} ${dayTag(t.due_date)}</span>`;}
+    async function loadTasksData(){
+      if(!supabaseClient||!currentProfile)return;
+      const me=currentProfile.id,role=currentProfile.role,staff=role!=="member";
+      try{
+        const jobs=[supabaseClient.from("task_assignees").select("task_id,status,done_at,note,tasks!inner(id,title,description,due_date,creator_role,target_label,cancelled_at,created_at)").eq("user_id",me).is("tasks.cancelled_at",null).order("created_at",{ascending:false}).limit(300)];
+        if(staff){let q=supabaseClient.from("tasks").select("id,title,description,due_date,created_by,creator_role,audience,target_label,cancelled_at,created_at,task_assignees(user_id,status,done_at,note)").order("created_at",{ascending:false}).limit(100);if(role!=="platform_admin")q=q.eq("created_by",me);jobs.push(q);
+          jobs.push(role==="platform_admin"?supabaseClient.from("teams").select("id,name").eq("is_active",true).order("name"):supabaseClient.from("profiles").select("id,full_name,member_code").eq("role","member").eq("status","active").order("full_name"));}
+        const res=await Promise.all(jobs);const bad=res.find(x=>x&&x.error);if(bad)throw bad.error;
+        taskData.mine=res[0].data||[];taskData.sent=staff?(res[1].data||[]):[];
+        if(staff){if(role==="platform_admin"){taskData.teams=res[2].data||[];taskData.members=[];}else{taskData.members=res[2].data||[];taskData.teams=[];}}
+        const ids=[...new Set(taskData.sent.flatMap(t=>[t.created_by,...(t.task_assignees||[]).map(a=>a.user_id)]))];
+        for(let i=0;i<ids.length;i+=80){const {data}=await supabaseClient.from("profiles").select("id,full_name").in("id",ids.slice(i,i+80));(data||[]).forEach(p=>taskData.names.set(p.id,p.full_name));}
+        taskData.loaded=true;renderTasksSection();refreshNavBadges();
+      }catch(err){taskData.loaded=false;byId("taskMineList").innerHTML='<div class="admin-empty">Tasks could not be loaded.</div>';toast("Could not load tasks: "+err.message,"error");}
+    }
+    function renderTasksSection(){if(!taskData.loaded)return;renderTaskMine();renderTaskSent();renderTaskTargets();}
+    function renderTaskTargets(){
+      byId("taskTeamBoxes").innerHTML=taskData.teams.length?taskData.teams.map(t=>`<label class="loc-opt"><input type="checkbox" value="${escapeHtml(t.id)}"> <span>${escapeHtml(t.name)}</span></label>`).join(""):'<div class="admin-empty">No teams yet.</div>';
+      byId("taskMemberBoxes").innerHTML=taskData.members.length?taskData.members.map(m=>`<label class="loc-opt"><input type="checkbox" value="${escapeHtml(m.id)}"> <span>${escapeHtml(m.full_name)}${m.member_code?" · "+escapeHtml(m.member_code):""}</span></label>`).join(""):'<div class="admin-empty">No members in your team yet.</div>';
+    }
+    function renderTaskMine(){
+      const f=byId("taskMineFilter").value;
+      const rows=taskData.mine.filter(a=>a.tasks&&(f==="all"||a.status===f));
+      rows.sort((a,b)=>(a.status===b.status?0:a.status==="open"?-1:1)||String(a.tasks.due_date||"9999").localeCompare(String(b.tasks.due_date||"9999")));
+      byId("taskMineList").innerHTML=rows.length?rows.map(a=>{const t=a.tasks,done=a.status==="done";
+        return `<div class="task-item ${done?"is-done":""}"><div class="task-main"><strong>${escapeHtml(t.title)}</strong>${done?'<span class="status-tag active">Done</span>':taskDueTag(t,false)}</div>${t.description?`<p class="task-text">${escapeHtml(t.description)}</p>`:""}<div class="metric-note">${fromWho(t.creator_role)} · ${dayTag(t.created_at)}</div>${done&&a.note?`<div class="metric-note">Your note: ${escapeHtml(a.note)}</div>`:""}<div class="admin-actions">${done?`<button type="button" class="action-btn secondary" data-task-reopen="${escapeHtml(t.id)}">Reopen</button>`:`<button type="button" class="action-btn" data-task-done="${escapeHtml(t.id)}">Mark done</button>`}</div></div>`;}).join(""):`<div class="admin-empty">${f==="open"?"You have no open tasks.":"No tasks to show."}</div>`;
+    }
+    function renderTaskSent(){
+      if(currentProfile?.role==="member")return;
+      const admin=currentProfile.role==="platform_admin",nm=id=>taskData.names.get(id)||"Member";
+      byId("taskSentList").innerHTML=taskData.sent.length?taskData.sent.map(t=>{const as=t.task_assignees||[],done=as.filter(a=>a.status==="done").length,pct=as.length?Math.round(done*100/as.length):0,cancelled=!!t.cancelled_at;
+        return `<div class="task-item ${cancelled?"is-done":""}"><div class="task-main"><strong>${escapeHtml(t.title)}</strong>${cancelled?'<span class="status-tag inactive">Cancelled</span>':taskDueTag(t,done===as.length&&as.length>0)}</div>${t.description?`<p class="task-text">${escapeHtml(t.description)}</p>`:""}<div class="metric-note">${escapeHtml(t.target_label||"")}${admin?" · "+escapeHtml(nm(t.created_by)):""} · ${dayTag(t.created_at)}</div>
+          <div class="stage8-barrow" style="grid-template-columns:1fr 90px;margin:8px 0"><div class="stage8-track"><div class="stage8-fill" style="width:${pct}%"></div></div><span>${done} of ${as.length} done</span></div>
+          <details><summary>Who has finished</summary><div class="admin-table-wrap" style="margin-top:8px"><table class="admin-table"><thead><tr><th>Person</th><th>Status</th><th>Note</th></tr></thead><tbody>${as.map(a=>`<tr><td>${escapeHtml(nm(a.user_id))}</td><td><span class="status-tag ${a.status==="done"?"active":"pending"}">${a.status==="done"?"Done":"Open"}</span>${a.done_at?` ${dayTag(a.done_at)}`:""}</td><td>${escapeHtml(a.note||"—")}</td></tr>`).join("")}</tbody></table></div></details>
+          ${cancelled?"":`<div class="admin-actions"><button type="button" class="action-btn danger" data-task-cancel="${escapeHtml(t.id)}">Cancel task</button></div>`}</div>`;}).join(""):'<div class="admin-empty">You have not assigned any tasks yet.</div>';
+    }
+    byId("taskMineFilter").addEventListener("change",renderTaskMine);
+    document.querySelectorAll('input[name="taskTeamMode"]').forEach(r=>r.addEventListener("change",()=>byId("taskTeamBoxes").classList.toggle("hidden",checkedRadio("taskTeamMode")!=="selected")));
+    document.querySelectorAll('input[name="taskMemberMode"]').forEach(r=>r.addEventListener("change",()=>byId("taskMemberBoxes").classList.toggle("hidden",checkedRadio("taskMemberMode")!=="members")));
+    byId("taskForm").addEventListener("submit",async e=>{
+      e.preventDefault();const btn=byId("taskSubmit"),role=currentProfile.role;
+      const args={p_title:byId("taskTitle").value.trim(),p_description:byId("taskDescription").value.trim()||null,p_due_date:byId("taskDue").value||null,p_audience:"members",p_all_teams:false,p_team_ids:[],p_member_ids:[]};
+      if(role==="platform_admin"){args.p_audience=byId("taskAudience").value;if(checkedRadio("taskTeamMode")==="all")args.p_all_teams=true;else{args.p_team_ids=checkedIds(byId("taskTeamBoxes"));if(!args.p_team_ids.length){toast("Choose at least one team, or all teams.","error");return;}}}
+      else if(checkedRadio("taskMemberMode")==="members"){args.p_member_ids=checkedIds(byId("taskMemberBoxes"));if(!args.p_member_ids.length){toast("Choose at least one member.","error");return;}}
+      setButtonBusy(btn,true,"Assigning…");
+      try{const {data,error}=await supabaseClient.rpc("create_task",args);if(error)throw error;
+        toast(`Task assigned to ${data?.recipients??0} people.`);byId("taskForm").reset();byId("taskTeamBoxes").classList.add("hidden");byId("taskMemberBoxes").classList.add("hidden");
+        subState.tasks="sent";showSub("tasks");await loadTasksData();
+      }catch(err){toast(err.message,"error");}finally{setButtonBusy(btn,false);}
+    });
+    byId("taskMineList").addEventListener("click",async e=>{
+      const d=e.target.closest("[data-task-done]"),r=e.target.closest("[data-task-reopen]");if(!d&&!r)return;
+      let note=null;
+      if(d){const x=await askNote("Mark as done","Add a note for the person who assigned it (optional).",{okLabel:"Mark done"});if(!x)return;note=x.note||null;}
+      const b=d||r;b.disabled=true;
+      try{const {error}=await supabaseClient.rpc("set_task_done",{p_task_id:(d||r).dataset.taskDone||(d||r).dataset.taskReopen,p_done:!!d,p_note:note});if(error)throw error;toast(d?"Task marked as done.":"Task reopened.");await loadTasksData();}
+      catch(err){toast(err.message,"error");b.disabled=false;}
+    });
+    byId("taskSentList").addEventListener("click",async e=>{
+      const b=e.target.closest("[data-task-cancel]");if(!b)return;
+      if(!await askConfirm("Cancel this task?","People who have not finished it will be notified that it was cancelled.","Cancel task",true))return;
+      b.disabled=true;
+      try{const {error}=await supabaseClient.rpc("cancel_task",{p_task_id:b.dataset.taskCancel});if(error)throw error;toast("Task cancelled.");await loadTasksData();}
+      catch(err){toast(err.message,"error");b.disabled=false;}
+    });
+    // ---- Gift requests ----
+    const giftData={locations:[],byLoc:new Map(),mine:[],review:[],all:[],loaded:false};
+    const GIFT_SELECT="id,member_id,supervisor_id,location_id,doctor_id,description,estimated_price,purchaser,status,rejected_stage,supervisor_note,supervisor_reviewed_at,admin_note,admin_reviewed_at,created_at,member:profiles!gift_requests_member_id_fkey(full_name),doctor:doctors(full_name),location:locations(name)";
+    const buyerLabel=p=>p==="office"?"Office buys it, ready at the office":"Member buys it";
+    function giftStatus(r){
+      if(r.status==="pending_supervisor")return ["pending","Waiting for supervisor"];
+      if(r.status==="pending_admin")return ["pending","Waiting for administrator"];
+      if(r.status==="approved")return ["active","Approved"];
+      if(r.status==="cancelled")return ["inactive","Cancelled"];
+      return ["suspended",r.rejected_stage==="admin"?"Rejected by administrator":"Rejected by supervisor"];
+    }
+    function giftCard(r,staff,actions){
+      const [cls,label]=giftStatus(r);
+      return `<div class="task-item"><div class="task-main"><strong>${escapeHtml(r.doctor?.full_name||"Doctor")}</strong><span class="status-tag ${cls}">${label}</span></div>
+        <div class="metric-note">${escapeHtml(r.location?.name||"")}${staff?" · "+escapeHtml(r.member?.full_name||"Member"):""} · ${dayTag(r.created_at)}</div>
+        <p class="task-text">${escapeHtml(r.description)}</p>
+        <div class="metric-note">Estimated price: <bdi dir="ltr">${fmtMoney(r.estimated_price)}</bdi> · ${buyerLabel(r.purchaser)}</div>
+        ${r.supervisor_note?`<div class="metric-note">Supervisor note: ${escapeHtml(r.supervisor_note)}</div>`:""}${r.admin_note?`<div class="metric-note">Administrator note: ${escapeHtml(r.admin_note)}</div>`:""}${actions||""}</div>`;
+    }
+    async function loadGiftFormData(){
+      const [scope,dls,docs]=await Promise.all([supabaseClient.rpc("doctor_scope_locations",{}),
+        fetchAllStage8Rows(()=>supabaseClient.from("doctor_locations").select("doctor_id,location_id").order("doctor_id").order("location_id")),
+        fetchAllStage8Rows(()=>supabaseClient.from("doctors").select("id,full_name,specialty").eq("status","active").order("full_name").order("id"))]);
+      if(scope.error)throw scope.error;
+      giftData.locations=(scope.data||[]).map(l=>({id:l.id,name:l.name}));
+      const byDoc=new Map((docs||[]).map(d=>[d.id,d])),by=new Map();
+      (dls||[]).forEach(x=>{const d=byDoc.get(x.doctor_id);if(!d)return;if(!by.has(x.location_id))by.set(x.location_id,[]);by.get(x.location_id).push(d);});
+      giftData.byLoc=by;fillGiftLocations();
+    }
+    function fillGiftLocations(){
+      const el=byId("giftLocation"),old=el.value;
+      el.innerHTML='<option value="">Select a location</option>'+giftData.locations.map(l=>`<option value="${escapeHtml(l.id)}">${escapeHtml(l.name)}</option>`).join("");
+      if(giftData.locations.some(l=>l.id===old))el.value=old;
+      fillGiftDoctors();
+    }
+    function fillGiftDoctors(){
+      const loc=byId("giftLocation").value,el=byId("giftDoctor"),docs=giftData.byLoc.get(loc)||[];
+      el.innerHTML=!loc?'<option value="">Select a location first</option>':docs.length?'<option value="">Select a doctor</option>'+docs.map(d=>`<option value="${escapeHtml(d.id)}">${escapeHtml(d.full_name)}${d.specialty?" · "+escapeHtml(d.specialty):""}</option>`).join(""):'<option value="">No doctors at this location</option>';
+    }
+    byId("giftLocation").addEventListener("change",fillGiftDoctors);
+    async function loadGiftsData(){
+      if(!supabaseClient||!currentProfile)return;
+      const role=currentProfile.role,staff=role!=="member";
+      try{
+        if(!staff){
+          const [mine]=await Promise.all([supabaseClient.from("gift_requests").select(GIFT_SELECT).order("created_at",{ascending:false}).limit(100),loadGiftFormData()]);
+          if(mine.error)throw mine.error;giftData.mine=mine.data||[];
+        }else{
+          const pending=role==="platform_admin"?"pending_admin":"pending_supervisor";
+          const [all,review]=await Promise.all([supabaseClient.from("gift_requests").select(GIFT_SELECT).order("created_at",{ascending:false}).limit(200),supabaseClient.from("gift_requests").select(GIFT_SELECT).eq("status",pending).order("created_at",{ascending:true}).limit(200)]);
+          if(all.error)throw all.error;if(review.error)throw review.error;
+          giftData.all=all.data||[];giftData.review=review.data||[];
+        }
+        giftData.loaded=true;renderGiftsSection();refreshNavBadges();
+      }catch(err){giftData.loaded=false;toast("Could not load gift requests: "+err.message,"error");}
+    }
+    function renderGiftsSection(){
+      if(!giftData.loaded)return;const staff=currentProfile.role!=="member";
+      if(!staff){byId("giftMineList").innerHTML=giftData.mine.length?giftData.mine.map(r=>giftCard(r,false,(r.status==="pending_supervisor"||r.status==="pending_admin")?`<div class="admin-actions"><button type="button" class="action-btn secondary" data-gift-cancel="${escapeHtml(r.id)}">Cancel request</button></div>`:"")).join(""):'<div class="admin-empty">You have not requested any gifts yet.</div>';return;}
+      const admin=currentProfile.role==="platform_admin";
+      byId("giftReviewList").innerHTML=giftData.review.length?giftData.review.map(r=>giftCard(r,true,`<div class="admin-actions"><button type="button" class="action-btn" data-gift-approve="${escapeHtml(r.id)}">${admin?"Approve":"Approve and send to administrator"}</button><button type="button" class="action-btn danger" data-gift-reject="${escapeHtml(r.id)}">Reject</button></div>`)).join(""):'<div class="admin-empty">Nothing is waiting for your decision.</div>';
+      const f=byId("giftAllFilter").value,rows=giftData.all.filter(r=>f==="all"||(f==="pending"&&r.status.startsWith("pending"))||r.status===f);
+      byId("giftAllTable").innerHTML=rows.length?`<table class="admin-table"><thead><tr><th>Date</th><th>Member</th><th>Doctor</th><th>Location</th><th>Gift</th><th>Price</th><th>Buyer</th><th>Status</th></tr></thead><tbody>${rows.map(r=>{const [cls,label]=giftStatus(r);return `<tr><td>${dayTag(r.created_at)}</td><td>${escapeHtml(r.member?.full_name||"Member")}</td><td>${escapeHtml(r.doctor?.full_name||"")}</td><td>${escapeHtml(r.location?.name||"")}</td><td>${escapeHtml(r.description)}</td><td><bdi dir="ltr">${fmtMoney(r.estimated_price)}</bdi></td><td>${r.purchaser==="office"?"Office":"Member"}</td><td><span class="status-tag ${cls}">${label}</span></td></tr>`;}).join("")}</tbody></table>`:'<div class="admin-empty">No requests match.</div>';
+    }
+    byId("giftAllFilter").addEventListener("change",renderGiftsSection);
+    byId("giftForm").addEventListener("submit",async e=>{
+      e.preventDefault();const btn=byId("giftSubmit"),price=Number(byId("giftPrice").value);
+      if(!byId("giftLocation").value||!byId("giftDoctor").value){toast("Choose a location and a doctor.","error");return;}
+      if(!(price>=0)||byId("giftPrice").value===""){toast("Enter the estimated price.","error");return;}
+      setButtonBusy(btn,true,"Sending…");
+      try{const {data,error}=await supabaseClient.rpc("member_request_gift",{p_location_id:byId("giftLocation").value,p_doctor_id:byId("giftDoctor").value,p_description:byId("giftDescription").value.trim(),p_price:price,p_purchaser:checkedRadio("giftBuyer")||"member"});if(error)throw error;
+        toast(data?.status==="pending_admin"?"Gift request sent to the administrator.":"Gift request sent to your supervisor.");
+        byId("giftForm").reset();fillGiftDoctors();subState.gifts="mine";showSub("gifts");await loadGiftsData();
+      }catch(err){toast(err.message,"error");}finally{setButtonBusy(btn,false);}
+    });
+    byId("giftMineList").addEventListener("click",async e=>{
+      const b=e.target.closest("[data-gift-cancel]");if(!b)return;
+      if(!await askConfirm("Cancel this request?","The request will be withdrawn and nobody will review it.","Cancel request",true))return;
+      b.disabled=true;
+      try{const {error}=await supabaseClient.rpc("member_cancel_gift",{p_request_id:b.dataset.giftCancel});if(error)throw error;toast("Request cancelled.");await loadGiftsData();}catch(err){toast(err.message,"error");b.disabled=false;}
+    });
+    byId("giftReviewList").addEventListener("click",async e=>{
+      const a=e.target.closest("[data-gift-approve]"),r=e.target.closest("[data-gift-reject]");if(!a&&!r)return;
+      const admin=currentProfile.role==="platform_admin",b=a||r,id=a?a.dataset.giftApprove:r.dataset.giftReject;
+      const x=a?await askNote(admin?"Approve this gift":"Approve and send to the administrator",admin?"The member and supervisor will be notified.":"The administrator will make the final decision.",{okLabel:admin?"Approve":"Approve and send",placeholder:"Optional note"})
+              :await askNote("Reject this request","The member will see your reason.",{required:true,okLabel:"Reject",danger:true,placeholder:"Reason"});
+      if(!x)return;b.disabled=true;
+      try{const {data,error}=await supabaseClient.rpc(admin?"admin_decide_gift":"supervisor_review_gift",{p_request_id:id,p_approve:!!a,p_note:x.note||null});if(error)throw error;
+        toast(a?(admin?"Gift approved.":"Approved and sent to the administrator."):"Request rejected.");await loadGiftsData();
+      }catch(err){toast(err.message,"error");b.disabled=false;}
+    });
+    // ---- Navigation badges ----
+    function setNavBadge(page,n){const b=document.querySelector(`[data-page="${page}"] .navbadge`);if(!b)return;b.textContent=n>99?"99+":String(n);b.classList.toggle("hidden",!(n>0));}
+    async function refreshNavBadges(){
+      if(!supabaseClient||!currentProfile)return;
+      try{
+        const me=currentProfile.id,role=currentProfile.role;
+        const t=await supabaseClient.from("task_assignees").select("task_id,tasks!inner(cancelled_at)",{count:"exact",head:true}).eq("user_id",me).eq("status","open").is("tasks.cancelled_at",null);
+        setNavBadge("tasks",t&&!t.error?Number(t.count||0):0);
+        let g=0;if(role!=="member"){const r=await supabaseClient.from("gift_requests").select("id",{count:"exact",head:true}).eq("status",role==="platform_admin"?"pending_admin":"pending_supervisor");g=r&&!r.error?Number(r.count||0):0;}
+        setNavBadge("gifts",g);
+      }catch(_){}
+    }
+    // ---- Doctors: gifts received (administrator) ----
+    function giftCell(id){
+      const g=(doctorData.gifts||[]).filter(x=>x.doctor_id===id);if(!g.length)return "<td>—</td>";
+      const total=g.reduce((s,x)=>s+Number(x.estimated_price||0),0),tip=g.map(x=>`${fmtDay(x.admin_reviewed_at||x.created_at)} · ${x.description} · ${fmtMoney(x.estimated_price)}`).join("\n");
+      return `<td><button type="button" class="gift-pill" data-doctor-gifts="${escapeHtml(id)}" title="${escapeHtml(tip)}">🎁 ${g.length} · ${fmtMoney(total)}</button></td>`;
+    }
+    async function loadDoctorGifts(){
+      if(currentProfile?.role!=="platform_admin")return;
+      try{doctorData.gifts=await fetchAllStage8Rows(()=>supabaseClient.from("gift_requests").select("id,doctor_id,description,estimated_price,purchaser,admin_reviewed_at,created_at,member:profiles!gift_requests_member_id_fkey(full_name)").eq("status","approved").order("admin_reviewed_at",{ascending:false}).order("id"));renderDoctorDirectory();}
+      catch(err){console.warn("Gifts could not be loaded:",err);}
+    }
+    byId("doctorDirectoryTable").addEventListener("click",e=>{
+      const b=e.target.closest("[data-doctor-gifts]");if(!b)return;
+      const id=b.dataset.doctorGifts,doc=doctorData.doctors.find(d=>d.id===id),g=(doctorData.gifts||[]).filter(x=>x.doctor_id===id);
+      showInfoDialog(`<h2 style="margin:0 0 4px;font-size:17px">Gifts received</h2><p class="hint" style="margin:0 0 12px">${escapeHtml(doc?.full_name||"")}</p><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Date</th><th>Gift</th><th>Price</th><th>Requested by</th></tr></thead><tbody>${g.map(x=>`<tr><td>${dayTag(x.admin_reviewed_at||x.created_at)}</td><td>${escapeHtml(x.description)}</td><td><bdi dir="ltr">${fmtMoney(x.estimated_price)}</bdi></td><td>${escapeHtml(x.member?.full_name||"Member")}</td></tr>`).join("")}</tbody></table></div>`);
+    });
+    // ---- Locations: current list with remove buttons ----
+    const chipHtml=(name,attr,id)=>`<span class="chip">${escapeHtml(name)} <button type="button" class="chip-x" ${attr}="${escapeHtml(id)}" aria-label="Remove ${escapeHtml(name)}" title="Remove">✕</button></span>`;
+    function renderLocChips(){
+      const locOf=id=>doctorData.locations.find(l=>l.id===id),none=t=>`<span class="metric-note">${t}</span>`;
+      const mid=byId("memLocMember").value;
+      const mem=doctorData.assignments.filter(a=>a.member_id===mid&&!a.removed_at).map(a=>locOf(a.location_id)).filter(Boolean);
+      byId("memLocCurrent").innerHTML=!mid?none("Select a member to see their locations."):mem.length?mem.map(l=>chipHtml(l.name,"data-rm-member-loc",l.id)).join(""):none("No locations assigned yet.");
+      if(currentProfile.role==="platform_admin"){
+        const sid=byId("supLocSupervisor").value;
+        const sl=doctorData.supLocs.filter(r=>r.supervisor_id===sid).map(r=>locOf(r.location_id)).filter(Boolean);
+        byId("supLocCurrent").innerHTML=!sid?none("Select a supervisor to see their locations."):sl.length?sl.map(l=>chipHtml(l.name,"data-rm-sup-loc",l.id)).join(""):none("No locations assigned yet.");
+      }
+    }
+    byId("memLocCurrent").addEventListener("click",async e=>{
+      const b=e.target.closest("[data-rm-member-loc]");if(!b)return;
+      const mid=byId("memLocMember").value,lid=b.dataset.rmMemberLoc,l=doctorData.locations.find(x=>x.id===lid),m=doctorData.members.find(x=>x.id===mid);
+      if(!await askConfirm("Remove this location?",`This removes "${l?.name||""}" from ${m?.full_name||"the member"}. They will no longer see its doctors.`,"Remove",true))return;
+      b.disabled=true;
+      try{const {error}=await supabaseClient.rpc("remove_member_location",{p_member_id:mid,p_location_id:lid});if(error)throw error;await refreshDoctorsWithMessage("Location removed.");}
+      catch(err){showDoctorMessage(err.message,"error");b.disabled=false;}
+    });
+    byId("supLocCurrent").addEventListener("click",async e=>{
+      const b=e.target.closest("[data-rm-sup-loc]");if(!b)return;
+      const sid=byId("supLocSupervisor").value,lid=b.dataset.rmSupLoc,l=doctorData.locations.find(x=>x.id===lid),s=doctorData.supervisors.find(x=>x.id===sid);
+      if(!await askConfirm("Remove this location?",`This removes "${l?.name||""}" from ${s?.full_name||"the supervisor"} and from every member of their team who has it.`,"Remove",true))return;
+      b.disabled=true;
+      try{const {data,error}=await supabaseClient.rpc("admin_remove_supervisor_location",{p_supervisor_id:sid,p_location_id:lid});if(error)throw error;await refreshDoctorsWithMessage(`Location removed. ${Number(data?.members_affected||0)} member(s) were updated.`);}
+      catch(err){showDoctorMessage(err.message,"error");b.disabled=false;}
+    });
+    // ---- Sub-navigation: long pages are split into sections shown one at a time ----
+    const SUBNAV={
+      teams:{page:"teamsManagementPage",subs:[["dir","Teams"],["sup","Supervisors"],["people","People & accounts"]]},
+      doctors:{page:"doctorsManagementPage",subs:[["browse","Browse doctors"],["add","Add a doctor"],["assign","Assign locations"],["pending","Approval queue"],["directory","All doctors (administration)"],["locations","Manage locations"],["classes","Classifications"],["import","Import doctors"],["history","Assignment history"]]},
+      inventory:{page:"inventoryManagementPage",subs:[["mine","My samples"],["stock","Office stock"],["products","Products"],["history","History"]]},
+      visits:{page:"visitsManagementPage",subs:[["report","Daily report"],["attend","Attendance"],["team","Team reports"]]},
+      schedule:{page:"scheduleManagementPage",subs:[["meetings","Meetings"],["weekly","Weekly schedule"],["leave","Days off"]]},
+      tasks:{page:"tasksManagementPage",subs:[["mine","My tasks"],["assign","Assign a task"],["sent","Assigned tasks"]]},
+      gifts:{page:"giftsManagementPage",subs:[["request","Request a gift"],["mine","My requests"],["review","To review"],["all","All requests"]]}
+    };
+    const subState={},SUBRENDER={doctors:renderDoctorsSection,tasks:renderTasksSection,gifts:renderGiftsSection};
+    const subSections=(page,key)=>[...byId(SUBNAV[page].page).querySelectorAll(`[data-sub="${key}"]`)];
+    const subAvailable=(page,key)=>subSections(page,key).some(e=>!e.classList.contains("hidden"));
+    const activeSub=page=>subState[page]||null;
+    function applySub(page){
+      const cfg=SUBNAV[page];if(!cfg)return null;
+      const root=byId(cfg.page);
+      let key=subState[page];
+      if(!key||!subAvailable(page,key))key=(cfg.subs.find(([k])=>subAvailable(page,k))||[null])[0];
+      subState[page]=key;
+      root.classList.add("page-sub");
+      root.querySelectorAll("[data-sub]").forEach(e=>e.classList.toggle("subhide",e.dataset.sub!==key));
+      const bar=document.querySelector(`.subnav[data-for="${page}"]`);
+      if(bar)bar.querySelectorAll(".subitem").forEach(b=>{b.classList.toggle("hidden",!subAvailable(page,b.dataset.subKey));b.classList.toggle("active",b.dataset.subKey===key);b.setAttribute("aria-current",b.dataset.subKey===key?"page":"false");});
+      return key;
+    }
+    function showSub(page,key){applySub(page);const f=SUBRENDER[page];if(f&&activeSub(page))try{f(activeSub(page));}catch(e){console.warn(e);}}
+    function buildSubnav(){
+      Object.entries(SUBNAV).forEach(([page,cfg])=>{
+        const parent=document.querySelector(`#navigation [data-page="${page}"]`);if(!parent||document.querySelector(`.subnav[data-for="${page}"]`))return;
+        const bar=document.createElement("div");bar.className="subnav";bar.dataset.for=page;
+        bar.innerHTML=cfg.subs.map(([k,l])=>`<button type="button" class="subitem" data-sub-page="${page}" data-sub-key="${k}">${escapeHtml(l)}</button>`).join("");
+        parent.after(bar);
+      });
+    }
+    buildSubnav();
+    byId("navigation").addEventListener("click",e=>{
+      const sub=e.target.closest("button.subitem");
+      if(sub){
+        const page=sub.dataset.subPage,parent=document.querySelector(`#navigation [data-page="${page}"]`);
+        subState[page]=sub.dataset.subKey;
+        if(parent.classList.contains("active")){showSub(page);}else{parent.click();}
+        if(phoneNav())setNav(false);
+        return;
+      }
+      const item=e.target.closest("button[data-page]");if(!item)return;
+      document.querySelectorAll(".subnav").forEach(b=>b.classList.toggle("open",b.dataset.for===item.dataset.page&&!!SUBNAV[item.dataset.page]));
+      if(SUBNAV[item.dataset.page])showSub(item.dataset.page);
+    });
     // ---- Theme: Auto / Light / Dark ----
     const THEMES=["auto","light","dark"],THEME_ICON={auto:"◐",light:"☀",dark:"☾"},THEME_NAME={auto:"Theme: Auto",light:"Theme: Light",dark:"Theme: Dark"};
     const getTheme=()=>{let t="auto";try{t=localStorage.getItem("medfield_theme")||"auto";}catch(_){}return THEMES.includes(t)?t:"auto";};
@@ -2245,6 +2629,7 @@
       liveTimer=setTimeout(async()=>{
         if(!currentProfile||endingSession)return;
         try{
+          refreshNavBadges();
           if(!byId("overviewPage").classList.contains("hidden"))await loadDashboardData();
           else{
             const {count,error}=await supabaseClient.from("notifications").select("id",{count:"exact",head:true}).eq("recipient_id",currentProfile.id).is("read_at",null);
@@ -2253,6 +2638,8 @@
             if(open("notificationsManagementPage"))await loadNotifications();
             else if(staff&&open("visitsManagementPage"))await loadSupervisorReports();
             else if(staff&&open("dayOffManagementPage"))await loadDayOffPage();
+            else if(open("tasksManagementPage"))await loadTasksData();
+            else if(open("giftsManagementPage"))await loadGiftsData();
           }
         }catch(err){console.warn("Live refresh failed:",err);}
       },1200);
@@ -2261,8 +2648,8 @@
       if(liveChannel||!supabaseClient||!currentProfile||typeof supabaseClient.channel!=="function")return;
       const uid=currentProfile.id,ch=supabaseClient.channel("medfield-live-"+uid);
       ch.on("postgres_changes",{event:"*",schema:"public",table:"notifications",filter:"recipient_id=eq."+uid},p=>{if(p.eventType==="INSERT")toast(p.new?.title||"New notification");scheduleLiveRefresh();});
-      ["daily_reports","day_off_requests","late_entry_requests","member_day_exceptions"].forEach(t=>ch.on("postgres_changes",{event:"*",schema:"public",table:t},scheduleLiveRefresh));
-      ch.subscribe();liveChannel=ch;
+      ["daily_reports","day_off_requests","late_entry_requests","member_day_exceptions","gift_requests","task_assignees"].forEach(t=>ch.on("postgres_changes",{event:"*",schema:"public",table:t},scheduleLiveRefresh));
+      ch.subscribe();liveChannel=ch;refreshNavBadges();
     }
     function stopRealtime(){clearTimeout(liveTimer);if(liveChannel&&supabaseClient){try{supabaseClient.removeChannel(liveChannel);}catch(_){}}liveChannel=null;}
     const csvSafe=v=>{const t=String(v??"");return /^[=+\-@\t\r]/.test(t)?"'"+t:t;};
@@ -2345,6 +2732,9 @@
       [new RegExp(`^The normal team meeting is now ${en} at (\\S+)\\.$`),`اجتماع الفريق المعتاد الآن يوم ${ar} الساعة $1.`],
       [new RegExp(`^The normal team meeting is now ${en}\\. Effective from (\\S+)\\.$`),`اجتماع الفريق المعتاد الآن يوم ${ar} اعتباراً من $1.`],
       [new RegExp(`^The normal team meeting is now ${en}\\.$`),`اجتماع الفريق المعتاد الآن يوم ${ar}.`]);
+    {/*PHASEF_AR_BEGIN*/const add={"supervisors":"المشرفون","people & accounts":"الأشخاص والحسابات","browse doctors":"تصفح الأطباء","approval queue":"قائمة الموافقات","classifications":"التصنيفات","import doctors":"استيراد الأطباء","assignment history":"سجل التعيينات","my samples":"عيناتي","office stock":"مخزون المكتب","products":"المنتجات","history":"السجل","daily report":"التقرير اليومي","attendance":"الحضور","team reports":"تقارير الفريق","meetings":"الاجتماعات","weekly schedule":"الجدول الأسبوعي","days off":"أيام الإجازة","teams":"الفرق","tasks": "المهام", "gifts": "الهدايا", "my tasks": "مهامي", "assign a task": "إسناد مهمة", "assigned tasks": "المهام المسندة", "request a gift": "طلب هدية", "my requests": "طلباتي", "to review": "للمراجعة", "all requests": "كل الطلبات", "tasks assigned to you. mark them done when they are finished.": "المهام المسندة إليك. علّمها كمنجزة عند الانتهاء منها.", "open": "مفتوحة", "done": "منجزة", "show": "عرض", "loading tasks…": "جارٍ تحميل المهام…", "you have no open tasks.": "ليست لديك مهام مفتوحة.", "no tasks to show.": "لا توجد مهام للعرض.", "people you choose are notified and can mark the task as done.": "يتم إشعار الأشخاص الذين تختارهم ويمكنهم تعليم المهمة كمنجزة.", "send a task to teams. choose whether supervisors, members or both receive it.": "أرسل مهمة إلى الفرق. اختر ما إذا كان المشرفون أو الأعضاء أو كلاهما يستلمها.", "send a task to your whole team or to selected members.": "أرسل مهمة إلى فريقك بالكامل أو إلى أعضاء محددين.", "task title *": "عنوان المهمة *", "what needs to be done?": "ما المطلوب إنجازه؟", "details": "التفاصيل", "optional instructions": "تعليمات اختيارية", "due date": "تاريخ الاستحقاق", "send to": "إرسال إلى", "members only": "الأعضاء فقط", "supervisors only": "المشرفون فقط", "supervisors and members": "المشرفون والأعضاء", "all teams": "كل الفرق", "selected teams": "فرق محددة", "who should do it?": "من يجب أن ينفذها؟", "my whole team": "فريقي بالكامل", "selected members": "أعضاء محددون", "assign task": "إسناد المهمة", "follow progress and see who has finished.": "تابع التقدم واعرف من أنهى المهمة.", "mark done": "تعليم كمنجزة", "reopen": "إعادة فتح", "cancel task": "إلغاء المهمة", "who has finished": "من أنهى المهمة", "person": "الشخص", "note": "ملاحظة", "overdue ·": "متأخرة ·", "due": "الاستحقاق", "from the administrator": "من المدير", "from your supervisor": "من مشرفك", "cancelled": "ملغاة", "you have not assigned any tasks yet.": "لم تُسند أي مهام بعد.", "tasks could not be loaded.": "تعذر تحميل المهام.", "mark as done": "تعليم كمنجزة", "add a note for the person who assigned it (optional).": "أضف ملاحظة لمن أسند المهمة (اختياري).", "cancel this task?": "إلغاء هذه المهمة؟", "people who have not finished it will be notified that it was cancelled.": "سيتم إشعار من لم ينهِ المهمة بإلغائها.", "task marked as done.": "تم تعليم المهمة كمنجزة.", "task reopened.": "أُعيد فتح المهمة.", "task cancelled.": "تم إلغاء المهمة.", "choose at least one team, or all teams.": "اختر فريقًا واحدًا على الأقل، أو كل الفرق.", "choose at least one member.": "اختر عضوًا واحدًا على الأقل.", "no teams yet.": "لا توجد فرق بعد.", "no members in your team yet.": "لا يوجد أعضاء في فريقك بعد.", "your supervisor reviews the request first, then the administrator decides. you are notified at every step.": "يراجع مشرفك الطلب أولًا ثم يقرر المدير. ستصلك إشعارات في كل خطوة.", "location *": "الموقع *", "doctor *": "الطبيب *", "select a location": "اختر موقعًا", "select a location first": "اختر موقعًا أولًا", "select a doctor": "اختر طبيبًا", "no doctors at this location": "لا يوجد أطباء في هذا الموقع", "describe the gift *": "صف الهدية *", "what is the gift?": "ما هي الهدية؟", "estimated price *": "السعر التقديري *", "who will buy it? *": "من سيشتريها؟ *", "me, i will buy it": "أنا، سأشتريها بنفسي", "i need it ready at the office": "أحتاجها جاهزة في المكتب", "send request": "إرسال الطلب", "follow each request from your supervisor to the administrator.": "تابع كل طلب من المشرف إلى المدير.", "you have not requested any gifts yet.": "لم تطلب أي هدايا بعد.", "requests to review": "طلبات للمراجعة", "requests waiting for your decision.": "طلبات بانتظار قرارك.", "requests approved by supervisors, waiting for your final decision.": "طلبات وافق عليها المشرفون وتنتظر قرارك النهائي.", "your members' requests waiting for your decision. approving sends the request to the administrator.": "طلبات أعضائك بانتظار قرارك. الموافقة ترسل الطلب إلى المدير.", "nothing is waiting for your decision.": "لا يوجد شيء بانتظار قرارك.", "the latest 200 requests in your scope.": "آخر 200 طلب ضمن نطاقك.", "pending": "قيد الانتظار", "approved": "تمت الموافقة", "rejected": "مرفوض", "no requests match.": "لا توجد طلبات مطابقة.", "waiting for supervisor": "بانتظار المشرف", "waiting for administrator": "بانتظار المدير", "rejected by administrator": "رفضه المدير", "rejected by supervisor": "رفضه المشرف", "member buys it": "يشتريها العضو", "office buys it, ready at the office": "يشتريها المكتب وتكون جاهزة في المكتب", "office": "المكتب", "member": "العضو", "buyer": "المشتري", "price": "السعر", "gift": "الهدية", "date": "التاريخ", "approve": "موافقة", "approve and send to administrator": "موافقة وإرسال إلى المدير", "approve and send": "موافقة وإرسال", "reject": "رفض", "cancel request": "إلغاء الطلب", "cancel this request?": "إلغاء هذا الطلب؟", "the request will be withdrawn and nobody will review it.": "سيتم سحب الطلب ولن يراجعه أحد.", "approve this gift": "الموافقة على هذه الهدية", "approve and send to the administrator": "الموافقة والإرسال إلى المدير", "the member and supervisor will be notified.": "سيتم إشعار العضو والمشرف.", "the administrator will make the final decision.": "سيتخذ المدير القرار النهائي.", "optional note": "ملاحظة اختيارية", "reason": "السبب", "reject this request": "رفض هذا الطلب", "the member will see your reason.": "سيرى العضو سبب الرفض.", "please write a short reason.": "يرجى كتابة سبب مختصر.", "gift approved.": "تمت الموافقة على الهدية.", "approved and sent to the administrator.": "تمت الموافقة والإرسال إلى المدير.", "request rejected.": "تم رفض الطلب.", "request cancelled.": "تم إلغاء الطلب.", "gift request sent to the administrator.": "تم إرسال طلب الهدية إلى المدير.", "gift request sent to your supervisor.": "تم إرسال طلب الهدية إلى مشرفك.", "choose a location and a doctor.": "اختر موقعًا وطبيبًا.", "enter the estimated price.": "أدخل السعر التقديري.", "gifts received": "الهدايا المستلمة", "requested by": "طلبها", "close": "إغلاق", "current locations": "المواقع الحالية", "remove": "إزالة", "remove this location?": "إزالة هذا الموقع؟", "location removed.": "تمت إزالة الموقع.", "select a member to see their locations.": "اختر عضوًا لعرض مواقعه.", "select a supervisor to see their locations.": "اختر مشرفًا لعرض مواقعه.", "no locations assigned yet.": "لا توجد مواقع معيّنة بعد.", "new task": "مهمة جديدة", "task completed": "تم إنجاز مهمة", "task cancelled": "تم إلغاء مهمة", "new gift request": "طلب هدية جديد", "gift request awaiting approval": "طلب هدية بانتظار الموافقة", "gift request sent to the administrator": "تم إرسال طلب الهدية إلى المدير", "gift request approved": "تمت الموافقة على طلب الهدية", "gift request rejected": "تم رفض طلب الهدية", "location removed": "تمت إزالة موقع", "assigning…": "جارٍ الإسناد…", "sending…": "جارٍ الإرسال…"};/*PHASEF_AR_END*/
+      for(const [k,v] of Object.entries(add))if(!(k in I18N_AR))I18N_AR[k]=v;
+      I18N_RX.push([/^Task assigned to (\d+) people\.$/,"تم إسناد المهمة إلى $1 شخص."],[/^(\d+) of (\d+) done$/,"$1 من $2 منجزة"],[/^Location removed\. (\d+) member\(s\) were updated\.$/,"تمت إزالة الموقع. تم تحديث $1 عضو."],[/^This removes "(.+)" from (.+)\. They will no longer see its doctors\.$/,"سيتم حذف \"$1\" من $2 ولن يرى أطباءه بعد الآن."],[/^This removes "(.+)" from (.+) and from every member of their team who has it\.$/,"سيتم حذف \"$1\" من $2 ومن كل عضو في فريقه لديه هذا الموقع."],[/^(.+) asked for a gift for (.+)\.$/,"طلب $1 هدية للطبيب $2."],[/^Approved by the supervisor: (.+) · gift for (.+)\.$/,"وافق المشرف: $1 · هدية للطبيب $2."],[/^(.+) completed: (.+)$/,"أنجز $1 المهمة: $2"],[/^This task was cancelled: (.+)$/,"تم إلغاء هذه المهمة: $1"],[/^(.+) · due (\d{4}-\d{2}-\d{2})$/,"$1 · الموعد $2"],[/^Your supervisor approved your gift request for (.+) and sent it to the administrator\.$/,"وافق مشرفك على طلب الهدية للطبيب $1 وأرسله إلى المدير."],[/^Your supervisor rejected your gift request for (.+)\. Reason: (.+)$/,"رفض مشرفك طلب الهدية للطبيب $1. السبب: $2"],[/^The gift request for (.+) was approved by the administrator\.(.*)$/,"وافق المدير على طلب الهدية للطبيب $1.$2"],[/^The gift request for (.+) was rejected by the administrator\.(.*)$/,"رفض المدير طلب الهدية للطبيب $1.$2"],[/^The location "(.+)" was removed from your list\.$/,"تمت إزالة الموقع \"$1\" من قائمتك."],[/^The location "(.+)" was removed from your list by the administrator\.$/,"أزال المدير الموقع \"$1\" من قائمتك."],[/^The location "(.+)" was removed from your list because your supervisor no longer holds it\.$/,"تمت إزالة الموقع \"$1\" من قائمتك لأن مشرفك لم يعد يملكه."]);}
     const AR_MAP={};Object.keys(I18N_AR).forEach(k=>AR_MAP[k.toLowerCase()]=I18N_AR[k]);
     const i18nOrig=new WeakMap();
     function getLang(){try{return localStorage.getItem("medfield_lang")==="ar"?"ar":"en";}catch(_){return "en";}}
