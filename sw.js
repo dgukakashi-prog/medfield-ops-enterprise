@@ -1,7 +1,7 @@
 // Medfield Ops service worker: caches the app shell so the app opens offline.
 // It never caches or intercepts Supabase traffic (data, auth, storage), so data is never stale or leaked.
 const V = "medfield-shell-v2";
-const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
+const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./apple-touch-icon.png"];
 const CDN = ["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2", "https://cdn.jsdelivr.net/npm/@e965/xlsx@0.20.3/dist/xlsx.full.min.js"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(V).then(c => Promise.all([c.addAll(SHELL), ...CDN.map(u => fetch(u, { mode: "cors" }).then(r => r.ok && c.put(u, r)).catch(() => {}))])).then(() => self.skipWaiting()));
