@@ -16,7 +16,17 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
   <script src="https://cdn.jsdelivr.net/npm/@e965/xlsx@0.20.3/dist/xlsx.full.min.js"></script>
   <style>
-    :root{--navy:#10243a;--navy2:#18344f;--teal:#0f8b83;--bg:#f3f6fa;--card:#fff;--ink:#172b40;--muted:#718096;--line:#e4eaf0;--shadow:0 12px 34px rgba(16,36,58,.08);--field:#fff;--bd:#d9e2ea;--bd2:#e4edf2;--okbd:#c9ebdd;--badbg:#fff0ef;--badbd:#ffd8d4;--badfg:#a52b23;--okbg:#e8f7f1;--okfg:#08734f;--warnbg:#fff6df;--warnbd:#f3dfa8;--warnfg:#946200;--neutbg:#edf2f6;--neutbd:#dce5ed;--neutfg:#34495e;--neutfg2:#687789;--soft:#526477;--faint:#8190a0;--rowline:#edf1f5;--thbg:#f8fafc;--emptybg:#fbfcfe;--notebg:#f2f7fb;--notebd:#dce9f2;--strong:#243c53;--infobg:#e9f4fb;--infofg:#2875a8;--tealbg:#e6f5f2;--tealfg:#08756f;--unreadbg:#f0faf8;--unreadbd:#bce6dc;--tealbtn:#0f8b83}
+    :root{--navy:#10243a;--navy2:#18344f;--teal:#0f8b83;--bg:#f3f6fa;--card:#fff;--ink:#172b40;--muted:#5a6b80;--line:#e4eaf0;--shadow:0 12px 34px rgba(16,36,58,.08);--field:#fff;--bd:#d9e2ea;--bd2:#e4edf2;--okbd:#c9ebdd;--badbg:#fff0ef;--badbd:#ffd8d4;--badfg:#a52b23;--okbg:#e8f7f1;--okfg:#08734f;--warnbg:#fff6df;--warnbd:#f3dfa8;--warnfg:#946200;--neutbg:#edf2f6;--neutbd:#dce5ed;--neutfg:#34495e;--neutfg2:#566678;--soft:#526477;--faint:#5f6f84;--rowline:#edf1f5;--thbg:#f8fafc;--emptybg:#fbfcfe;--notebg:#f2f7fb;--notebd:#dce9f2;--strong:#243c53;--infobg:#e9f4fb;--infofg:#1d6496;--tealbg:#e6f5f2;--tealfg:#08756f;--unreadbg:#f0faf8;--unreadbd:#bce6dc;--tealbtn:#0f8b83}
+
+    .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+    .skel{display:grid;gap:10px;padding:14px 4px}.skel i{display:block;height:14px;border-radius:7px;background:linear-gradient(90deg,var(--neutbg) 25%,var(--rowline) 50%,var(--neutbg) 75%);background-size:200% 100%;animation:skelmove 1.3s ease-in-out infinite}.skel i:nth-child(2){width:86%}.skel i:nth-child(3){width:64%}
+    @keyframes skelmove{from{background-position:200% 0}to{background-position:-200% 0}}
+    @media (prefers-reduced-motion:reduce){.skel i{animation:none}}
+    .loadmore{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding:12px;color:var(--muted);font-size:13px}
+    .exportbar{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin:0 0 8px}
+    .exportbar .action-btn{padding:6px 10px;font-size:12px}
+    .empty-next{margin-top:10px}
+    @media print{body.print-one *{visibility:hidden!important}body.print-one .print-target,body.print-one .print-target *{visibility:visible!important}body.print-one .print-target{position:absolute;left:0;top:0;width:100%}.exportbar,.loadmore{display:none!important}}
     html[data-theme=dark]{color-scheme:dark;--bg:#0c1622;--card:#142538;--ink:#e6edf4;--muted:#9aabbc;--line:#25394e;--shadow:0 12px 34px rgba(0,0,0,.35);--field:#0f1e2e;--bd:#35506a;--bd2:#2a4259;--okbd:#1f5a46;--badbg:#3a1d1d;--badbd:#6b2d2a;--badfg:#ffa39a;--okbg:#12382d;--okfg:#74e0b4;--warnbg:#3a2f12;--warnbd:#6b5622;--warnfg:#f2c85c;--neutbg:#1f3349;--neutbd:#2f4963;--neutfg:#c1cfdc;--neutfg2:#9fb0c1;--soft:#b3c3d2;--faint:#8c9fb1;--rowline:#21364b;--thbg:#1a2e43;--emptybg:#112133;--notebg:#172b40;--notebd:#2a4259;--strong:#dce7f1;--infobg:#17344b;--infofg:#72bbec;--tealbg:#123a37;--tealfg:#62d9cb;--unreadbg:#123633;--unreadbd:#21594f}
     html[data-theme=dark] aside{border-inline-end:1px solid #1b3249}html[data-theme=dark] .topbar{background:var(--card)}html[data-theme=dark] img{color-scheme:normal}html[data-theme=dark] .primary:hover{background:#12a097}html[data-theme=dark] ::placeholder{color:#7f92a5}
     *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -184,7 +194,7 @@
             </div>
           </div>
           <div class="section stage8-layout">
-            <section class="stage8-panel"><h2>Daily reports</h2><p class="hint">Today and the previous working days, or the period you chose. Open a report to see its visits.</p><div id="dashboardRecentReports" class="admin-table-wrap"><div class="admin-empty">Loading dashboard…</div></div></section>
+            <section class="stage8-panel"><h2>Daily reports</h2><p class="hint">Today and the previous working days, or the period you chose. Open a report to see its visits.</p><div id="dashboardRecentReports" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading dashboard…</span><i></i><i></i><i></i></div></div></section>
             <section class="stage8-panel"><h2>Recent notifications</h2><p class="hint">Your latest operational updates.</p><div id="dashboardRecentNotifications"><div class="stage8-empty">Loading notifications…</div></div></section>
           </div>
         </div>
@@ -223,7 +233,7 @@
                   <div class="wide"><button class="action-btn" type="submit">Assign supervisor</button></div>
                 </form>
                 <div class="sectionhead" style="margin:18px 0 9px"><h2 style="font-size:13px">Current supervisor assignments</h2></div>
-                <div id="supervisorAssignments" class="admin-table-wrap"><div class="admin-empty">Loading assignments…</div></div>
+                <div id="supervisorAssignments" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading assignments…</span><i></i><i></i><i></i></div></div>
               </section>
               <section class="admin-card" data-sub="people">
                 <h2>Assign or transfer a member</h2><p class="hint">Each member has one current team and one personally responsible supervisor.</p>
@@ -238,11 +248,11 @@
             </div>
             <section class="admin-card" data-sub="dir">
               <div class="admin-toolbar"><div><h2>Teams directory</h2><p class="hint" style="margin:4px 0 0">Activate or deactivate teams. A team with current members cannot be deactivated.</p></div><button id="refreshOrgButton" class="action-btn secondary" type="button">Refresh data</button></div>
-              <div id="teamsTable" class="admin-table-wrap"><div class="admin-empty">Loading teams…</div></div>
+              <div id="teamsTable" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading teams…</span><i></i><i></i><i></i></div></div>
             </section>
             <section class="admin-card" data-sub="people">
-              <div class="admin-toolbar"><div><h2>People & account status</h2><p class="hint" style="margin:4px 0 0">Manage existing Medfield profiles. Status changes are recorded in the audit log.</p></div><input id="peopleSearch" type="search" placeholder="Search name, email or member code"></div>
-              <div id="peopleTable" class="admin-table-wrap"><div class="admin-empty">Loading people…</div></div>
+              <div class="admin-toolbar"><div><h2>People & account status</h2><p class="hint" style="margin:4px 0 0">Manage existing Medfield profiles. Status changes are recorded in the audit log.</p></div><label class="sr-only" for="peopleSearch">Search name, email or member code</label><input id="peopleSearch" type="search" placeholder="Search name, email or member code"></div>
+              <div id="peopleTable" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading people…</span><i></i><i></i><i></i></div></div>
             </section>
             <section class="admin-card" data-sub="people">
               <h2>Create a Medfield profile</h2><p class="hint">The Supabase Auth user must exist before its Medfield profile can be created.</p>
@@ -267,7 +277,7 @@
                 <div class="wide"><label for="grantReason">Reason / notes</label><textarea id="grantReason" maxlength="500" placeholder="Optional reason for this authority"></textarea></div>
                 <div class="wide"><button class="action-btn" type="submit">Grant authority</button></div>
               </form>
-              <div id="permissionGrantTable" class="admin-table-wrap" style="margin-top:14px"><div class="admin-empty">Loading authority grants…</div></div>
+              <div id="permissionGrantTable" class="admin-table-wrap" style="margin-top:14px"><div class="skel" role="status"><span class="sr-only">Loading authority grants…</span><i></i><i></i><i></i></div></div>
             </section>
           </div>
         </div>
@@ -341,7 +351,7 @@
             </section>
             <section class="doctor-card" id="doctorApprovalCard" data-sub="pending">
               <div class="doctor-toolbar"><div><h2>Doctor approval queue</h2><p class="hint" style="margin:4px 0 0">Review doctors submitted by supervisors.</p></div><span class="status-tag pending">Platform Admin</span></div>
-              <div id="doctorPendingTable" class="admin-table-wrap"><div class="admin-empty">Loading…</div></div>
+              <div id="doctorPendingTable" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading…</span><i></i><i></i><i></i></div></div>
             </section>
             <section class="doctor-card" id="doctorBrowseCard" data-sub="browse">
               <div class="doctor-toolbar"><div><h2>Doctors</h2><p class="hint" style="margin:4px 0 0">Search by name or specialty. Pick a location to narrow the list.</p></div></div>
@@ -351,16 +361,16 @@
                 <div><label for="browseLocation">Location</label><select id="browseLocation"></select></div>
                 <div><label for="browseSearch">Search</label><input id="browseSearch" type="search" placeholder="Search doctor or specialty" maxlength="100"></div>
               </div>
-              <div id="browseTable" class="admin-table-wrap"><div class="admin-empty">Loading doctors…</div></div>
+              <div id="browseTable" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading doctors…</span><i></i><i></i><i></i></div></div>
               <div class="doctor-toolbar" id="browsePager"><span id="browseRange"></span><span><button type="button" class="action-btn secondary" id="browsePrev">Previous</button> <button type="button" class="action-btn secondary" id="browseNext">Next</button></span></div>
             </section>
             <section class="doctor-card" id="doctorDirectoryCard" data-sub="directory">
-              <div class="doctor-toolbar"><div><h2>All doctors (administration)</h2><p class="hint" style="margin:4px 0 0">Approved doctors and their locations.</p></div><input id="doctorSearch" type="search" placeholder="Search doctor, specialty or location"></div>
-              <div id="doctorDirectoryTable" class="admin-table-wrap"><div class="admin-empty">Loading doctors…</div></div>
+              <div class="doctor-toolbar"><div><h2>All doctors (administration)</h2><p class="hint" style="margin:4px 0 0">Approved doctors and their locations.</p></div><label class="sr-only" for="doctorSearch">Search doctor, specialty or location</label><input id="doctorSearch" type="search" placeholder="Search doctor, specialty or location"></div>
+              <div id="doctorDirectoryTable" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading doctors…</span><i></i><i></i><i></i></div></div>
             </section>
             <section class="doctor-card" id="doctorAssignmentsCard" data-sub="history">
               <div class="doctor-toolbar"><div><h2>Location assignment history</h2><p class="hint" style="margin:4px 0 0">Current and previously removed assignments are shown here.</p></div></div>
-              <div id="doctorAssignmentsTable" class="admin-table-wrap"><div class="admin-empty">Loading assignments…</div></div>
+              <div id="doctorAssignmentsTable" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading assignments…</span><i></i><i></i><i></i></div></div>
             </section>
           </div>
         </div>
@@ -411,16 +421,16 @@
               </section>
             </div>
             <section class="doctor-card" data-sub="stock">
-              <div class="doctor-toolbar"><div><h2 id="catalogueTitle">Sample catalogue & stock</h2><p class="hint" id="catalogueHint" style="margin:4px 0 0">Live product balances. Platform Admin can also set minimum stock thresholds.</p></div><input id="sampleSearch" type="search" placeholder="Search sample products"></div>
-              <div id="sampleCatalogueTable" class="admin-table-wrap"><div class="admin-empty">Loading sample catalogue…</div></div>
+              <div class="doctor-toolbar"><div><h2 id="catalogueTitle">Sample catalogue & stock</h2><p class="hint" id="catalogueHint" style="margin:4px 0 0">Live product balances. Platform Admin can also set minimum stock thresholds.</p></div><label class="sr-only" for="sampleSearch">Search sample products</label><input id="sampleSearch" type="search" placeholder="Search sample products"></div>
+              <div id="sampleCatalogueTable" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading sample catalogue…</span><i></i><i></i><i></i></div></div>
             </section>
             <section class="doctor-card" id="memberInventoryCard" data-sub="mine">
               <div class="doctor-toolbar"><div><h2>My sample inventory</h2><p class="hint" style="margin:4px 0 0">Your current balance is calculated from the permanent inventory ledger.</p></div></div>
-              <div id="memberInventoryTable" class="admin-table-wrap"><div class="admin-empty">Loading inventory…</div></div>
+              <div id="memberInventoryTable" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading inventory…</span><i></i><i></i><i></i></div></div>
             </section>
             <section class="doctor-card" id="inventoryHistoryCard" data-sub="history">
               <div class="doctor-toolbar"><div><h2>Inventory transaction history</h2><p class="hint" style="margin:4px 0 0">Complete transaction history visible to your account, ordered newest first.</p></div></div>
-              <div id="inventoryHistoryTable" class="admin-table-wrap"><div class="admin-empty">Loading transactions…</div></div>
+              <div id="inventoryHistoryTable" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading transactions…</span><i></i><i></i><i></i></div></div>
             </section>
           </div>
         </div>
@@ -479,11 +489,11 @@
               <div class="doctor-toolbar"><div><h2>Team daily reports</h2><p class="hint" style="margin:4px 0 0">Review submitted reports for members within your supervision scope.</p></div><button class="action-btn secondary" type="button" id="refreshVisitReportsButton">Refresh</button></div>
               <div class="doctor-form" style="margin-top:12px"><div id="svTeamField" class="hidden"><label for="svTeam">Team</label><select id="svTeam"></select></div><div><label for="svMember">Member</label><select id="svMember"></select></div><div id="visitsPeriod"></div></div>
               <p class="hint" id="svRange"></p>
-              <div id="supervisorReportsTable" class="admin-table-wrap"><div class="admin-empty">Loading reports…</div></div>
+              <div id="supervisorReportsTable" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading reports…</span><i></i><i></i><i></i></div></div>
               <div class="doctor-form" style="margin-top:14px"><div class="wide"><label for="supervisorReviewNote">Review note (optional)</label><textarea id="supervisorReviewNote" maxlength="1000" placeholder="Feedback for the member"></textarea></div></div>
               <div id="selectedReportVisits" class="admin-table-wrap" style="margin-top:14px"><div class="admin-empty">Open a report with the View button.</div></div>
               <div class="sectionhead" style="margin-top:22px"><h2>Pending attendance & late-entry approvals</h2><button class="action-btn secondary" type="button" id="refreshExceptionQueueButton">Refresh</button></div>
-              <div id="supervisorExceptionQueue" class="admin-table-wrap"><div class="admin-empty">Loading approvals…</div></div>
+              <div id="supervisorExceptionQueue" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading approvals…</span><i></i><i></i><i></i></div></div>
             </section>
           </div>
         </div>
@@ -507,11 +517,11 @@
             </section>
             <section class="doctor-card" id="supervisorDayOffQueueCard">
               <div class="doctor-toolbar"><div><h2>Requests awaiting your decision</h2><p class="hint" style="margin:4px 0 0">Review each member’s requests in earliest-requested order. Paid allowance is checked again when approving.</p></div><button class="action-btn secondary" id="refreshDayOffQueueButton" type="button">Refresh</button></div>
-              <div id="supervisorDayOffQueue" class="admin-table-wrap"><div class="admin-empty">Loading requests…</div></div>
+              <div id="supervisorDayOffQueue" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading requests…</span><i></i><i></i><i></i></div></div>
             </section>
             <section class="doctor-card">
               <div class="doctor-toolbar"><div><h2 id="dayOffCalendarTitle">Day-off calendar & request history</h2><p class="hint" style="margin:4px 0 0">Approved days are shown here for members and their supervisors.</p></div><button class="action-btn secondary" id="refreshDayOffCalendarButton" type="button">Refresh</button></div>
-              <div id="dayOffCalendarTable" class="admin-table-wrap"><div class="admin-empty">Loading day-off records…</div></div>
+              <div id="dayOffCalendarTable" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading day-off records…</span><i></i><i></i><i></i></div></div>
             </section>
           </div>
         </div>
@@ -546,7 +556,7 @@
         <div id="scheduleManagementPage" class="hidden">
           <section class="stage8-panel" data-sub="meetings">
             <h2>Upcoming meetings</h2><p class="hint">Times are Damascus time.</p>
-            <div id="upcomingMeetings"><div class="admin-empty">Loading…</div></div>
+            <div id="upcomingMeetings"><div class="skel" role="status"><span class="sr-only">Loading…</span><i></i><i></i><i></i></div></div>
           </section>
           <section class="stage8-panel section hidden" id="meetingChangeCard" data-sub="meetings">
             <h2>Change the upcoming meeting</h2><p class="hint">This changes one meeting only. After it takes place, the normal schedule returns. The team is notified.</p>
@@ -580,15 +590,15 @@
           </section>
           <section class="stage8-panel section" data-sub="weekly">
             <div class="admin-toolbar"><div><h2>Schedule history</h2><p class="hint" style="margin:4px 0 0">Effective dates and temporary meeting-day changes visible to your account.</p></div><button id="refreshScheduleButton" class="action-btn secondary" type="button">Refresh</button></div>
-            <div id="scheduleHistoryTable" class="admin-table-wrap"><div class="admin-empty">Loading schedule…</div></div>
+            <div id="scheduleHistoryTable" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading schedule…</span><i></i><i></i><i></i></div></div>
           </section>
           <section class="stage8-panel section" data-sub="leave">
             <div class="admin-toolbar"><div><h2>Approved upcoming days off</h2><p class="hint" style="margin:4px 0 0">Approved absences for you and the teams in your access scope. Private request reasons are not shown here.</p></div><button id="refreshApprovedDaysButton" class="action-btn secondary" type="button">Refresh</button></div>
-            <div id="approvedDaysScheduleTable" class="admin-table-wrap"><div class="admin-empty">Loading approved days off…</div></div>
+            <div id="approvedDaysScheduleTable" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading approved days off…</span><i></i><i></i><i></i></div></div>
           </section>
         </div>
         <div id="profileManagementPage" class="hidden">
-          <section class="stage8-panel" id="profileInfoPanel" style="max-width:820px;margin-bottom:16px"><h2>About me</h2><div id="profileInfoBody"><div class="admin-empty">Loading…</div></div></section>
+          <section class="stage8-panel" id="profileInfoPanel" style="max-width:820px;margin-bottom:16px"><h2>About me</h2><div id="profileInfoBody"><div class="skel" role="status"><span class="sr-only">Loading…</span><i></i><i></i><i></i></div></div></section>
           <section class="stage8-panel hidden" id="profileTeamPanel" style="max-width:820px;margin-bottom:16px"><h2>My team members</h2><p class="hint">Select a member to see their details.</p><div id="profileTeamList" class="person-row"></div></section>
           <section class="stage8-panel hidden" id="profileAdminPanel" style="max-width:820px;margin-bottom:16px"><h2>Organisation</h2><div id="profileOrgCounts" class="stage8-grid"></div>
             <div class="doctor-form" style="margin-top:12px"><div><label for="profPickSup">Supervisor</label><select id="profPickSup"></select></div><div><label for="profPickMem">Member</label><select id="profPickMem"></select></div></div></section>
@@ -616,19 +626,19 @@
             <h2>My account & activity history</h2>
             <p class="hint">A personal record of account changes and your own Medfield activity. This page is read-only.</p>
             <div id="historyAccountSummary" class="admin-note">Loading your account history…</div>
-            <div id="historyAuditTable" class="admin-table-wrap" style="margin-top:14px"><div class="admin-empty">Loading account activity…</div></div>
+            <div id="historyAuditTable" class="admin-table-wrap" style="margin-top:14px"><div class="skel" role="status"><span class="sr-only">Loading account activity…</span><i></i><i></i><i></i></div></div>
           </div>
-          <div class="stage8-panel section"><h2>Visit history</h2><p class="hint">Doctor and pharmacy visit records for the chosen period.</p><div id="historyVisitsTable" class="admin-table-wrap"><div class="admin-empty">Loading…</div></div></div>
-          <div class="stage8-panel section"><h2>Daily reports</h2><p class="hint">Submitted and historical daily reports.</p><div id="historyReportsTable" class="admin-table-wrap"><div class="admin-empty">Loading…</div></div></div>
-          <div class="stage8-panel section"><h2>Attendance & day-off history</h2><p class="hint">Attendance exceptions, late-entry requests and day-off requests for the chosen period.</p><div id="historyAttendanceTable" class="admin-table-wrap"><div class="admin-empty">Loading…</div></div></div>
-          <div class="stage8-panel section" id="historyInventoryPanel"><h2>Sample inventory history</h2><p class="hint">Your personal sample inventory movements.</p><div id="historyInventoryTable" class="admin-table-wrap"><div class="admin-empty">Loading…</div></div></div>
+          <div class="stage8-panel section"><h2>Visit history</h2><p class="hint">Doctor and pharmacy visit records for the chosen period.</p><div id="historyVisitsTable" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading…</span><i></i><i></i><i></i></div></div></div>
+          <div class="stage8-panel section"><h2>Daily reports</h2><p class="hint">Submitted and historical daily reports.</p><div id="historyReportsTable" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading…</span><i></i><i></i><i></i></div></div></div>
+          <div class="stage8-panel section"><h2>Attendance & day-off history</h2><p class="hint">Attendance exceptions, late-entry requests and day-off requests for the chosen period.</p><div id="historyAttendanceTable" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading…</span><i></i><i></i><i></i></div></div></div>
+          <div class="stage8-panel section" id="historyInventoryPanel"><h2>Sample inventory history</h2><p class="hint">Your personal sample inventory movements.</p><div id="historyInventoryTable" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading…</span><i></i><i></i><i></i></div></div></div>
           <div class="admin-actions"><button id="refreshHistoryButton" class="action-btn secondary" type="button">Refresh history</button></div>
         </div>
         <div id="coverageManagementPage" class="hidden">
           <div class="stage8-panel" style="margin-bottom:16px"><h2>Period</h2>
             <div class="doctor-form"><div id="cvTeamField" class="hidden"><label for="cvTeam">Team</label><select id="cvTeam"></select></div><div id="cvMemberField" class="hidden"><label for="cvMember">Member</label><select id="cvMember"></select></div><div id="coveragePeriod"></div><div><label for="cvShow">Doctors</label><select id="cvShow"><option value="missed">Not visited</option><option value="visited">Visited</option><option value="all">All doctors</option></select></div></div>
           </div>
-          <div class="stage8-panel section"><h2>Doctor coverage</h2><p class="hint">Active doctors in your locations, and whether they were visited in the chosen period.</p><div id="cvResults"><div class="admin-empty">Loading…</div></div></div>
+          <div class="stage8-panel section"><h2>Doctor coverage</h2><p class="hint">Active doctors in your locations, and whether they were visited in the chosen period.</p><div id="cvResults"><div class="skel" role="status"><span class="sr-only">Loading…</span><i></i><i></i><i></i></div></div></div>
           <div class="admin-actions"><button id="cvRefreshButton" class="action-btn secondary" type="button">Refresh coverage</button><button id="cvCsvButton" class="action-btn secondary" type="button">Download CSV</button></div>
         </div>
         <div id="approvalsManagementPage" class="hidden">
@@ -648,7 +658,7 @@
           </section>
           <section class="stage8-panel section">
             <div class="admin-toolbar"><div><h2>Member registration requests</h2><p class="hint" style="margin:4px 0 0">Administrators approve or reject supervisor submissions. For approval, first create the matching Auth user in Supabase Authentication and enter its UUID.</p></div><button id="refreshApprovalsButton" class="action-btn secondary" type="button">Refresh</button></div>
-            <div id="registrationRequestsTable" class="admin-table-wrap"><div class="admin-empty">Loading registration requests…</div></div>
+            <div id="registrationRequestsTable" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading registration requests…</span><i></i><i></i><i></i></div></div>
           </section>
           <section class="stage8-panel section">
             <h2>Other approval workspaces</h2><p class="hint">These modules retain their existing secure review workflows.</p>
@@ -664,7 +674,7 @@
             <section class="doctor-card" id="taskMineCard" data-sub="mine">
               <div class="doctor-toolbar"><div><h2>My tasks</h2><p class="hint" style="margin:4px 0 0">Tasks assigned to you. Mark them done when they are finished.</p></div>
                 <select id="taskMineFilter" class="inline-select" aria-label="Show"><option value="open">Open</option><option value="done">Done</option><option value="all">All</option></select></div>
-              <div id="taskMineList"><div class="admin-empty">Loading tasks…</div></div>
+              <div id="taskMineList"><div class="skel" role="status"><span class="sr-only">Loading tasks…</span><i></i><i></i><i></i></div></div>
             </section>
             <section class="doctor-card hidden" id="taskAssignCard" data-sub="assign">
               <h2>Assign a task</h2><p class="hint" id="taskAssignHint">People you choose are notified and can mark the task as done.</p>
@@ -684,7 +694,7 @@
             </section>
             <section class="doctor-card hidden" id="taskSentCard" data-sub="sent">
               <div class="doctor-toolbar"><div><h2>Assigned tasks</h2><p class="hint" style="margin:4px 0 0">Follow progress and see who has finished.</p></div></div>
-              <div id="taskSentList"><div class="admin-empty">Loading tasks…</div></div>
+              <div id="taskSentList"><div class="skel" role="status"><span class="sr-only">Loading tasks…</span><i></i><i></i><i></i></div></div>
             </section>
           </div>
         </div>
@@ -704,16 +714,16 @@
             </section>
             <section class="doctor-card hidden" id="giftMineCard" data-sub="mine">
               <div class="doctor-toolbar"><div><h2>My requests</h2><p class="hint" style="margin:4px 0 0">Follow each request from your supervisor to the administrator.</p></div></div>
-              <div id="giftMineList"><div class="admin-empty">Loading requests…</div></div>
+              <div id="giftMineList"><div class="skel" role="status"><span class="sr-only">Loading requests…</span><i></i><i></i><i></i></div></div>
             </section>
             <section class="doctor-card hidden" id="giftReviewCard" data-sub="review">
               <div class="doctor-toolbar"><div><h2>Requests to review</h2><p class="hint" style="margin:4px 0 0" id="giftReviewHint">Requests waiting for your decision.</p></div></div>
-              <div id="giftReviewList"><div class="admin-empty">Loading requests…</div></div>
+              <div id="giftReviewList"><div class="skel" role="status"><span class="sr-only">Loading requests…</span><i></i><i></i><i></i></div></div>
             </section>
             <section class="doctor-card hidden" id="giftAllCard" data-sub="all">
               <div class="doctor-toolbar"><div><h2>All requests</h2><p class="hint" style="margin:4px 0 0">The latest 200 requests in your scope.</p></div>
                 <select id="giftAllFilter" class="inline-select" aria-label="Show"><option value="all">All</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select></div>
-              <div id="giftAllTable" class="admin-table-wrap"><div class="admin-empty">Loading requests…</div></div>
+              <div id="giftAllTable" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading requests…</span><i></i><i></i><i></i></div></div>
             </section>
           </div>
         </div>
@@ -728,7 +738,7 @@
               <button class="action-btn" id="auditApplyButton" type="button">Apply filters</button>
               <button class="action-btn secondary" id="auditExportButton" type="button">Export Excel</button>
             </div>
-            <div id="auditTableWrap" class="admin-table-wrap"><div class="admin-empty">Loading audit log…</div></div>
+            <div id="auditTableWrap" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading audit log…</span><i></i><i></i><i></i></div></div>
             <div class="admin-toolbar" style="margin-top:12px"><span id="auditPageInfo" class="hint" style="margin:0"></span><div class="admin-actions" style="margin:0"><button class="action-btn secondary" id="auditNewerButton" type="button">Newer</button><button class="action-btn secondary" id="auditOlderButton" type="button">Older</button></div></div>
           </section>
         </div>
@@ -764,7 +774,7 @@
     }
     function showApp(profile) {
       currentProfile = profile;
-      setupTasksGiftsRoles();if(typeof setupQuickAdd==="function")setupQuickAdd();
+      setupTasksGiftsRoles();if(typeof setupQuickAdd==="function")setupQuickAdd();if(typeof restoreFilters==="function")restoreFilters();
       const suspendedReadOnly = profile.role === "member" && profile.status === "suspended";
       document.querySelector('[data-page="teams"]').classList.toggle("hidden", profile.role !== "platform_admin" || suspendedReadOnly);
       document.querySelector('[data-page="approvals"]').classList.toggle("hidden", profile.role === "member" || suspendedReadOnly);
@@ -984,7 +994,7 @@
     }
     async function loadOrganizationData() {
       if (!supabaseClient || currentProfile?.role !== "platform_admin") return;
-      ["teamsTable","peopleTable","supervisorAssignments"].forEach(id => byId(id).innerHTML = '<div class="admin-empty">Loading…</div>');
+      ["teamsTable","peopleTable","supervisorAssignments"].forEach(id => byId(id).innerHTML = '<div class="skel" role="status"><span class="sr-only">Loading…</span><i></i><i></i><i></i></div>');
       try {
         // Load every RLS-visible organization record in stable pages. Supabase's default
         // response cap must never silently truncate people, teams or assignment history.
@@ -1045,8 +1055,8 @@
     function renderPeopleTable() {
       const term=(byId("peopleSearch").value||"").trim().toLowerCase();
       const rows=orgData.profiles.filter(p=>`${p.full_name} ${p.email} ${p.member_code||""} ${p.role} ${p.status}`.toLowerCase().includes(term));
-      const html=rows.map(p=>`<tr><td><div class="person-cell">${miniAvatar(p)}<div><strong>${escapeHtml(p.full_name)}</strong><div style="color:var(--muted)">${escapeHtml(p.email)}</div></div></div></td><td>${escapeHtml(p.role.replaceAll("_"," "))}</td><td>${escapeHtml(p.member_code||"—")}</td><td><span class="status-tag ${escapeHtml(p.status)}">${escapeHtml(p.status)}</span></td><td>${p.id===currentProfile.id?'<span style="color:var(--muted)">Current account</span>':`<select class="inline-select" data-status-select="${escapeHtml(p.id)}"><option value="active" ${p.status==="active"?"selected":""}>Active</option><option value="inactive" ${p.status==="inactive"?"selected":""}>Inactive</option><option value="suspended" ${p.status==="suspended"?"selected":""}>Suspended</option><option value="pending" ${p.status==="pending"?"selected":""}>Pending</option></select> <button class="action-btn secondary" data-save-status="${escapeHtml(p.id)}">Save</button>`}</td></tr>`).join("");
-      byId("peopleTable").innerHTML=html?`<table class="admin-table"><thead><tr><th>Person</th><th>Role</th><th>Member code</th><th>Status</th><th>Change status</th></tr></thead><tbody>${html}</tbody></table>`:'<div class="admin-empty">No matching profiles.</div>';
+      const html=limitRows("people",rows,term,renderPeopleTable).map(p=>`<tr><td><div class="person-cell">${miniAvatar(p)}<div><strong>${escapeHtml(p.full_name)}</strong><div style="color:var(--muted)">${escapeHtml(p.email)}</div></div></div></td><td>${escapeHtml(p.role.replaceAll("_"," "))}</td><td>${escapeHtml(p.member_code||"—")}</td><td><span class="status-tag ${escapeHtml(p.status)}">${escapeHtml(p.status)}</span></td><td>${p.id===currentProfile.id?'<span style="color:var(--muted)">Current account</span>':`<select class="inline-select" data-status-select="${escapeHtml(p.id)}"><option value="active" ${p.status==="active"?"selected":""}>Active</option><option value="inactive" ${p.status==="inactive"?"selected":""}>Inactive</option><option value="suspended" ${p.status==="suspended"?"selected":""}>Suspended</option><option value="pending" ${p.status==="pending"?"selected":""}>Pending</option></select> <button class="action-btn secondary" data-save-status="${escapeHtml(p.id)}">Save</button>`}</td></tr>`).join("");
+      byId("peopleTable").innerHTML=html?`<table class="admin-table"><thead><tr><th>Person</th><th>Role</th><th>Member code</th><th>Status</th><th>Change status</th></tr></thead><tbody>${html}</tbody></table>${moreBar("people",rows.length)}`:emptyAction("No matching profiles.",term?"Clear search":"","clear:peopleSearch");
     }
     function loadEditTeamDetails() {
       const team=orgData.teams.find(t=>t.id===byId("editTeamSelect").value);
@@ -1095,15 +1105,14 @@
     byId("teamsTable").addEventListener("click",async e=>{
       const button=e.target.closest("[data-team-toggle]");if(!button)return;
       const isActive=button.dataset.active==="true";
-      const promptText=isActive?"Deactivate this team? Any current members must be reassigned first.":"Activate this team?";
-      if(!confirm(promptText))return;
+      if(!await askConfirm(isActive?"Deactivate this team?":"Activate this team?",isActive?"Any current members must be reassigned first.":"The team becomes available again for assignments.",isActive?"Deactivate":"Activate",isActive))return;
       setButtonBusy(button,true);
       try {await callAdminRpc("admin_set_team_active",{p_team_id:button.dataset.teamToggle,p_is_active:!isActive},`Team ${isActive?"deactivated":"activated"} successfully.`);}
       catch(err){showAdminMessage(err.message,"error");}finally{setButtonBusy(button,false);}
     });
     byId("supervisorAssignments").addEventListener("click",async e=>{
       const button=e.target.closest("[data-remove-supervisor]");if(!button)return;
-      if(!confirm("Remove this supervisor from the team? Reassign their current members first."))return;
+      if(!await askConfirm("Remove this supervisor from the team?","Reassign their current members first.","Remove",true))return;
       setButtonBusy(button,true);
       try {await callAdminRpc("admin_remove_supervisor_from_team",{p_assignment_id:button.dataset.removeSupervisor},"Supervisor removed from the team.");}
       catch(err){showAdminMessage(err.message,"error");}finally{setButtonBusy(button,false);}
@@ -1112,7 +1121,7 @@
       const button=e.target.closest("[data-save-status]");if(!button)return;
       const profileId=button.dataset.saveStatus;const select=byId("peopleTable").querySelector(`[data-status-select="${profileId}"]`);
       const status=select?.value;if(!status)return;
-      const reason=prompt("Optional reason for this account status change:")||"";
+      const picked=await askNote("Change account status?",`The account will be set to "${status}". This is recorded in the audit log.`,{okLabel:"Change status",placeholder:"Optional reason",danger:status!=="active"});if(!picked)return;const reason=picked.note||"";
       setButtonBusy(button,true);
       try {await callAdminRpc("admin_set_profile_status",{p_profile_id:profileId,p_status:status,p_reason:reason},"Account status updated.");}
       catch(err){showAdminMessage(err.message,"error");}finally{setButtonBusy(button,false);}
@@ -1155,7 +1164,7 @@
     });
     byId("permissionGrantTable").addEventListener("click",async e=>{
       const button=e.target.closest("[data-revoke-grant]");if(!button)return;
-      if(!confirm("Revoke this supervisor authority immediately?"))return;setButtonBusy(button,true,"Revoking…");
+      if(!await askConfirm("Revoke this authority?","The supervisor loses it immediately.","Revoke",true))return;setButtonBusy(button,true,"Revoking…");
       try{const {error}=await supabaseClient.rpc("admin_revoke_supervisor_permission",{p_grant_id:button.dataset.revokeGrant,p_reason:"Revoked by Platform Administrator"});if(error)throw error;await loadOrganizationData();showAdminMessage("Authority revoked immediately.","success");}
       catch(err){showAdminMessage(err.message,"error");}finally{setButtonBusy(button,false);}
     });
@@ -1179,7 +1188,7 @@
     async function loadDoctorsData(){
       if(!supabaseClient||!currentProfile)return;
       const role=currentProfile.role;
-      ["doctorDirectoryTable","doctorPendingTable","doctorAssignmentsTable"].forEach(id=>byId(id).innerHTML='<div class="admin-empty">Loading…</div>');
+      ["doctorDirectoryTable","doctorPendingTable","doctorAssignmentsTable"].forEach(id=>byId(id).innerHTML='<div class="skel" role="status"><span class="sr-only">Loading…</span><i></i><i></i><i></i></div>');
       try{
         // All catalogue and membership lists are paged to completion, not just assignment history.
         const safeRows=fn=>fetchAllStage8Rows(fn).catch(()=>[]);
@@ -1255,20 +1264,20 @@
     function renderDoctorDirectory(){
       const term=(byId("doctorSearch").value||"").trim().toLowerCase();
       const rows=doctorData.doctors.filter(d=>`${d.full_name} ${d.specialty||""} ${doctorLocationNames(d.id).join(" ")} ${doctorClassificationName(d.classification_id)}`.toLowerCase().includes(term));
-      const html=rows.map(d=>{
+      const html=limitRows("doctors",rows,term,renderDoctorDirectory).map(d=>{
         const locIds=new Set(doctorData.doctorLocations.filter(x=>x.doctor_id===d.id).map(x=>x.location_id));
         const count=new Set(doctorData.assignments.filter(a=>!a.removed_at&&locIds.has(a.location_id)).map(a=>a.member_id)).size;
         const status=`<span class="status-tag ${d.status=== "active"?"active":d.status=== "pending"?"pending":"inactive"}">${escapeHtml(d.status)}</span>`;
         const action=currentProfile.role==="platform_admin"&&d.status!=="pending"?`<select class="inline-select" data-doctor-status="${escapeHtml(d.id)}"><option value="active" ${d.status==="active"?"selected":""}>Active</option><option value="inactive" ${d.status==="inactive"?"selected":""}>Inactive</option></select> <button class="action-btn secondary" data-doctor-status-save="${escapeHtml(d.id)}">Save</button>`:"—";
         return `<tr><td><strong>${escapeHtml(d.full_name)}</strong><div style="color:var(--muted)">${escapeHtml(d.specialty||"No specialty")}</div></td><td>${escapeHtml(doctorClassificationName(d.classification_id))}</td><td>${escapeHtml(doctorLocationNames(d.id).join(", ")||"—")}</td><td>${status}</td><td>${count}</td>${giftCell(d.id)}<td>${action}</td></tr>`;
       }).join("");
-      byId("doctorDirectoryTable").innerHTML=html?`<table class="admin-table"><thead><tr><th>Doctor</th><th>Classification</th><th>Locations</th><th>Status</th><th>Assigned members</th><th>Gifts</th><th>Admin action</th></tr></thead><tbody>${html}</tbody></table>`:'<div class="admin-empty">No doctors match your search.</div>';
+      byId("doctorDirectoryTable").innerHTML=html?`<table class="admin-table"><thead><tr><th>Doctor</th><th>Classification</th><th>Locations</th><th>Status</th><th>Assigned members</th><th>Gifts</th><th>Admin action</th></tr></thead><tbody>${html}</tbody></table>${moreBar("doctors",rows.length)}`:emptyAction("No doctors match your search.",term?"Clear search":"","clear:doctorSearch");
     }
     function renderDoctorAssignments(){
       const nameOf=id=>doctorData.locations.find(x=>x.id===id)?.name||"Location";
-      const rows=doctorData.assignments.map(a=>{const current=!a.removed_at;
+      const rows=limitRows("assignments",doctorData.assignments,"",renderDoctorAssignments).map(a=>{const current=!a.removed_at;
         return `<tr><td>${escapeHtml(nameOf(a.location_id))}</td><td>${escapeHtml(doctorPersonName(a.member_id))}</td><td>${new Date(a.assigned_at).toLocaleDateString()}</td><td><span class="status-tag ${current?"active":"inactive"}">${current?"Current":"Removed"}</span>${a.removed_at?`<div class="metric-note">Removed ${new Date(a.removed_at).toLocaleDateString()}</div>`:""}</td></tr>`;}).join("");
-      byId("doctorAssignmentsTable").innerHTML=rows?`<table class="admin-table"><thead><tr><th>Location</th><th>Member</th><th>Assigned</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table>`:'<div class="admin-empty">No location assignment history is available in your access scope.</div>';
+      byId("doctorAssignmentsTable").innerHTML=rows?`<table class="admin-table"><thead><tr><th>Location</th><th>Member</th><th>Assigned</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table>${moreBar("assignments",doctorData.assignments.length)}`:'<div class="admin-empty">No location assignment history is available in your access scope.</div>';
     }
     async function refreshDoctorsWithMessage(message){const ok=await loadDoctorsData();if(ok&&message)showDoctorMessage(message);}
     // ---- Locations model: assignment forms ----
@@ -1439,7 +1448,7 @@
     byId("doctorPendingTable").addEventListener("click",async e=>{
       const approve=e.target.closest("[data-doctor-approve]");const reject=e.target.closest("[data-doctor-reject]");if(!approve&&!reject)return;
       const id=(approve||reject).dataset.doctorApprove||(approve||reject).dataset.doctorReject;
-      const status=approve?"active":"inactive";if(!confirm(approve?"Approve this doctor and make it available for assignment?":"Reject this doctor submission?"))return;
+      const status=approve?"active":"inactive";if(!await askConfirm(approve?"Approve this doctor?":"Reject this doctor submission?",approve?"The doctor becomes available for assignment.":"The submission will be marked inactive.",approve?"Approve":"Reject",!approve))return;
       setButtonBusy(approve||reject,true);
       try{const {error}=await supabaseClient.rpc("admin_set_doctor_status",{p_doctor_id:id,p_status:status});if(error)throw error;await refreshDoctorsWithMessage(approve?"Doctor approved.":"Doctor submission rejected.");}
       catch(err){showDoctorMessage(err.message,"error");}finally{setButtonBusy(approve||reject,false);}
@@ -1487,14 +1496,14 @@
       const options=inventoryData.products.map(p=>`<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join("");
       ["collectProduct","receiveProduct","adjustProduct"].forEach(id=>{const el=byId(id);if(el){const old=el.value;el.innerHTML='<option value="">Select product</option>'+options;el.value=old;}});
       const q=(byId("sampleSearch")?.value||"").trim().toLowerCase();
-      const rows=inventoryData.products.filter(p=>p.name.toLowerCase().includes(q)).map(p=>{
+      const matchedProducts=inventoryData.products.filter(p=>p.name.toLowerCase().includes(q));const rows=limitRows("catalogue",matchedProducts,q,renderInventoryData).map(p=>{
         if(isMember)return `<tr><td><strong>${escapeHtml(p.name)}</strong></td></tr>`;
         const c=centralMap.get(p.id);const qty=c?Number(c.quantity):0;const min=c?Number(c.minimum_quantity):0;
         const stock=`${qty.toLocaleString()}${qty<=min?` <span class="status-tag pending">Low stock</span>`:""}`;
         const minimum=isAdmin?`<input type="number" min="0" step="1" value="${min}" data-minimum-value="${escapeHtml(p.id)}" style="width:80px;padding:6px;border:1px solid var(--bd);border-radius:6px"> <button class="action-btn secondary" data-save-minimum="${escapeHtml(p.id)}">Save</button>`:"—";
         return `<tr><td><strong>${escapeHtml(p.name)}</strong></td><td>${stock}</td><td>${minimum}</td></tr>`;
       }).join("");
-      byId("sampleCatalogueTable").innerHTML=rows?`<table class="admin-table"><thead><tr><th>Product</th>${isMember?"":"<th>Central availability</th><th>Minimum stock</th>"}</tr></thead><tbody>${rows}</tbody></table>`:'<div class="admin-empty">No matching sample products.</div>';
+      byId("sampleCatalogueTable").innerHTML=rows?`<table class="admin-table"><thead><tr><th>Product</th>${isMember?"":"<th>Central availability</th><th>Minimum stock</th>"}</tr></thead><tbody>${rows}</tbody></table>${moreBar("catalogue",matchedProducts.length)}`:emptyAction("No matching sample products.",q?"Clear search":"","clear:sampleSearch");
       const invRows=inventoryData.products.map(p=>({name:p.name,quantity:balances.get(p.id)||0})).filter(x=>x.quantity!==0).sort((a,b)=>a.name.localeCompare(b.name));
       byId("memberInventoryTable").innerHTML=invRows.length?`<table class="admin-table"><thead><tr><th>Sample product</th><th>Current quantity</th></tr></thead><tbody>${invRows.map(x=>`<tr><td>${escapeHtml(x.name)}</td><td><strong>${x.quantity.toLocaleString()}</strong></td></tr>`).join("")}</tbody></table>`:'<div class="admin-empty">No sample inventory recorded yet.</div>';
       if(!isMember){
@@ -1608,7 +1617,7 @@
     function renderVisitRows(){
       const rows=visitData.visits.map(v=>{const editable=(Date.now()-new Date(v.created_at).getTime())<=600000;const samples=(visitData.visitSamples||[]).filter(x=>x.visit_id===v.id).map(x=>{const product=visitData.products.find(p=>p.id===x.product_id);return `${escapeHtml(product?.name||"Sample")} × ${Number(x.quantity)}`;}).join("; ")||"—";return `<tr><td>${escapeHtml(v.visit_type)}</td><td>${escapeHtml(v.doctor_name_snapshot||v.pharmacy_name||"—")}</td><td>${escapeHtml(v.specialty_snapshot||"—")}</td><td>${escapeHtml(visitData.locations.find(x=>x.id===v.location_id)?.name||"—")}</td><td>${escapeHtml(samples)}</td><td>${escapeHtml(v.notes||"—")}</td><td>${editable?`<button class="action-btn secondary" data-correct-visit="${escapeHtml(v.id)}" data-current-notes="${escapeHtml(v.notes||"")}">Correct visit</button>`:'—'}</td></tr>`;}).join("");
       const credit=Number(visitData.report?.credited_doctor_visits||0);const creditRow=credit?`<tr><td>Double Visit credit</td><td>Additional doctor visits</td><td>—</td><td>—</td><td>—</td><td>${credit} credited after supervisor approval</td><td>—</td></tr>`:"";
-      byId("dailyVisitRows").innerHTML=(rows||creditRow)?`<table class="admin-table"><thead><tr><th>Type</th><th>Name</th><th>Specialty</th><th>Location</th><th>Samples distributed</th><th>Notes</th><th>Correction</th></tr></thead><tbody>${rows}${creditRow}</tbody></table>`:'<div class="admin-empty">No visits have been added to this report yet.</div>';
+      byId("dailyVisitRows").innerHTML=(rows||creditRow)?`<table class="admin-table"><thead><tr><th>Type</th><th>Name</th><th>Specialty</th><th>Location</th><th>Samples distributed</th><th>Notes</th><th>Correction</th></tr></thead><tbody>${rows}${creditRow}</tbody></table>`:'<div class="admin-empty">No visits have been added to this report yet.</div>'.replace("</div>",currentProfile?.role==="member"&&visitData.report?.status!=="submitted"?`<div class="empty-next"><button type="button" class="action-btn secondary" data-go="focus:visitType">Add a visit</button></div></div>`:"</div>");
       renderVisitCounts();byId("submitVisitReportButton").disabled=!visitData.report||visitData.report.status!=="open"||(visitData.visits.length===0&&credit===0);
     }
     function fillVisitPickers(){
@@ -1697,7 +1706,7 @@
       }catch(err){visitData.report=null;visitData.visits=[];byId("visitEntryForm").classList.add("hidden");byId("submitVisitReportButton").disabled=true;byId("visitReportStatus").textContent=err.message;renderVisitRows();if(showMessage)showVisitsMessage(err.message,"error");}
     }
     async function loadSupervisorReports(withQueue){
-      const box=byId("supervisorReportsTable");box.innerHTML='<div class="admin-empty">Loading reports…</div>';
+      const box=byId("supervisorReportsTable");box.innerHTML='<div class="skel" role="status"><span class="sr-only">Loading reports…</span><i></i><i></i><i></i></div>';
       let rows=[];
       try{
         await fillScope("svTeam","svMember","svTeamField");
@@ -1736,7 +1745,7 @@
         byId("visitEntryForm").reset();byId("visitType").dispatchEvent(new Event("change"));await openOrLoadVisitReport(false);await applyMemberStock();showVisitsMessage("Visit saved. Any distributed samples were deducted from your inventory.");
       }catch(err){if(isNetworkError(err)){const has=byId("visitType").value==="doctor"?byId("visitDoctor").value:byId("visitPharmacy").value.trim();if(has)queueVisitFromForm(window.__visitCid);else showVisitsMessage("Connection lost while refreshing. Your visit was saved; reload the report when online.","warning");}else showVisitsMessage(err.message,"error");}finally{setButtonBusy(button,false);}
     });
-    byId("submitVisitReportButton").addEventListener("click",async()=>{if(!visitData.report)return;const button=byId("submitVisitReportButton");if(!confirm("Submit this daily report? You will not be able to add more visits after submission."))return;setButtonBusy(button,true,"Submitting…");try{const {data,error}=await supabaseClient.rpc("member_submit_daily_report",{p_daily_report_id:visitData.report.id});if(error)throw error;await openOrLoadVisitReport(false);const alerts=data?.alerts||[];showVisitsMessage(alerts.length?`Report submitted. Supervisor alert: ${alerts.join("; ")}`:"Daily report submitted successfully.",alerts.length?"warning":"success");}catch(err){showVisitsMessage(err.message,"error");}finally{setButtonBusy(button,false);}});
+    byId("submitVisitReportButton").addEventListener("click",async()=>{if(!visitData.report)return;const button=byId("submitVisitReportButton");if(!await askConfirm("Submit this daily report?","You will not be able to add more visits after submission.","Submit"))return;setButtonBusy(button,true,"Submitting…");try{const {data,error}=await supabaseClient.rpc("member_submit_daily_report",{p_daily_report_id:visitData.report.id});if(error)throw error;await openOrLoadVisitReport(false);const alerts=data?.alerts||[];showVisitsMessage(alerts.length?`Report submitted. Supervisor alert: ${alerts.join("; ")}`:"Daily report submitted successfully.",alerts.length?"warning":"success");}catch(err){showVisitsMessage(err.message,"error");}finally{setButtonBusy(button,false);}});
     byId("refreshVisitReportsButton").addEventListener("click",loadSupervisorReports);
     byId("supervisorReportsTable").addEventListener("click",async e=>{const review=e.target.closest("[data-review-report]");const id=review?.dataset.reviewReport;if(!id)return;
       if(review){const btn=review;setButtonBusy(btn,true,"Saving…");try{const {error}=await supabaseClient.rpc("supervisor_review_daily_report",{p_daily_report_id:id,p_review_note:byId("supervisorReviewNote").value.trim()||null});if(error)throw error;byId("supervisorReviewNote").value="";await loadSupervisorReports(false);showVisitsMessage("Report marked as reviewed and member notified.");}catch(err){showVisitsMessage(err.message,"error");}finally{setButtonBusy(btn,false);}return;}
@@ -1766,7 +1775,7 @@
     byId("dayExceptionForm").addEventListener("submit",async e=>{e.preventDefault();const btn=byId("submitExceptionButton");setButtonBusy(btn,true,"Submitting…");try{const isDouble=byId("exceptionType").value==="double_visit";const {error}=await supabaseClient.rpc("member_submit_day_exception",{p_exception_date:byId("exceptionDate").value,p_exception_type:byId("exceptionType").value,p_other_member_id:isDouble?byId("exceptionOtherMember").value:null,p_doctors_visited:isDouble?Number(byId("exceptionDoctorCount").value):null,p_reason:byId("exceptionReason").value.trim()||null});if(error)throw error;byId("dayExceptionForm").reset();byId("exceptionType").dispatchEvent(new Event("change"));await loadMemberExceptionHistory();showVisitsMessage("Day exception submitted for supervisor approval.");}catch(err){showVisitsMessage(err.message,"error");}finally{setButtonBusy(btn,false);}});
     byId("lateEntryForm").addEventListener("submit",async e=>{e.preventDefault();const btn=byId("lateEntryButton");setButtonBusy(btn,true,"Requesting…");try{const {error}=await supabaseClient.rpc("member_request_late_entry",{p_requested_date:byId("lateEntryDate").value,p_reason:byId("lateEntryReason").value.trim()});if(error)throw error;byId("lateEntryForm").reset();await loadMemberExceptionHistory();showVisitsMessage("Late-entry request sent to your supervisor.");}catch(err){showVisitsMessage(err.message,"error");}finally{setButtonBusy(btn,false);}});
     byId("refreshExceptionQueueButton").addEventListener("click",()=>loadSupervisorExceptionQueue().catch(e=>showVisitsMessage(e.message,"error")));
-    byId("supervisorExceptionQueue").addEventListener("click",async e=>{const b=e.target.closest("[data-approve-request]");if(!b)return;const note=prompt("Optional review note:")||null;setButtonBusy(b,true,"Saving…");try{const approve=b.dataset.approve==="true",args={p_approve:approve,p_review_note:note};const fn=b.dataset.requestKind==="late"?"supervisor_decide_late_entry":"supervisor_decide_day_exception";args[b.dataset.requestKind==="late"?"p_request_id":"p_exception_id"]=b.dataset.approveRequest;const {error}=await supabaseClient.rpc(fn,args);if(error)throw error;await loadSupervisorExceptionQueue();showVisitsMessage(approve?"Request approved and member notified.":"Request rejected and member notified.");}catch(err){showVisitsMessage(err.message,"error");}finally{setButtonBusy(b,false);}});
+    byId("supervisorExceptionQueue").addEventListener("click",async e=>{const b=e.target.closest("[data-approve-request]");if(!b)return;const picked=await askNote(b.dataset.approve==="true"?"Approve this request?":"Reject this request?","The member will be notified.",{okLabel:b.dataset.approve==="true"?"Approve":"Reject",placeholder:"Optional review note",danger:b.dataset.approve!=="true"});if(!picked)return;const note=picked.note||null;setButtonBusy(b,true,"Saving…");try{const approve=b.dataset.approve==="true",args={p_approve:approve,p_review_note:note};const fn=b.dataset.requestKind==="late"?"supervisor_decide_late_entry":"supervisor_decide_day_exception";args[b.dataset.requestKind==="late"?"p_request_id":"p_exception_id"]=b.dataset.approveRequest;const {error}=await supabaseClient.rpc(fn,args);if(error)throw error;await loadSupervisorExceptionQueue();showVisitsMessage(approve?"Request approved and member notified.":"Request rejected and member notified.");}catch(err){showVisitsMessage(err.message,"error");}finally{setButtonBusy(b,false);}});
     function visitCorrectionDialog(v){return new Promise(resolve=>{
       const dlg=document.createElement("dialog");dlg.style.cssText="background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:22px;max-width:460px;width:92%";
       const isDoc=v.visit_type==="doctor";
@@ -1806,7 +1815,7 @@
         byId("dayOffRequestForm").reset();byId("dayOffDate").min=todayLocal();await loadDayOffPage();showDayOffMessage(data?.message||"Day-off request submitted.",data?.overlap_warning?"warning":"success");
       }catch(err){showDayOffMessage(err.message,"error");}finally{setButtonBusy(btn,false);}
     });
-    byId("supervisorDayOffQueue").addEventListener("click",async e=>{const btn=e.target.closest("[data-dayoff-decision]");if(!btn)return;const note=prompt("Optional review note:")||null;setButtonBusy(btn,true,"Saving…");try{const {error}=await supabaseClient.rpc("supervisor_decide_day_off_request",{p_request_id:btn.dataset.dayoffId,p_approve:btn.dataset.dayoffDecision==="approve",p_review_note:note});if(error)throw error;await loadDayOffPage();showDayOffMessage(btn.dataset.dayoffDecision==="approve"?"Day-off request approved and member notified.":"Day-off request rejected and member notified.");}catch(err){showDayOffMessage(err.message,"error");}finally{setButtonBusy(btn,false);}});
+    byId("supervisorDayOffQueue").addEventListener("click",async e=>{const btn=e.target.closest("[data-dayoff-decision]");if(!btn)return;const picked=await askNote(btn.dataset.dayoffDecision==="approve"?"Approve this day off?":"Reject this day off?","The member will be notified.",{okLabel:btn.dataset.dayoffDecision==="approve"?"Approve":"Reject",placeholder:"Optional review note",danger:btn.dataset.dayoffDecision!=="approve"});if(!picked)return;const note=picked.note||null;setButtonBusy(btn,true,"Saving…");try{const {error}=await supabaseClient.rpc("supervisor_decide_day_off_request",{p_request_id:btn.dataset.dayoffId,p_approve:btn.dataset.dayoffDecision==="approve",p_review_note:note});if(error)throw error;await loadDayOffPage();showDayOffMessage(btn.dataset.dayoffDecision==="approve"?"Day-off request approved and member notified.":"Day-off request rejected and member notified.");}catch(err){showDayOffMessage(err.message,"error");}finally{setButtonBusy(btn,false);}});
     byId("refreshDayOffQueueButton").addEventListener("click",()=>loadDayOffPage().catch(e=>showDayOffMessage(e.message,"error")));
     byId("refreshDayOffCalendarButton").addEventListener("click",()=>loadDayOffPage().catch(e=>showDayOffMessage(e.message,"error")));
 
@@ -1908,7 +1917,7 @@
     }
     async function loadApprovedDaysSchedule(){
       const target=byId("approvedDaysScheduleTable");
-      target.innerHTML='<div class="admin-empty">Loading approved days off…</div>';
+      target.innerHTML='<div class="skel" role="status"><span class="sr-only">Loading approved days off…</span><i></i><i></i><i></i></div>';
       const today=localDateInputValue();
       const days=await fetchAllStage8Rows(()=>supabaseClient.from("day_off_requests").select("id,member_id,team_id,request_date,leave_type").eq("status","approved").gte("request_date",today).order("request_date",{ascending:true}).order("id",{ascending:true}));
       const people=await fetchAllStage8Rows(()=>supabaseClient.from("profiles").select("id,full_name,member_code").order("id"));
@@ -1940,7 +1949,7 @@
       byId("historyAccountPanel").classList.toggle("hidden",!isMember);byId("historyInventoryPanel").classList.toggle("hidden",!isMember);
       byId("hsMemberField").classList.toggle("hidden",isMember);if(isMember)byId("hsTeamField").classList.add("hidden");
       let period;try{period=readPeriod("history");}catch(err){toast(err.message,"error");return;}
-      ["historyVisitsTable","historyReportsTable","historyAttendanceTable"].forEach(k=>byId(k).innerHTML='<div class="admin-empty">Loading…</div>');
+      ["historyVisitsTable","historyReportsTable","historyAttendanceTable"].forEach(k=>byId(k).innerHTML='<div class="skel" role="status"><span class="sr-only">Loading…</span><i></i><i></i><i></i></div>');
       if(!isMember)await fillScope("hsTeam","hsMember","hsTeamField");
       const member=isMember?null:(byId("hsMember").value||null),team=isMember||member?null:(byId("hsTeam").value||null);
       if(isMember)byId("historyAccountSummary").innerHTML=`<strong>${escapeHtml(currentProfile.full_name||"Medfield member")}</strong><br>Account status: <strong>${escapeHtml(currentProfile.status)}</strong> · Member code: ${escapeHtml(currentProfile.member_code||"—")}<br>${currentProfile.status==="suspended"?"Your access is read-only. You can view your own historical records, but cannot submit or change operational data.":"This page contains your personal activity history."}`;
@@ -1979,7 +1988,7 @@
       return `${i.photo_path?`<img class="person-photo" src="${e(photoUrl(i.photo_path))}" alt="" onerror="this.remove()">`:""}<div class="stage8-grid">${cell("Name",e(i.full_name))}${cell("Role",e(roleName))}${cell("Status",e(i.status))}${cell("Member code",e(i.member_code))}${cell("Phone",i.phone?`<bdi dir="ltr">${e(i.phone)}</bdi>`:"")}${cell("Email",i.email?`<bdi dir="ltr">${e(i.email)}</bdi>`:"")}${cell("Joining date",i.joining_date?`<bdi dir="ltr">${e(i.joining_date)}</bdi>`:"")}${cell(isSup?"Teams":"Team",teams)}${cell("Supervisor",i.supervisor?e(i.supervisor.name)+(i.supervisor.phone?` · <bdi dir="ltr">${e(i.supervisor.phone)}</bdi>`:""):"")}${isSup?cell("Members",Number(i.members_count||0)):""}${isMem||isSup?cell("Locations",Number(i.locations_count||0))+cell("Doctors",Number(i.doctors_count||0)):""}${cell("Date of birth",i.date_of_birth?`<bdi dir="ltr">${e(i.date_of_birth)}</bdi>`:"")}${cell("Address",e(i.address))}</div>`;
     }
     async function showPerson(id){
-      const panel=byId("profilePersonPanel"),body=byId("profilePersonBody");panel.classList.remove("hidden");body.innerHTML='<div class="admin-empty">Loading…</div>';
+      const panel=byId("profilePersonPanel"),body=byId("profilePersonBody");panel.classList.remove("hidden");body.innerHTML='<div class="skel" role="status"><span class="sr-only">Loading…</span><i></i><i></i><i></i></div>';
       try{const {data,error}=await supabaseClient.rpc("person_info",{p_id:id});if(error)throw error;body.innerHTML=personCardHTML(data);}
       catch(err){body.innerHTML=`<div class="admin-empty">${escapeHtml(err.message)}</div>`;}
     }
@@ -2048,9 +2057,11 @@
       catch(err){showApprovalsMessage(err.message,"error");}finally{setButtonBusy(button,false);}
     });
     byId("registrationRequestsTable").addEventListener("click",async e=>{
-      const approve=e.target.closest("[data-approve-registration]"),reject=e.target.closest("[data-reject-registration]");if(!approve&&!reject)return;const button=approve||reject;setButtonBusy(button,true,"Saving…");
+      const approve=e.target.closest("[data-approve-registration]"),reject=e.target.closest("[data-reject-registration]");if(!approve&&!reject)return;const button=approve||reject;let rejectNote=null;
+      if(reject){const picked=await askNote("Reject this registration?","The supervisor who submitted it will be notified.",{okLabel:"Reject",placeholder:"Optional reason",danger:true});if(!picked)return;rejectNote=picked.note||null;}
+      setButtonBusy(button,true,"Saving…");
       try{if(approve){const id=approve.dataset.approveRegistration;const authId=byId("registrationRequestsTable").querySelector(`[data-auth-user-for="${id}"]`)?.value.trim();if(!authId)throw new Error("Enter the matching Supabase Auth user UUID. Create the Auth user first in Supabase Dashboard → Authentication → Users.");const {error}=await supabaseClient.rpc("admin_approve_member_registration",{p_request_id:id,p_auth_user_id:authId});if(error)throw error;}
-        else{const note=prompt("Optional reason for rejecting this registration:")||null;const {error}=await supabaseClient.rpc("admin_reject_member_registration",{p_request_id:reject.dataset.rejectRegistration,p_review_note:note});if(error)throw error;}
+        else{const {error}=await supabaseClient.rpc("admin_reject_member_registration",{p_request_id:reject.dataset.rejectRegistration,p_review_note:rejectNote});if(error)throw error;}
         await loadApprovalsPage();showApprovalsMessage(approve?"Registration approved. The active member profile and team assignment have been created.":"Registration rejected and supervisor notified.");
       }catch(err){showApprovalsMessage(err.message,"error");}finally{setButtonBusy(button,false);}
     });
@@ -2164,7 +2175,7 @@
     let rvCurrent=null;
     function closeReportViewer(){byId("reportViewer").classList.add("hidden");rvCurrent=null;}
     async function openReportViewer(id){
-      byId("reportViewer").classList.remove("hidden");byId("rvBody").innerHTML='<div class="admin-empty">Loading…</div>';
+      byId("reportViewer").classList.remove("hidden");byId("rvBody").innerHTML='<div class="skel" role="status"><span class="sr-only">Loading…</span><i></i><i></i><i></i></div>';
       try{const {data,error}=await supabaseClient.rpc("report_detail",{p_report_id:id});if(error)throw error;rvCurrent=data;renderReportViewer();}
       catch(err){byId("rvBody").innerHTML=`<div class="admin-empty">${escapeHtml(err.message)}</div>`;}
     }
@@ -2260,9 +2271,11 @@
     initNav();
     // ---- Dialogs (confirm / note) ----
     const DLG_CSS="background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:22px;max-width:460px;width:92%";
+    let dialogSeq=0;
     function openDialog(inner,onReady){
       return new Promise(resolve=>{
         const dlg=document.createElement("dialog");dlg.style.cssText=DLG_CSS;dlg.innerHTML=inner;
+        const dh=dlg.querySelector("h2");if(dh){dh.id="dlgTitle"+(++dialogSeq);dlg.setAttribute("aria-labelledby",dh.id);}dlg.setAttribute("aria-modal","true");
         let done=false;const finish=v=>{if(done)return;done=true;try{if(typeof dlg.close==="function")dlg.close();}catch(_){}dlg.remove();resolve(v);};
         dlg.addEventListener("cancel",e=>{e.preventDefault();finish(null);});
         document.body.appendChild(dlg);onReady(dlg,finish);
@@ -2664,7 +2677,7 @@
     }
     async function loadCoverage(){
       if(!supabaseClient||!currentProfile)return;
-      const box=byId("cvResults");box.innerHTML='<div class="admin-empty">Loading…</div>';
+      const box=byId("cvResults");box.innerHTML='<div class="skel" role="status"><span class="sr-only">Loading…</span><i></i><i></i><i></i></div>';
       try{
         const targets=await coverageTargets();
         if(!targets.length){coverageData=[];box.innerHTML='<div class="admin-empty">You are not assigned to a team yet.</div>';return;}
@@ -2809,6 +2822,8 @@
     Object.assign(I18N_AR,{"recent":"الأخيرة","all doctors":"كل الأطباء","add a visit":"إضافة زيارة","restored your unsaved draft.":"تمت استعادة مسودتك غير المحفوظة.","cycle progress":"تقدّم الدورة"});
     Object.assign(I18N_AR,{"today's plan":"خطة اليوم","open today's report":"افتح تقرير اليوم","add your visits":"أضف زياراتك","submit the daily report":"أرسل التقرير اليومي","no open tasks":"لا توجد مهام مفتوحة","open":"فتح","add visit":"إضافة زيارة","go":"انتقال","view":"عرض","you will be signed out in 2 minutes because of inactivity.":"سيتم تسجيل خروجك خلال دقيقتين بسبب عدم النشاط.","stay signed in":"ابقَ مسجلاً"});
     I18N_RX.push([/^Add visits \((\d+) so far\)$/,"أضف زيارات ($1 حتى الآن)"],[/^Open tasks \((\d+)\)$/,"مهام مفتوحة ($1)"]);
+    Object.assign(I18N_AR,{"show more":"عرض المزيد","clear search":"مسح البحث","export csv":"تصدير CSV","there is nothing to export.":"لا يوجد ما يمكن تصديره.","discard this saved visit?":"تجاهل هذه الزيارة المحفوظة؟","it has not been sent to the server.":"لم تُرسل إلى الخادم بعد.","discard":"تجاهل","change account status?":"تغيير حالة الحساب؟","change status":"تغيير الحالة","optional reason":"سبب اختياري","optional review note":"ملاحظة مراجعة اختيارية","the member will be notified.":"سيتم إشعار العضو.","revoke this authority?":"إلغاء هذه الصلاحية؟","the supervisor loses it immediately.":"يفقدها المشرف فوراً.","approve this doctor?":"الموافقة على هذا الطبيب؟","reject this doctor submission?":"رفض طلب هذا الطبيب؟","submit this daily report?":"إرسال التقرير اليومي؟","deactivate this team?":"تعطيل هذا الفريق؟","activate this team?":"تفعيل هذا الفريق؟","remove this supervisor from the team?":"إزالة هذا المشرف من الفريق؟","reject this registration?":"رفض هذا التسجيل؟","approve this request?":"الموافقة على هذا الطلب؟","reject this request?":"رفض هذا الطلب؟","approve this day off?":"الموافقة على يوم الإجازة هذا؟","reject this day off?":"رفض يوم الإجازة هذا؟","remove your profile photo?":"إزالة صورة ملفك الشخصي؟"});
+    I18N_RX.push([/^Showing (\d+) of (\d+)$/,"عرض $1 من $2"]);
     const AR_MAP={};Object.keys(I18N_AR).forEach(k=>AR_MAP[k.toLowerCase()]=I18N_AR[k]);
     const i18nOrig=new WeakMap();
     function getLang(){try{return localStorage.getItem("medfield_lang")==="ar"?"ar":"en";}catch(_){return "en";}}
@@ -2927,12 +2942,12 @@
       if(synced){showVisitsMessage(`${synced} offline visit(s) synced to the server.`,"success");if(!byId("visitsManagementPage").classList.contains("hidden"))await openOrLoadVisitReport(false);}
       if(stopped&&manual)showVisitsMessage("Connection lost during sync. Remaining visits will retry automatically.","warning");
     }
-    byId("offlineQueueBox").addEventListener("click",e=>{
+    byId("offlineQueueBox").addEventListener("click",async e=>{
       const retry=e.target.closest("[data-q-retry]"),del=e.target.closest("[data-q-discard]"),now=e.target.closest("#syncNowButton");
       if(now){syncOfflineQueue(true);return;}
       const q=loadQueue();
       if(retry){saveQueue(q.map(x=>x.cid===retry.dataset.qRetry?{...x,fatal:false,error:null}:x));renderOfflineQueue();syncOfflineQueue(true);}
-      else if(del){if(!confirm("Discard this saved visit? It has not been sent to the server."))return;saveQueue(q.filter(x=>x.cid!==del.dataset.qDiscard));renderOfflineQueue();}
+      else if(del){if(!await askConfirm("Discard this saved visit?","It has not been sent to the server.","Discard",true))return;saveQueue(q.filter(x=>x.cid!==del.dataset.qDiscard));renderOfflineQueue();}
     });
     window.addEventListener("online",()=>{updateOfflineBanner();syncOfflineQueue();});
     window.addEventListener("offline",updateOfflineBanner);
@@ -2976,7 +2991,7 @@
       catch(err){byId("myProfilePhoto").value="";showProfileMessage(err.message,"error");showPhotoPreview(current,false);}
     });
     byId("removeMyPhotoButton").addEventListener("click",async e=>{
-      const b=e.currentTarget;if(!currentProfile.photo_path||!confirm("Remove your profile photo?"))return;setButtonBusy(b,true,"Removing…");
+      const b=e.currentTarget;if(!currentProfile.photo_path||!await askConfirm("Remove your profile photo?","","Remove",true))return;setButtonBusy(b,true,"Removing…");
       try{const old=currentProfile.photo_path;const {error}=await supabaseClient.from("profiles").update({photo_path:null}).eq("id",currentProfile.id);if(error)throw error;
         Promise.resolve(supabaseClient.storage.from(PHOTO_BUCKET).remove([old])).catch(()=>{});currentProfile={...currentProfile,photo_path:null};pendingPhotoBlob=null;byId("myProfilePhoto").value="";await loadMyProfile();showProfileMessage("Profile photo removed.");}
       catch(err){showProfileMessage(err.message,"error");}finally{setButtonBusy(b,false);}
@@ -3047,7 +3062,7 @@
     }
     async function loadAuditLog(page=0){
       if(currentProfile?.role!=="platform_admin")return;auditPage=Math.max(0,page);
-      byId("auditTableWrap").innerHTML='<div class="admin-empty">Loading audit log…</div>';
+      byId("auditTableWrap").innerHTML='<div class="skel" role="status"><span class="sr-only">Loading audit log…</span><i></i><i></i><i></i></div>';
       const {data,error,count}=await auditFilters(supabaseClient.from("audit_logs").select(auditCols,{count:"exact"}).order("created_at",{ascending:false}).order("id",{ascending:false})).range(auditPage*AUDIT_SIZE,auditPage*AUDIT_SIZE+AUDIT_SIZE-1);
       if(error)throw error;const rows=data||[];auditTotal=count??rows.length;const names=await auditActorNames(rows);
       rows.forEach(r=>auditTables.add(r.table_name));byId("auditTableList").innerHTML=[...auditTables].sort().map(t=>`<option value="${escapeHtml(t)}">`).join("");
@@ -3071,6 +3086,66 @@
     byId("auditNewerButton").addEventListener("click",()=>loadAuditLog(auditPage-1).catch(e=>showAuditMessage(e.message,"error")));
     byId("auditOlderButton").addEventListener("click",()=>loadAuditLog(auditPage+1).catch(e=>showAuditMessage(e.message,"error")));
     byId("auditExportButton").addEventListener("click",exportAuditExcel);
+
+
+    // ---- Phase H: paging, empty states, remembered filters, table export ----
+    const PAGE_STEP=50,listLimits={},listSig={},listRender={};
+    function limitRows(key,rows,sig,render){if(listSig[key]!==sig){listSig[key]=sig;listLimits[key]=PAGE_STEP;}listRender[key]=render;return rows.slice(0,listLimits[key]||PAGE_STEP);}
+    function moreBar(key,total){const n=Math.min(listLimits[key]||PAGE_STEP,total);return total>n?`<div class="loadmore"><span>Showing ${n} of ${total}</span><button type="button" class="action-btn secondary" data-more="${escapeHtml(key)}">Show more</button></div>`:"";}
+    function emptyAction(msg,label,go){return `<div class="admin-empty">${escapeHtml(msg)}${label?`<div class="empty-next"><button type="button" class="action-btn secondary" data-go="${escapeHtml(go)}">${escapeHtml(label)}</button></div>`:""}</div>`;}
+    document.addEventListener("click",e=>{
+      const more=e.target.closest("[data-more]");
+      if(more){const k=more.dataset.more;listLimits[k]=(listLimits[k]||PAGE_STEP)+PAGE_STEP;if(listRender[k])listRender[k]();return;}
+      const go=e.target.closest("[data-go]");if(!go)return;
+      const [kind,arg]=go.dataset.go.split(":");
+      if(kind==="clear"){const el=byId(arg);if(el){el.value="";el.dispatchEvent(new Event("input",{bubbles:true}));el.focus();}}
+      else if(kind==="focus"){const el=byId(arg);if(el){el.scrollIntoView({block:"center"});el.focus();}}
+      else if(kind==="page"){document.querySelector(`#navigation [data-page="${arg}"]`)?.click();}
+    });
+    const FILTER_IDS=["notificationFilter","taskMineFilter","giftAllFilter","auditAction","auditTable"];
+    const filterStoreKey=id=>`medfield_filter_${id}_${currentProfile?.id}`;
+    function restoreFilters(){
+      if(!currentProfile)return;
+      FILTER_IDS.forEach(id=>{const el=byId(id);if(!el)return;let v=null;try{v=localStorage.getItem(filterStoreKey(id));}catch(_){}
+        if(v===null)return;if(el.tagName==="SELECT"&&![...el.options].some(o=>o.value===v))return;el.value=v;});
+    }
+    FILTER_IDS.forEach(id=>{const el=byId(id);if(!el)return;el.addEventListener(el.tagName==="SELECT"?"change":"input",()=>{if(!currentProfile)return;try{localStorage.setItem(filterStoreKey(id),el.value);}catch(_){}});});
+    function tableMatrix(host){
+      const t=host.querySelector("table");if(!t)return null;
+      const rows=[...t.querySelectorAll("tr")].map(tr=>[...tr.children].map(c=>{const k=c.cloneNode(true);k.querySelectorAll("button,select,input,.metric-note,.mini-avatar").forEach(x=>x.remove());k.querySelectorAll("div,br,span.status-tag").forEach(x=>x.prepend(" "));return k.textContent.replace(/\s+/g," ").trim();}));
+      if(rows.length<2)return null;
+      const keep=rows[0].map((_,i)=>i===0||rows.slice(1).some(r=>(r[i]||"")!==""));
+      return rows.map(r=>r.filter((_,i)=>keep[i]));
+    }
+    function exportTable(cfg,fmt){
+      const host=byId(cfg.host);if(!host)return;
+      const prevLimit=cfg.key?listLimits[cfg.key]:null;
+      if(cfg.key&&listRender[cfg.key]){listLimits[cfg.key]=1e9;listRender[cfg.key]();}
+      const m=tableMatrix(host);
+      if(cfg.key&&listRender[cfg.key]){listLimits[cfg.key]=prevLimit||PAGE_STEP;listRender[cfg.key]();}
+      if(!m){toast("There is nothing to export.","error");return;}
+      const base=`medfield-${cfg.name}-${todayISO()}`;
+      if(fmt==="csv"){
+        const csv="﻿"+m.map(r=>r.map(v=>'"'+csvSafe(v).replaceAll('"','""')+'"').join(",")).join("\r\n");
+        const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8;"})),a=document.createElement("a");a.href=url;a.download=base+".csv";a.click();URL.revokeObjectURL(url);
+      }else if(fmt==="xlsx"){
+        if(!window.XLSX){toast("The spreadsheet library did not load. Check your connection and try again.","error");return;}
+        const ws=XLSX.utils.aoa_to_sheet(m.map((r,i)=>i?r.map(csvSafe):r));const wb=XLSX.utils.book_new();if(getLang()==="ar")wb.Workbook={Views:[{RTL:true}]};
+        XLSX.utils.book_append_sheet(wb,ws,cfg.name.slice(0,31));XLSX.writeFile(wb,base+".xlsx");
+      }else{
+        if(cfg.key&&listRender[cfg.key]){listLimits[cfg.key]=1e9;listRender[cfg.key]();}
+        document.body.classList.add("print-one");host.classList.add("print-target");
+        const done=()=>{document.body.classList.remove("print-one");host.classList.remove("print-target");window.removeEventListener("afterprint",done);if(cfg.key&&listRender[cfg.key]){listLimits[cfg.key]=prevLimit||PAGE_STEP;listRender[cfg.key]();}};
+        window.addEventListener("afterprint",done);try{window.print();}catch(_){done();}
+      }
+    }
+    const EXPORT_TABLES=[{host:"peopleTable",key:"people",name:"people"},{host:"doctorDirectoryTable",key:"doctors",name:"doctors"},{host:"sampleCatalogueTable",key:"catalogue",name:"sample-stock"},{host:"doctorAssignmentsTable",key:"assignments",name:"location-assignments"},{host:"inventoryHistoryTable",name:"inventory-history"},{host:"teamsTable",name:"teams"},{host:"permissionGrantTable",name:"authority-grants"},{host:"memberInventoryTable",name:"my-inventory"},{host:"scheduleHistoryTable",name:"schedule-changes"},{host:"dayOffCalendarTable",name:"days-off"}];
+    function setupExportBars(){
+      EXPORT_TABLES.forEach(cfg=>{const host=byId(cfg.host);if(!host||host.previousElementSibling?.classList.contains("exportbar"))return;
+        host.insertAdjacentHTML("beforebegin",`<div class="exportbar" data-export-for="${cfg.host}"><button type="button" class="action-btn secondary" data-export="csv">Export CSV</button><button type="button" class="action-btn secondary" data-export="xlsx">Export Excel</button><button type="button" class="action-btn secondary" data-export="print">Print / PDF</button></div>`);
+        host.previousElementSibling.addEventListener("click",e=>{const b=e.target.closest("[data-export]");if(b)exportTable(cfg,b.dataset.export);});});
+    }
+    setupExportBars();
 
     async function restoreSession() {
       try { const note = sessionStorage.getItem("medfield_signin_message"); if (note) { sessionStorage.removeItem("medfield_signin_message"); showError(note); } } catch (_) {}
