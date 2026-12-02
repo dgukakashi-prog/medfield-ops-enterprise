@@ -59,7 +59,7 @@ const ImgInstances=[];window.Image=function(){const i=document.createElement('im
  // remove photo
  storageCalls.length=0;profileUpdates.length=0;currentProfile.photo_path='m1/cur.webp';showPhotoPreview(photoUrl('m1/cur.webp'),false);
  ok('remove button visible when a saved photo exists',!byId('removeMyPhotoButton').classList.contains('hidden'));
- byId('removeMyPhotoButton').click();await wait(40);
+ byId('removeMyPhotoButton').click();await wait(10);document.querySelector('dialog [data-ok]').click();await wait(40);
  ok('remove clears profile photo and deletes the file',profileUpdates.some(u=>u.photo_path===null)&&storageCalls.some(c=>c[0]==='remove'&&c[1][0]==='m1/cur.webp')&&currentProfile.photo_path===null);
  // ---------- people table avatars
  currentProfile={id:'a1',role:'platform_admin',status:'active',full_name:'Admin'};orgData.profiles=[{id:'p1',full_name:'Hani K',email:'h@x.com',role:'supervisor',status:'active',photo_path:'p1/x.webp',member_code:null},{id:'p2',full_name:'Test',email:'t@x.com',role:'member',status:'active',photo_path:null,member_code:'MO001'}];

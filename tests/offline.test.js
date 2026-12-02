@@ -72,7 +72,7 @@ currentProfile={id:'m1',role:'member',status:'active',full_name:'Sara T'};
  ok('weak connection: failed online save falls back to queue',q.length===1&&q[0].pharmacy==='Weak Pharm');
  ok('weak connection: queued item reuses the attempted client id (no double-save)',sent&&q[0].cid===sent[1].p_client_id);
  // discard
- byId('offlineQueueBox').querySelector('[data-q-discard]').click();ok('discard removes the item',loadQueue().length===0);
+ byId('offlineQueueBox').querySelector('[data-q-discard]').click();await wait(10);document.querySelector('dialog [data-ok]').click();await wait(10);ok('discard removes the item',loadQueue().length===0);
  // other members cannot see this queue
  currentProfile={id:'m2',role:'member',status:'active'};ok('queue is per-user',loadQueue().length===0);
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
