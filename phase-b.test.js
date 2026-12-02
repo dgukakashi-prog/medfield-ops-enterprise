@@ -1,0 +1,61 @@
+// Phase B: upcoming meeting, one-off changes, countdown and cycle target.
+const {JSDOM,VirtualConsole}=require("jsdom");const fs=require("fs");
+const html=fs.readFileSync("index.html","utf8").replace(/<script[^>]*src=[^>]*><\/script>/g,"").replace(/<script>[\s\S]*<\/script>/,"");
+const app=fs.readFileSync("app.js","utf8");
+const dom=new JSDOM(html,{runScripts:"outside-only",url:"https://x.test/",pretendToBeVisual:true,virtualConsole:new VirtualConsole()});const w=dom.window;
+w.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:null}}),onAuthStateChange:()=>{}}})};
+w.Element.prototype.scrollIntoView=function(){};
+const test=`
+const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const lastToast=()=>[...document.querySelectorAll('#toastHost .toast span')].at(-1)?.textContent||'';
+(async()=>{try{
+ await wait(30);
+ const day=n=>shiftISO(todayISO(),n);
+ ok('countdown: days and tomorrow',meetingCountdown({date:day(4)})==='In 4 days'&&meetingCountdown({date:day(1),time:'10:00'})==='Tomorrow');
+ ok('countdown: today without time',meetingCountdown({date:todayISO(),time:null})==='Today');
+ const soon=new Date(Date.now()+90*60000);const hm=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Damascus',hour:'2-digit',minute:'2-digit',hour12:false}).format(soon);
+ const sameDay=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Damascus'}).format(soon)===todayISO();
+ ok('countdown: later today in hours (Damascus time)',!sameDay||/^Today, in 1 h (29|30) min$/.test(meetingCountdown({date:todayISO(),time:hm})));
+ ok('countdown: started',meetingCountdown({date:todayISO(),time:'00:00'})==='Now');
+ const calls=[];
+ let teams=[{team_id:'t1',team_name:'Team <1>',default_day:0,default_time:'10:00',can_change:true,can_set_default:false,next:{default_date:day(3),date:day(4),time:'14:30',changed:true,reason:'<b>x</b>'}},
+  {team_id:'t2',team_name:'Team 2',default_day:null,default_time:null,can_change:true,can_set_default:false,next:null}];
+ let cycle={start:day(-2),end:day(4),target:48,done:7,has_meeting_day:true};
+ const chain=()=>{const q=new Proxy({},{get:(_,k)=>k==='then'?res=>res({data:[],error:null,count:0}):()=>q});return q;};
+ let fail=null;
+ supabaseClient={from:chain,rpc:async(n,a)=>{calls.push([n,a]);if(n==='meeting_overview')return {data:teams,error:null};if(n==='member_cycle_progress')return {data:cycle,error:null};if(n==='supervisor_has_permission')return {data:false,error:null};return {data:null,error:fail};}};
+ currentProfile={id:'s1',role:'supervisor',status:'active'};
+ await loadMeetingPanel();
+ const box=byId('upcomingMeetings');
+ ok('upcoming: date, time, countdown, changed tag and normal date',box.textContent.includes(day(4))&&box.textContent.includes('14:30')&&box.textContent.includes('In 4 days')&&box.textContent.includes('Changed')&&box.textContent.includes(day(3)));
+ ok('upcoming: team with no day says so',box.textContent.includes('Meeting day not set'));
+ ok('upcoming: names and reasons are escaped',!box.querySelector("b")&&box.textContent.includes('Team <1>'));
+ ok('supervisor can change only teams that have a meeting; no default-time form',!byId('meetingChangeCard').classList.contains('hidden')&&byId('meetingChangeTeam').options.length===1&&byId('meetingTimeCard').classList.contains('hidden'));
+ ok('change form is prefilled and offers return to normal',byId('meetingChangeDate').value===day(4)&&byId('meetingChangeTime').value==='14:30'&&!byId('meetingResetButton').classList.contains('hidden'));
+ calls.length=0;byId('meetingChangeDate').value=day(5);byId('meetingChangeTime').value='09:15';
+ const ev=new Event('submit',{cancelable:true,bubbles:true});Object.defineProperty(ev,'submitter',{value:byId('meetingChangeForm').querySelector('[type=submit]')});
+ byId('meetingChangeForm').dispatchEvent(ev);await wait(30);
+ const sent=calls.find(c=>c[0]==='set_next_meeting');
+ ok('save sends team, date and time',sent&&sent[1].p_team_id==='t1'&&sent[1].p_new_date===day(5)&&sent[1].p_new_time==='09:15'&&lastToast().includes('notified'));
+ fail={message:'The new meeting time must be in the future'};byId('meetingResetButton').click();await wait(30);
+ ok('server refusal is shown',lastToast()==='The new meeting time must be in the future');fail=null;
+ teams=[{team_id:'t1',team_name:'Team 1',default_day:0,default_time:'10:00',can_change:false,can_set_default:false,next:{default_date:day(3),date:day(3),time:'10:00',changed:false}}];
+ currentProfile={id:'m1',role:'member',status:'active'};
+ await loadMeetingPanel();
+ ok('member sees the meeting but no forms',byId('meetingChangeCard').classList.contains('hidden')&&byId('meetingTimeCard').classList.contains('hidden')&&byId('upcomingMeetings').textContent.includes('10:00'));
+ await loadDashboardMeeting();
+ ok('member overview shows the next meeting',!byId('dashMeetingSection').classList.contains('hidden')&&byId('dashMeeting').textContent.includes('In 3 days'));
+ await loadMemberWeeklyTarget();
+ ok('cycle target card',byId('memberWeeklyProgress').textContent==='7 / 48'&&byId('memberWeeklyTargetNote').textContent==='Cycle '+day(-2)+' to '+day(4)+' · Target 48 doctors');
+ cycle={start:day(-3),end:day(3),target:60,done:0,has_meeting_day:false};await loadMemberWeeklyTarget();
+ ok('cycle target without a meeting day',byId('memberWeeklyTargetNote').textContent.endsWith('Meeting day not set'));
+ currentProfile={id:'a1',role:'platform_admin',status:'active'};await loadDashboardMeeting();
+ ok('admin overview has no single-team countdown',byId('dashMeetingSection').classList.contains('hidden'));
+ orgData.teams=[{id:'t9',name:'New',normal_meeting_day:null}];byId('editTeamSelect').innerHTML='<option value="t9">New</option>';loadEditTeamDetails();
+ ok('team with no day is not preset to Sunday',byId('editTeamMeeting').value==='');
+ const trs=['The team meeting of 2026-12-06 was moved to 2026-12-07 at 10:00.','The normal team meeting is now Sunday at 10:00.','The normal team meeting is now Monday. Effective from 2026-12-10.','Team meeting days cannot be requested as a day off','In 4 days','Target 48 doctors','Tuesday','Wednesday','Thursday'];
+ ok('Arabic for meeting texts',trs.every(t=>{const v=trAr(t);return v&&v!==t;}));
+}catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
+window.__out=out;})();`;
+w.eval(app+"\n"+test);
+const t0=Date.now();(function poll(){if(w.__out||Date.now()-t0>20000){console.log((w.__out||["ERROR no output"]).join("\n"));process.exit(0)}setTimeout(poll,100)})();

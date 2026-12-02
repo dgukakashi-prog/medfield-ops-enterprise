@@ -56,9 +56,12 @@
     @media(max-width:950px){.grid{grid-template-columns:repeat(2,1fr)}.shell{grid-template-columns:210px 1fr}.content{padding:26px 22px}}
     @media(max-width:680px){.doctor-stats{grid-template-columns:repeat(2,1fr)}.doctor-grid{grid-template-columns:1fr}.doctor-form{grid-template-columns:1fr}.loginpage{grid-template-columns:1fr}.loginvisual{display:none}.shell{display:block}aside{padding:12px 14px;gap:12px}.brand{padding:0}.brand small,.navlabel,.sidefoot{display:none}nav{display:flex;overflow:auto}.navitem{white-space:nowrap;padding:9px}.navitem .ico{display:none}.topbar{height:64px;padding:0 16px}.content{padding:22px 15px}.grid{gap:10px}.card{padding:15px}.metric-value{font-size:23px}.usertext{display:none}.heading{display:block}.heading .pill{margin-top:12px}}
     #toastHost{position:fixed;bottom:16px;inset-inline-end:16px;z-index:100;display:flex;flex-direction:column;gap:8px;width:min(380px,calc(100vw - 32px));pointer-events:none}.toast{display:flex;gap:10px;align-items:flex-start;padding:11px 13px;border-radius:10px;font-size:13px;line-height:1.45;box-shadow:0 6px 22px rgba(20,40,60,.18);pointer-events:auto;overflow-wrap:anywhere}.toast span{flex:1;min-width:0}.toast button{border:0;background:none;color:inherit;font-size:18px;line-height:1;cursor:pointer;padding:0 2px}.toast.success{background:#e8f7f1;color:#08734f;border:1px solid #c9ebdd}.toast.error{background:#fff0ef;color:#a52b23;border:1px solid #ffd8d4}.toast.warning{background:#fff6df;color:#946200;border:1px solid #f3dfa8}@media print{#toastHost{display:none}}
-  </style>
+  .loc-boxes{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;max-height:260px;overflow:auto;padding:8px;border:1px solid #d9e0ea;border-radius:10px}#memLocForm{margin-top:18px}.loc-opt{display:flex;gap:8px;align-items:center;font-weight:400;margin:0}.loc-opt input{width:auto;margin:0}
+    .period-ctl{display:contents}.rv-back{position:fixed;inset:0;background:rgba(15,23,42,.5);display:flex;align-items:center;justify-content:center;z-index:60;padding:12px}.rv-card{background:#fff;color:#1a2433;max-width:920px;width:100%;max-height:90vh;overflow:auto;border-radius:14px;padding:18px}.rv-back.hidden{display:none}.person-photo{width:72px;height:72px;border-radius:50%;object-fit:cover;margin-bottom:10px}.person-row{display:flex;gap:8px;flex-wrap:wrap}
+    </style>
 </head>
 <body>
+  <div id="reportViewer" class="rv-back hidden" role="dialog" aria-modal="true"><div class="rv-card"><div class="sectionhead"><h2>Daily report</h2><button type="button" class="action-btn secondary" id="rvClose">Close</button></div><div id="rvBody"></div></div></div>
   <div id="toastHost"></div>
   <div id="offlineBanner" class="hidden" role="status" style="position:fixed;top:0;left:0;right:0;z-index:50;background:#946200;color:#fff;text-align:center;padding:7px 12px;font-size:13px"></div>
   <section id="loginPage" class="loginpage">
@@ -90,6 +93,7 @@
         <button class="navitem" data-page="profile"><span class="ico">◉</span>My profile</button>
         <button class="navitem hidden" data-page="history"><span class="ico">◷</span>My history</button>
         <button class="navitem" data-page="doctors"><span class="ico">✚</span>Doctors</button>
+        <button class="navitem" data-page="coverage"><span class="ico">◎</span>Coverage</button>
         <button class="navitem" data-page="visits"><span class="ico">⌖</span>Visits & reports</button>
         <button class="navitem" data-page="dayoff"><span class="ico">◷</span>Day-off management</button>
         <button class="navitem" data-page="inventory"><span class="ico">▤</span>Inventory</button>
@@ -112,11 +116,14 @@
             <div class="card"><div class="metric-label">CONNECTION</div><div class="metric-value" id="connectionMetric">Online</div><div class="metric-note">Supabase authentication</div></div>
           </div>
           <div class="section"><div class="sectionhead"><h2>Getting started</h2></div><div class="panel"><div class="notice"><div class="noticeicon">✓</div><div><strong>Your secure sign-in is working</strong><p>Your Medfield workspace is connected. Use the navigation to manage field activity, team schedules, approvals, inventory and performance.</p></div></div></div></div>
+          <div class="section hidden" id="dashMeetingSection"><div class="sectionhead"><h2>Next team meeting</h2></div><div id="dashMeeting"></div></div>
+          <div class="section hidden" id="dashPersonSection"><div class="sectionhead"><h2>My team</h2></div><div id="dashPerson" class="stage8-grid"></div></div>
           <div class="section"><div class="sectionhead"><h2>Live operations</h2><button class="action-btn secondary" id="refreshDashboardButton" type="button">Refresh dashboard</button></div>
+            <div class="doctor-form" style="margin-bottom:12px"><div id="dashPeriod"></div></div>
             <div class="stage8-grid">
-              <div class="stage8-stat"><small>Doctor visits · 30 days</small><strong id="dashDoctorVisits">—</strong><span>Includes approved double-visit credits</span></div>
-              <div class="stage8-stat"><small>Pharmacy visits · 30 days</small><strong id="dashPharmacyVisits">—</strong><span>Additional field activity</span></div>
-              <div class="stage8-stat"><small>Daily reports · 30 days</small><strong id="dashReports">—</strong><span id="dashSubmittedNote">Submitted reports</span></div>
+              <div class="stage8-stat"><small>Doctor visits</small><strong id="dashDoctorVisits">—</strong><span>Includes approved double-visit credits</span></div>
+              <div class="stage8-stat"><small>Pharmacy visits</small><strong id="dashPharmacyVisits">—</strong><span>Additional field activity</span></div>
+              <div class="stage8-stat"><small>Daily reports</small><strong id="dashReports">—</strong><span id="dashSubmittedNote">Submitted reports</span></div>
               <div class="stage8-stat"><small>Unread notifications</small><strong id="dashUnread">—</strong><span>Personal alerts and updates</span></div>
               <div class="stage8-stat"><small>Active members in scope</small><strong id="dashMembers">—</strong><span>Visible to your role</span></div>
               <div class="stage8-stat"><small>Pending approvals</small><strong id="dashPending">—</strong><span>Day-off and attendance requests</span></div>
@@ -124,7 +131,7 @@
             </div>
           </div>
           <div class="section stage8-layout">
-            <section class="stage8-panel"><h2>Recent daily reports</h2><p class="hint">Latest reports visible within your access scope.</p><div id="dashboardRecentReports" class="admin-table-wrap"><div class="admin-empty">Loading dashboard…</div></div></section>
+            <section class="stage8-panel"><h2>Daily reports</h2><p class="hint">Today and the previous working days, or the period you chose. Open a report to see its visits.</p><div id="dashboardRecentReports" class="admin-table-wrap"><div class="admin-empty">Loading dashboard…</div></div></section>
             <section class="stage8-panel"><h2>Recent notifications</h2><p class="hint">Your latest operational updates.</p><div id="dashboardRecentNotifications"><div class="stage8-empty">Loading notifications…</div></div></section>
           </div>
         </div>
@@ -150,7 +157,7 @@
                 <form id="editTeamForm" class="admin-form">
                   <div class="wide"><label for="editTeamSelect">Select team</label><select id="editTeamSelect" required><option value="">Loading teams…</option></select></div>
                   <div><label for="editTeamName">Team name *</label><input id="editTeamName" required maxlength="100"></div>
-                  <div><label for="editTeamMeeting">Normal meeting day *</label><select id="editTeamMeeting"><option value="0">Sunday</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5" disabled>Friday — weekly holiday</option><option value="6">Saturday</option></select></div>
+                  <div><label for="editTeamMeeting">Normal meeting day *</label><select id="editTeamMeeting"><option value="" disabled>Select day</option><option value="0">Sunday</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5" disabled>Friday — weekly holiday</option><option value="6">Saturday</option></select></div>
                   <div class="wide"><label for="editTeamDescription">Description</label><textarea id="editTeamDescription" maxlength="500"></textarea></div>
                   <div class="wide"><button class="action-btn" type="submit">Save team changes</button></div>
                 </form>
@@ -217,7 +224,7 @@
               <div class="doctor-stat"><small>Active doctors</small><strong id="doctorStatActive">—</strong></div>
               <div class="doctor-stat"><small>Pending approval</small><strong id="doctorStatPending">—</strong></div>
               <div class="doctor-stat"><small>Locations</small><strong id="doctorStatLocations">—</strong></div>
-              <div class="doctor-stat"><small>Current assignments</small><strong id="doctorStatAssignments">—</strong></div>
+              <div class="doctor-stat"><small>Member locations</small><strong id="doctorStatAssignments">—</strong></div>
             </div>
             <div class="doctor-grid">
               <section class="doctor-card" id="doctorCreateCard">
@@ -233,11 +240,16 @@
                 <div class="doctor-note" id="doctorApprovalNote">Supervisor submissions remain pending until approved by a Platform Administrator.</div>
               </section>
               <section class="doctor-card" id="doctorAssignCard">
-                <h2>Assign doctor to member</h2><p class="hint">A doctor may be assigned to multiple members. Supervisors can manage members across all teams they actively supervise, within their database permissions.</p>
-                <form id="doctorAssignForm" class="doctor-form">
-                  <div class="wide"><label for="assignDoctorSelect">Active doctor *</label><select id="assignDoctorSelect" required><option value="">Select doctor</option></select></div>
-                  <div class="wide"><label for="assignDoctorMember">Active member *</label><select id="assignDoctorMember" required><option value="">Select member</option></select></div>
-                  <div class="wide"><button class="action-btn" type="submit">Assign doctor</button></div>
+                <h2>Assign locations</h2><p class="hint">The Platform Admin gives locations to supervisors. Each supervisor assigns some of them to team members. A member sees the doctors of the locations assigned to them.</p>
+                <form id="supLocForm" class="doctor-form hidden">
+                  <div class="wide"><label for="supLocSupervisor">Supervisor *</label><select id="supLocSupervisor" required></select></div>
+                  <div class="wide"><label>Locations of this supervisor</label><div id="supLocBoxes" class="loc-boxes"></div></div>
+                  <div class="wide"><button class="action-btn" type="submit">Save supervisor locations</button></div>
+                </form>
+                <form id="memLocForm" class="doctor-form">
+                  <div class="wide"><label for="memLocMember">Member *</label><select id="memLocMember" required></select></div>
+                  <div class="wide"><label>Locations of this member</label><div id="memLocBoxes" class="loc-boxes"></div></div>
+                  <div class="wide"><button class="action-btn" type="submit">Save member locations</button></div>
                 </form>
               </section>
               <section class="doctor-card" id="doctorLocationCard">
@@ -278,12 +290,23 @@
               <div class="doctor-toolbar"><div><h2>Doctor approval queue</h2><p class="hint" style="margin:4px 0 0">Review doctors submitted by supervisors.</p></div><span class="status-tag pending">Platform Admin</span></div>
               <div id="doctorPendingTable" class="admin-table-wrap"><div class="admin-empty">Loading…</div></div>
             </section>
-            <section class="doctor-card">
-              <div class="doctor-toolbar"><div><h2>Doctor directory</h2><p class="hint" style="margin:4px 0 0">Approved doctors and their locations.</p></div><input id="doctorSearch" type="search" placeholder="Search doctor, specialty or location"></div>
+            <section class="doctor-card" id="doctorBrowseCard">
+              <div class="doctor-toolbar"><div><h2>Doctors</h2><p class="hint" style="margin:4px 0 0">Search by name or specialty. Pick a location to narrow the list.</p></div></div>
+              <div class="doctor-form">
+                <div id="browseTeamField" class="hidden"><label for="browseTeam">Team</label><select id="browseTeam"></select></div>
+                <div id="browseMemberField" class="hidden"><label for="browseMember">Member</label><select id="browseMember"></select></div>
+                <div><label for="browseLocation">Location</label><select id="browseLocation"></select></div>
+                <div><label for="browseSearch">Search</label><input id="browseSearch" type="search" placeholder="Search doctor or specialty" maxlength="100"></div>
+              </div>
+              <div id="browseTable" class="admin-table-wrap"><div class="admin-empty">Loading doctors…</div></div>
+              <div class="doctor-toolbar" id="browsePager"><span id="browseRange"></span><span><button type="button" class="action-btn secondary" id="browsePrev">Previous</button> <button type="button" class="action-btn secondary" id="browseNext">Next</button></span></div>
+            </section>
+            <section class="doctor-card" id="doctorDirectoryCard">
+              <div class="doctor-toolbar"><div><h2>All doctors (administration)</h2><p class="hint" style="margin:4px 0 0">Approved doctors and their locations.</p></div><input id="doctorSearch" type="search" placeholder="Search doctor, specialty or location"></div>
               <div id="doctorDirectoryTable" class="admin-table-wrap"><div class="admin-empty">Loading doctors…</div></div>
             </section>
             <section class="doctor-card" id="doctorAssignmentsCard">
-              <div class="doctor-toolbar"><div><h2>Doctor assignment history</h2><p class="hint" style="margin:4px 0 0">Current and previously removed assignments are shown here.</p></div></div>
+              <div class="doctor-toolbar"><div><h2>Location assignment history</h2><p class="hint" style="margin:4px 0 0">Current and previously removed assignments are shown here.</p></div></div>
               <div id="doctorAssignmentsTable" class="admin-table-wrap"><div class="admin-empty">Loading assignments…</div></div>
             </section>
           </div>
@@ -352,7 +375,7 @@
           <div class="doctor-wrap">
             <div class="doctor-stats">
               <div class="doctor-stat"><small>Doctor target / day</small><strong>12</strong></div>
-              <div class="doctor-stat" id="memberWeeklyTargetCard"><small>Weekly doctor visits</small><strong id="memberWeeklyProgress">—</strong><span id="memberWeeklyTargetNote">Saturday–Thursday work week</span></div>
+              <div class="doctor-stat" id="memberWeeklyTargetCard"><small>Doctor visits this cycle</small><strong id="memberWeeklyProgress">—</strong><span id="memberWeeklyTargetNote">—</span></div>
               <div class="doctor-stat"><small>Report date</small><strong id="visitDateLabel">—</strong></div>
               <div class="doctor-stat"><small>Doctor visits</small><strong id="visitDoctorCount">—</strong></div>
               <div class="doctor-stat"><small>Pharmacy visits</small><strong id="visitPharmacyCount">—</strong></div>
@@ -401,9 +424,11 @@
             </section>
             <section class="doctor-card" id="supervisorReportsCard">
               <div class="doctor-toolbar"><div><h2>Team daily reports</h2><p class="hint" style="margin:4px 0 0">Review submitted reports for members within your supervision scope.</p></div><button class="action-btn secondary" type="button" id="refreshVisitReportsButton">Refresh</button></div>
+              <div class="doctor-form" style="margin-top:12px"><div id="svTeamField" class="hidden"><label for="svTeam">Team</label><select id="svTeam"></select></div><div><label for="svMember">Member</label><select id="svMember"></select></div><div id="visitsPeriod"></div></div>
+              <p class="hint" id="svRange"></p>
               <div id="supervisorReportsTable" class="admin-table-wrap"><div class="admin-empty">Loading reports…</div></div>
               <div class="doctor-form" style="margin-top:14px"><div class="wide"><label for="supervisorReviewNote">Review note (optional)</label><textarea id="supervisorReviewNote" maxlength="1000" placeholder="Feedback for the member"></textarea></div></div>
-              <div id="selectedReportVisits" class="admin-table-wrap" style="margin-top:14px"><div class="admin-empty">Select a report to view its visits.</div></div>
+              <div id="selectedReportVisits" class="admin-table-wrap" style="margin-top:14px"><div class="admin-empty">Open a report with the View button.</div></div>
               <div class="sectionhead" style="margin-top:22px"><h2>Pending attendance & late-entry approvals</h2><button class="action-btn secondary" type="button" id="refreshExceptionQueueButton">Refresh</button></div>
               <div id="supervisorExceptionQueue" class="admin-table-wrap"><div class="admin-empty">Loading approvals…</div></div>
             </section>
@@ -467,6 +492,28 @@
         </div>
         <div id="scheduleManagementPage" class="hidden">
           <section class="stage8-panel">
+            <h2>Upcoming meetings</h2><p class="hint">Times are Damascus time.</p>
+            <div id="upcomingMeetings"><div class="admin-empty">Loading…</div></div>
+          </section>
+          <section class="stage8-panel section hidden" id="meetingChangeCard">
+            <h2>Change the upcoming meeting</h2><p class="hint">This changes one meeting only. After it takes place, the normal schedule returns. The team is notified.</p>
+            <form id="meetingChangeForm" class="admin-form">
+              <div><label for="meetingChangeTeam">Team *</label><select id="meetingChangeTeam" required></select></div>
+              <div><label for="meetingChangeDate">New date *</label><input id="meetingChangeDate" type="date" required></div>
+              <div><label for="meetingChangeTime">New time *</label><input id="meetingChangeTime" type="time" required></div>
+              <div><label for="meetingChangeReason">Reason</label><input id="meetingChangeReason" maxlength="500" placeholder="Optional reason"></div>
+              <div class="wide admin-actions"><button class="action-btn" type="submit">Save this change</button><button class="action-btn secondary hidden" type="button" id="meetingResetButton">Return to normal date</button></div>
+            </form>
+          </section>
+          <section class="stage8-panel section hidden" id="meetingTimeCard">
+            <h2>Normal meeting time</h2><p class="hint">Used every week, together with the normal meeting day.</p>
+            <form id="meetingTimeForm" class="admin-form">
+              <div><label for="meetingTimeTeam">Team *</label><select id="meetingTimeTeam" required></select></div>
+              <div><label for="meetingTimeValue">Time *</label><input id="meetingTimeValue" type="time" required></div>
+              <div class="wide"><button class="action-btn" type="submit">Save normal time</button></div>
+            </form>
+          </section>
+          <section class="stage8-panel section">
             <h2>Weekly team meeting schedule</h2>
             <p class="hint">Friday is the weekly holiday and cannot be selected. A schedule change takes effect from the selected date. Supervisors need an active delegated authority grant.</p>
             <div id="schedulePermissionNote" class="admin-note" style="margin-bottom:14px"></div>
@@ -488,6 +535,11 @@
           </section>
         </div>
         <div id="profileManagementPage" class="hidden">
+          <section class="stage8-panel" id="profileInfoPanel" style="max-width:820px;margin-bottom:16px"><h2>About me</h2><div id="profileInfoBody"><div class="admin-empty">Loading…</div></div></section>
+          <section class="stage8-panel hidden" id="profileTeamPanel" style="max-width:820px;margin-bottom:16px"><h2>My team members</h2><p class="hint">Select a member to see their details.</p><div id="profileTeamList" class="person-row"></div></section>
+          <section class="stage8-panel hidden" id="profileAdminPanel" style="max-width:820px;margin-bottom:16px"><h2>Organisation</h2><div id="profileOrgCounts" class="stage8-grid"></div>
+            <div class="doctor-form" style="margin-top:12px"><div><label for="profPickSup">Supervisor</label><select id="profPickSup"></select></div><div><label for="profPickMem">Member</label><select id="profPickMem"></select></div></div></section>
+          <section class="stage8-panel hidden" id="profilePersonPanel" style="max-width:820px;margin-bottom:16px"><h2>Person details</h2><div id="profilePersonBody"></div></section>
           <section class="stage8-panel" style="max-width:820px">
             <h2>My profile</h2><p class="hint">Update your contact details and profile photo. Your role, member code, team and supervisor are managed by the Platform Administrator.</p>
             <form id="myProfileForm" class="admin-form">
@@ -504,17 +556,27 @@
           </section>
         </div>
         <div id="historyPage" class="hidden">
-          <div class="stage8-panel" style="margin-bottom:16px">
+          <div class="stage8-panel" style="margin-bottom:16px"><h2>Period</h2>
+            <div class="doctor-form"><div id="hsTeamField" class="hidden"><label for="hsTeam">Team</label><select id="hsTeam"></select></div><div id="hsMemberField" class="hidden"><label for="hsMember">Member</label><select id="hsMember"></select></div><div id="historyPeriod"></div></div>
+          </div>
+          <div class="stage8-panel" id="historyAccountPanel" style="margin-bottom:16px">
             <h2>My account & activity history</h2>
             <p class="hint">A personal record of account changes and your own Medfield activity. This page is read-only.</p>
             <div id="historyAccountSummary" class="admin-note">Loading your account history…</div>
             <div id="historyAuditTable" class="admin-table-wrap" style="margin-top:14px"><div class="admin-empty">Loading account activity…</div></div>
           </div>
-          <div class="stage8-panel section"><h2>Visit history</h2><p class="hint">Your own doctor and pharmacy visit records.</p><div id="historyVisitsTable" class="admin-table-wrap"><div class="admin-empty">Loading…</div></div></div>
+          <div class="stage8-panel section"><h2>Visit history</h2><p class="hint">Doctor and pharmacy visit records for the chosen period.</p><div id="historyVisitsTable" class="admin-table-wrap"><div class="admin-empty">Loading…</div></div></div>
           <div class="stage8-panel section"><h2>Daily reports</h2><p class="hint">Submitted and historical daily reports.</p><div id="historyReportsTable" class="admin-table-wrap"><div class="admin-empty">Loading…</div></div></div>
-          <div class="stage8-panel section"><h2>Attendance & day-off history</h2><p class="hint">Your own attendance exceptions, late-entry requests and day-off requests.</p><div id="historyAttendanceTable" class="admin-table-wrap"><div class="admin-empty">Loading…</div></div></div>
-          <div class="stage8-panel section"><h2>Sample inventory history</h2><p class="hint">Your personal sample inventory movements.</p><div id="historyInventoryTable" class="admin-table-wrap"><div class="admin-empty">Loading…</div></div></div>
+          <div class="stage8-panel section"><h2>Attendance & day-off history</h2><p class="hint">Attendance exceptions, late-entry requests and day-off requests for the chosen period.</p><div id="historyAttendanceTable" class="admin-table-wrap"><div class="admin-empty">Loading…</div></div></div>
+          <div class="stage8-panel section" id="historyInventoryPanel"><h2>Sample inventory history</h2><p class="hint">Your personal sample inventory movements.</p><div id="historyInventoryTable" class="admin-table-wrap"><div class="admin-empty">Loading…</div></div></div>
           <div class="admin-actions"><button id="refreshHistoryButton" class="action-btn secondary" type="button">Refresh history</button></div>
+        </div>
+        <div id="coverageManagementPage" class="hidden">
+          <div class="stage8-panel" style="margin-bottom:16px"><h2>Period</h2>
+            <div class="doctor-form"><div id="cvTeamField" class="hidden"><label for="cvTeam">Team</label><select id="cvTeam"></select></div><div id="cvMemberField" class="hidden"><label for="cvMember">Member</label><select id="cvMember"></select></div><div id="coveragePeriod"></div><div><label for="cvShow">Doctors</label><select id="cvShow"><option value="missed">Not visited</option><option value="visited">Visited</option><option value="all">All doctors</option></select></div></div>
+          </div>
+          <div class="stage8-panel section"><h2>Doctor coverage</h2><p class="hint">Active doctors in your locations, and whether they were visited in the chosen period.</p><div id="cvResults"><div class="admin-empty">Loading…</div></div></div>
+          <div class="admin-actions"><button id="cvRefreshButton" class="action-btn secondary" type="button">Refresh coverage</button><button id="cvCsvButton" class="action-btn secondary" type="button">Download CSV</button></div>
         </div>
         <div id="approvalsManagementPage" class="hidden">
           <section id="memberRegistrationCard" class="stage8-panel">
@@ -603,7 +665,8 @@
         document.querySelector('[data-page="teams"]').classList.toggle("hidden", profile.role !== "platform_admin");
         document.querySelector('[data-page="audit"]').classList.toggle("hidden", profile.role !== "platform_admin");
         document.querySelector('[data-page="approvals"]').classList.toggle("hidden", profile.role === "member");
-        document.querySelector('[data-page="history"]').classList.toggle("hidden", profile.role !== "member");
+        document.querySelector('[data-page="history"]').classList.remove("hidden");
+        document.querySelector('[data-page="history"]').lastChild.textContent = profile.role === "member" ? "My history" : "History";
         document.querySelector('#navigation').previousElementSibling?.classList.remove('hidden');
       }
       loginPage.classList.add("hidden");
@@ -625,7 +688,7 @@
         loadAccountHistory().catch(err => showHistoryError(err));
       } else if (supabaseClient) {
         loadDashboardData().catch(err => console.warn("Dashboard load failed:",err));
-        updateOfflineBanner(); syncOfflineQueue();
+        updateOfflineBanner(); syncOfflineQueue(); startRealtime();
       }
     }
     async function loadProfile(user) {
@@ -648,6 +711,7 @@
     let reloadApp = () => location.reload();
     function endSession(message) {
       endingSession = true;
+      try { stopRealtime(); } catch (_) {}
       clearTimeout(inactivityTimer);
       currentProfile = null;
       loginForm.reset();
@@ -710,7 +774,7 @@
       const button = event.target.closest("button[data-page]");
       if (!button) return;
       document.querySelectorAll(".navitem").forEach(item => item.classList.toggle("active", item === button));
-      const labels = {overview:"Overview",teams:"Teams & people",schedule:"Team schedule",profile:"My profile",history:"My history",doctors:"Doctors",visits:"Visits & reports",dayoff:"Day-off management",inventory:"Inventory",approvals:"Approvals",reports:"Analytics",notifications:"Notifications",audit:"Audit log"};
+      const labels = {overview:"Overview",teams:"Teams & people",schedule:"Team schedule",profile:"My profile",history:"My history",doctors:"Doctors",coverage:"Coverage",visits:"Visits & reports",dayoff:"Day-off management",inventory:"Inventory",approvals:"Approvals",reports:"Analytics",notifications:"Notifications",audit:"Audit log"};
       const page = button.dataset.page;
       if (currentProfile?.status === "suspended" && page !== "history") return;
       const label = labels[page];
@@ -729,6 +793,7 @@
       const canOpenProfile = page === "profile";
       const canOpenApprovals = page === "approvals";
       const canOpenAudit = page === "audit" && currentProfile?.role === "platform_admin";
+      const canOpenCoverage = page === "coverage";
       document.getElementById("teamsManagementPage").classList.toggle("hidden", !canManageTeams);
       document.getElementById("doctorsManagementPage").classList.toggle("hidden", !canOpenDoctors);
       document.getElementById("inventoryManagementPage").classList.toggle("hidden", !canOpenInventory);
@@ -741,15 +806,17 @@
       document.getElementById("historyPage").classList.toggle("hidden", page !== "history");
       document.getElementById("approvalsManagementPage").classList.toggle("hidden", !canOpenApprovals);
       document.getElementById("auditManagementPage").classList.toggle("hidden", !canOpenAudit);
-      document.getElementById("modulePage").classList.toggle("hidden", page === "overview" || page === "history" || canManageTeams || canOpenDoctors || canOpenInventory || canOpenVisits || canOpenDayOff || canOpenAnalytics || canOpenNotifications || canOpenSchedule || canOpenProfile || canOpenApprovals || canOpenAudit);
+      document.getElementById("coverageManagementPage").classList.toggle("hidden", !canOpenCoverage);
+      document.getElementById("modulePage").classList.toggle("hidden", page === "overview" || page === "history" || canManageTeams || canOpenDoctors || canOpenInventory || canOpenVisits || canOpenDayOff || canOpenAnalytics || canOpenNotifications || canOpenSchedule || canOpenProfile || canOpenApprovals || canOpenAudit || canOpenCoverage);
       if (canOpenDayOff) loadDayOffPage().catch(err => showDayOffMessage(err.message,"error"));
       if (canOpenAnalytics) loadAnalytics().catch(err => showAnalyticsMessage(err.message,"error"));
       if (canOpenNotifications) loadNotifications().catch(err => showNotificationMessage(err.message,"error"));
       if (canOpenSchedule) loadSchedulePage().catch(err => showScheduleMessage(err.message,"error"));
-      if (canOpenProfile) loadMyProfile().catch(err => showProfileMessage(err.message,"error"));
+      if (canOpenProfile) { loadMyProfile().catch(err => showProfileMessage(err.message,"error")); loadProfileOverview().catch(err => console.warn(err)); }
       if (page === "history") loadAccountHistory().catch(err => showHistoryError(err));
       if (canOpenApprovals) loadApprovalsPage().catch(err => showApprovalsMessage(err.message,"error"));
       if (canOpenAudit) loadAuditLog(0).catch(err => showAuditMessage(err.message,"error"));
+      if (canOpenCoverage) loadCoverage().catch(err => toast(err.message,"error"));
       document.getElementById("moduleHeading").textContent = label;
       if (page === "teams" && currentProfile?.role === "platform_admin") { await loadOrganizationData(); }
       if (page === "doctors") { await loadDoctorsData(); }
@@ -860,7 +927,7 @@
       if(!team) {byId("editTeamName").value="";byId("editTeamDescription").value="";return;}
       byId("editTeamName").value=team.name;
       byId("editTeamDescription").value=team.description||"";
-      byId("editTeamMeeting").value=String(team.normal_meeting_day??0);
+      byId("editTeamMeeting").value=team.normal_meeting_day==null?"":String(team.normal_meeting_day);
     }
     function updateMemberSupervisorOptions() {
       const teamId=byId("memberTeamSelect").value;
@@ -882,7 +949,7 @@
     });
     byId("editTeamSelect").addEventListener("change",loadEditTeamDetails);
     byId("editTeamForm").addEventListener("submit",async e=>{
-      e.preventDefault();const button=e.submitter;if(Number(byId("editTeamMeeting").value)===5){showAdminMessage("Friday is the weekly holiday. Please choose another meeting day before saving.","error");return;}setButtonBusy(button,true);
+      e.preventDefault();const button=e.submitter;if(byId("editTeamMeeting").value===""){showAdminMessage("Choose the normal meeting day for this team.","error");return;}if(Number(byId("editTeamMeeting").value)===5){showAdminMessage("Friday is the weekly holiday. Please choose another meeting day before saving.","error");return;}setButtonBusy(button,true);
       try {await callAdminRpc("admin_update_team_details",{p_team_id:byId("editTeamSelect").value,p_name:byId("editTeamName").value.trim(),p_description:byId("editTeamDescription").value.trim()||null,p_normal_meeting_day:Number(byId("editTeamMeeting").value)},"Team details updated successfully.");}
       catch(err){showAdminMessage(err.message,"error");}finally{setButtonBusy(button,false);}
     });
@@ -970,7 +1037,7 @@
     // ------------------------------------------------------------------
     // DOCTORS MODULE
     // ------------------------------------------------------------------
-    let doctorData = {doctors:[],locations:[],classifications:[],doctorLocations:[],assignments:[],members:[]};
+    let doctorData = {doctors:[],locations:[],classifications:[],doctorLocations:[],assignments:[],members:[],supLocs:[],supervisors:[],mta:[],teams:[]};
     function showDoctorMessage(message,type="success"){toast(message,type);}
     function doctorLocationNames(doctorId){
       const ids=doctorData.doctorLocations.filter(x=>x.doctor_id===doctorId).map(x=>x.location_id);
@@ -989,13 +1056,18 @@
       ["doctorDirectoryTable","doctorPendingTable","doctorAssignmentsTable"].forEach(id=>byId(id).innerHTML='<div class="admin-empty">Loading…</div>');
       try{
         // All catalogue and membership lists are paged to completion, not just assignment history.
-        const [doctors,locations,classifications,doctorLocations,profiles,assignmentRows]=await Promise.all([
+        const safeRows=fn=>fetchAllStage8Rows(fn).catch(()=>[]);
+        const [doctors,locations,classifications,doctorLocations,profiles,assignmentRows,supLocRows,supervisorRows,mtaRows,teamRows]=await Promise.all([
           fetchAllStage8Rows(()=>supabaseClient.from("doctors").select("id,full_name,specialty,classification_id,notes,status,created_by,approved_by,created_at").order("full_name").order("id")),
           fetchAllStage8Rows(()=>supabaseClient.from("locations").select("id,name,address,is_active").order("name").order("id")),
           fetchAllStage8Rows(()=>supabaseClient.from("doctor_classifications").select("id,name,is_active").order("name").order("id")),
           fetchAllStage8Rows(()=>supabaseClient.from("doctor_locations").select("doctor_id,location_id").order("doctor_id").order("location_id")),
           fetchAllStage8Rows(()=>supabaseClient.from("profiles").select("id,full_name,email,member_code,role,status").eq("role","member").eq("status","active").order("full_name").order("id")),
-          fetchAllStage8Rows(()=>supabaseClient.from("doctor_assignments").select("id,doctor_id,member_id,assigned_at,removed_at").order("assigned_at",{ascending:false}).order("id",{ascending:false}))
+          fetchAllStage8Rows(()=>supabaseClient.from("member_locations").select("id,location_id,member_id,assigned_at,removed_at").order("assigned_at",{ascending:false}).order("id",{ascending:false})),
+          safeRows(()=>supabaseClient.from("supervisor_locations").select("id,supervisor_id,location_id").is("removed_at",null).order("id")),
+          safeRows(()=>supabaseClient.from("profiles").select("id,full_name,member_code").eq("role","supervisor").eq("status","active").order("full_name").order("id")),
+          safeRows(()=>supabaseClient.from("member_team_assignments").select("member_id,team_id,supervisor_id").eq("is_current",true).order("member_id")),
+          safeRows(()=>supabaseClient.from("teams").select("id,name").order("name").order("id"))
         ]);
         let members=profiles||[];
         // The profiles SELECT policy already scopes supervisors to their personally assigned members and every team they actively supervise.
@@ -1005,7 +1077,7 @@
         }
         const allowedMemberIds=new Set(members.map(m=>m.id));
         const visibleAssignments=assignmentRows.filter(a=>allowedMemberIds.has(a.member_id));
-        doctorData={doctors,locations,classifications,doctorLocations,assignments:visibleAssignments,members};
+        doctorData={doctors,locations,classifications,doctorLocations,assignments:visibleAssignments,members,supLocs:supLocRows||[],supervisors:supervisorRows||[],mta:mtaRows||[],teams:teamRows||[]};
         renderDoctorsData();
         return true;
       }catch(err){
@@ -1029,6 +1101,7 @@
       byId("doctorLocationCard").classList.toggle("hidden",!isAdmin);
       byId("doctorClassificationCard").classList.toggle("hidden",!isAdmin);
       byId("doctorAssignmentsCard").classList.toggle("hidden",!canManage);
+      byId("doctorDirectoryCard").classList.toggle("hidden",!isAdmin);
       byId("doctorCreateHint").textContent=isAdmin?"Platform Admin additions are approved immediately.":"Supervisor submissions are sent to the Platform Admin for approval.";
       byId("doctorCreateButton").textContent=isAdmin?"Create approved doctor":"Submit for approval";
       byId("doctorApprovalNote").textContent=isAdmin?"Doctors created by the Platform Admin are active immediately. Supervisor submissions appear in the approval queue.":"Your doctor submission remains pending until a Platform Administrator approves it.";
@@ -1037,13 +1110,12 @@
       const locEl=byId("doctorLocations");const chosen=[...locEl.selectedOptions].map(o=>o.value);
       locEl.innerHTML=activeLocations.map(l=>`<option value="${escapeHtml(l.id)}">${escapeHtml(l.name)}${l.address?" — "+escapeHtml(l.address):""}</option>`).join("");
       [...locEl.options].forEach(o=>o.selected=chosen.includes(o.value));
-      fillDoctorSelect("assignDoctorSelect",active,"Select approved doctor",d=>`${d.full_name}${d.specialty?" · "+d.specialty:""}`);
-      fillDoctorSelect("assignDoctorMember",doctorData.members,"Select active member",m=>`${m.full_name}${m.member_code?" · "+m.member_code:""}`);
       const locLines=doctorData.locations.map(l=>`${escapeHtml(l.name)}${l.address?" — "+escapeHtml(l.address):""} <span class="status-tag ${l.is_active?"active":"inactive"}">${l.is_active?"Active":"Inactive"}</span>`).join("<br>");
       byId("locationsList").innerHTML=locLines||"No locations have been added yet.";
       const clsLines=doctorData.classifications.map(c=>`${escapeHtml(c.name)} <span class="status-tag ${c.is_active?"active":"inactive"}">${c.is_active?"Active":"Inactive"}</span>`).join("<br>");
       byId("classificationsList").innerHTML=clsLines||"No classifications have been added yet.";
       renderDoctorPending();renderDoctorDirectory();renderDoctorAssignments();
+      renderLocationAssign();setupBrowse();
     }
     function renderDoctorPending(){
       if(currentProfile.role!=="platform_admin")return;
@@ -1054,7 +1126,8 @@
       const term=(byId("doctorSearch").value||"").trim().toLowerCase();
       const rows=doctorData.doctors.filter(d=>`${d.full_name} ${d.specialty||""} ${doctorLocationNames(d.id).join(" ")} ${doctorClassificationName(d.classification_id)}`.toLowerCase().includes(term));
       const html=rows.map(d=>{
-        const count=doctorData.assignments.filter(a=>a.doctor_id===d.id&&!a.removed_at).length;
+        const locIds=new Set(doctorData.doctorLocations.filter(x=>x.doctor_id===d.id).map(x=>x.location_id));
+        const count=new Set(doctorData.assignments.filter(a=>!a.removed_at&&locIds.has(a.location_id)).map(a=>a.member_id)).size;
         const status=`<span class="status-tag ${d.status=== "active"?"active":d.status=== "pending"?"pending":"inactive"}">${escapeHtml(d.status)}</span>`;
         const action=currentProfile.role==="platform_admin"&&d.status!=="pending"?`<select class="inline-select" data-doctor-status="${escapeHtml(d.id)}"><option value="active" ${d.status==="active"?"selected":""}>Active</option><option value="inactive" ${d.status==="inactive"?"selected":""}>Inactive</option></select> <button class="action-btn secondary" data-doctor-status-save="${escapeHtml(d.id)}">Save</button>`:"—";
         return `<tr><td><strong>${escapeHtml(d.full_name)}</strong><div style="color:#718096">${escapeHtml(d.specialty||"No specialty")}</div></td><td>${escapeHtml(doctorClassificationName(d.classification_id))}</td><td>${escapeHtml(doctorLocationNames(d.id).join(", ")||"—")}</td><td>${status}</td><td>${count}</td><td>${action}</td></tr>`;
@@ -1062,14 +1135,93 @@
       byId("doctorDirectoryTable").innerHTML=html?`<table class="admin-table"><thead><tr><th>Doctor</th><th>Classification</th><th>Locations</th><th>Status</th><th>Assigned members</th><th>Admin action</th></tr></thead><tbody>${html}</tbody></table>`:'<div class="admin-empty">No doctors match your search.</div>';
     }
     function renderDoctorAssignments(){
-      const rows=doctorData.assignments.map(a=>{
-        const d=doctorData.doctors.find(x=>x.id===a.doctor_id);
-        const current=!a.removed_at;
-        return `<tr><td>${escapeHtml(d?.full_name||"Doctor")}</td><td>${escapeHtml(doctorPersonName(a.member_id))}</td><td>${new Date(a.assigned_at).toLocaleDateString()}</td><td><span class="status-tag ${current?"active":"inactive"}">${current?"Current":"Removed"}</span>${a.removed_at?`<div class="metric-note">Removed ${new Date(a.removed_at).toLocaleDateString()}</div>`:""}</td><td>${current?`<button class="action-btn danger" data-doctor-unassign="${escapeHtml(a.id)}">Remove</button>`:"—"}</td></tr>`;
-      }).join("");
-      byId("doctorAssignmentsTable").innerHTML=rows?`<table class="admin-table"><thead><tr><th>Doctor</th><th>Member</th><th>Assigned</th><th>Status</th><th>Action</th></tr></thead><tbody>${rows}</tbody></table>`:'<div class="admin-empty">No doctor assignment history is available in your access scope.</div>';
+      const nameOf=id=>doctorData.locations.find(x=>x.id===id)?.name||"Location";
+      const rows=doctorData.assignments.map(a=>{const current=!a.removed_at;
+        return `<tr><td>${escapeHtml(nameOf(a.location_id))}</td><td>${escapeHtml(doctorPersonName(a.member_id))}</td><td>${new Date(a.assigned_at).toLocaleDateString()}</td><td><span class="status-tag ${current?"active":"inactive"}">${current?"Current":"Removed"}</span>${a.removed_at?`<div class="metric-note">Removed ${new Date(a.removed_at).toLocaleDateString()}</div>`:""}</td></tr>`;}).join("");
+      byId("doctorAssignmentsTable").innerHTML=rows?`<table class="admin-table"><thead><tr><th>Location</th><th>Member</th><th>Assigned</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table>`:'<div class="admin-empty">No location assignment history is available in your access scope.</div>';
     }
     async function refreshDoctorsWithMessage(message){const ok=await loadDoctorsData();if(ok&&message)showDoctorMessage(message);}
+    // ---- Locations model: assignment forms ----
+    function locBoxes(el,locs,checked){el.innerHTML=locs.length?locs.map(l=>`<label class="loc-opt"><input type="checkbox" value="${escapeHtml(l.id)}" ${checked.has(l.id)?"checked":""}> <span>${escapeHtml(l.name)}</span></label>`).join(""):'<div class="admin-empty">No locations available.</div>';}
+    const checkedIds=el=>[...el.querySelectorAll("input:checked")].map(i=>i.value);
+    function supervisorHeldLocations(supId){const held=new Set(doctorData.supLocs.filter(r=>r.supervisor_id===supId).map(r=>r.location_id));return doctorData.locations.filter(l=>l.is_active&&held.has(l.id));}
+    function renderLocationAssign(){
+      const role=currentProfile.role,isAdmin=role==="platform_admin";
+      byId("supLocForm").classList.toggle("hidden",!isAdmin);
+      if(isAdmin){fillDoctorSelect("supLocSupervisor",doctorData.supervisors,"Select supervisor",p=>p.full_name);updateSupLocBoxes();}
+      fillDoctorSelect("memLocMember",doctorData.members,"Select member",m=>`${m.full_name}${m.member_code?" · "+m.member_code:""}`);
+      updateMemLocBoxes();
+    }
+    function updateSupLocBoxes(){const id=byId("supLocSupervisor").value;locBoxes(byId("supLocBoxes"),id?doctorData.locations.filter(l=>l.is_active):[],new Set(doctorData.supLocs.filter(r=>r.supervisor_id===id).map(r=>r.location_id)));}
+    function memberAllowedLocations(memberId){
+      if(!memberId)return [];
+      if(currentProfile.role==="supervisor")return supervisorHeldLocations(currentProfile.id);
+      const sup=doctorData.mta.find(r=>r.member_id===memberId)?.supervisor_id;
+      return sup?supervisorHeldLocations(sup):doctorData.locations.filter(l=>l.is_active);
+    }
+    function updateMemLocBoxes(){const id=byId("memLocMember").value,box=byId("memLocBoxes");
+      locBoxes(box,memberAllowedLocations(id),new Set(doctorData.assignments.filter(a=>a.member_id===id&&!a.removed_at).map(a=>a.location_id)));
+      if(id&&!box.querySelector("input"))box.innerHTML='<div class="admin-empty">Ask the Platform Admin to assign locations to this supervisor first.</div>';}
+    byId("supLocSupervisor").addEventListener("change",updateSupLocBoxes);
+    byId("memLocMember").addEventListener("change",updateMemLocBoxes);
+    byId("supLocForm").addEventListener("submit",async e=>{
+      e.preventDefault();const button=e.submitter;setButtonBusy(button,true);
+      try{const {data,error}=await supabaseClient.rpc("admin_set_supervisor_locations",{p_supervisor_id:byId("supLocSupervisor").value,p_location_ids:checkedIds(byId("supLocBoxes"))});if(error)throw error;
+        const n=Number(data?.members_affected||0);await refreshDoctorsWithMessage(n?`Supervisor locations saved. ${n} member(s) were updated.`:"Supervisor locations saved.");}
+      catch(err){showDoctorMessage(err.message,"error");}finally{setButtonBusy(button,false);}
+    });
+    byId("memLocForm").addEventListener("submit",async e=>{
+      e.preventDefault();const button=e.submitter;setButtonBusy(button,true);
+      try{const {error}=await supabaseClient.rpc("set_member_locations",{p_member_id:byId("memLocMember").value,p_location_ids:checkedIds(byId("memLocBoxes"))});if(error)throw error;await refreshDoctorsWithMessage("Member locations saved.");}
+      catch(err){showDoctorMessage(err.message,"error");}finally{setButtonBusy(button,false);}
+    });
+    // ---- Doctors directory: server-side search and paging, scoped by role ----
+    const browse={page:0,size:25,seq:0,timer:0,locations:[],total:0};
+    function browseScope(){const role=currentProfile.role;return {p_member_id:role==="member"?null:(byId("browseMember").value||null),p_team_id:role==="platform_admin"?(byId("browseTeam").value||null):null};}
+    function fillBrowseMembers(){
+      const role=currentProfile.role;if(role==="member")return;
+      const team=role==="platform_admin"?byId("browseTeam").value:"",old=byId("browseMember").value;
+      const ids=team?new Set(doctorData.mta.filter(r=>r.team_id===team).map(r=>r.member_id)):null;
+      const list=doctorData.members.filter(m=>!ids||ids.has(m.id));
+      byId("browseMember").innerHTML=`<option value="">${role==="supervisor"?"Whole team":"All members"}</option>`+list.map(m=>`<option value="${escapeHtml(m.id)}">${escapeHtml(m.full_name)}${m.member_code?" · "+escapeHtml(m.member_code):""}</option>`).join("");
+      if(list.some(m=>m.id===old))byId("browseMember").value=old;
+    }
+    function setupBrowse(){
+      const role=currentProfile.role,isAdmin=role==="platform_admin";
+      byId("browseTeamField").classList.toggle("hidden",!isAdmin);byId("browseMemberField").classList.toggle("hidden",role==="member");
+      if(isAdmin){const old=byId("browseTeam").value;byId("browseTeam").innerHTML='<option value="">All teams</option>'+doctorData.teams.map(t=>`<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)}</option>`).join("");if(doctorData.teams.some(t=>t.id===old))byId("browseTeam").value=old;}
+      fillBrowseMembers();refreshBrowse(false);
+    }
+    async function refreshBrowse(resetLocation){
+      const seq=++browse.seq;
+      try{
+        const {data,error}=await supabaseClient.rpc("doctor_scope_locations",browseScope());if(error)throw error;if(seq!==browse.seq)return;
+        browse.locations=data||[];const old=byId("browseLocation").value;
+        byId("browseLocation").innerHTML='<option value="">All locations</option>'+browse.locations.map(l=>`<option value="${escapeHtml(l.id)}">${escapeHtml(l.name)} (${Number(l.doctors)})</option>`).join("");
+        if(!resetLocation&&browse.locations.some(l=>l.id===old))byId("browseLocation").value=old;
+      }catch(err){byId("browseTable").innerHTML='<div class="admin-empty">Doctors could not be loaded.</div>';console.warn(err);return;}
+      browse.page=0;await runBrowse();
+    }
+    async function runBrowse(){
+      const seq=++browse.seq,box=byId("browseTable");
+      try{
+        const {data,error}=await supabaseClient.rpc("doctor_directory",{p_location_id:byId("browseLocation").value||null,p_search:byId("browseSearch").value.trim()||null,...browseScope(),p_limit:browse.size,p_offset:browse.page*browse.size});
+        if(error)throw error;if(seq!==browse.seq)return;
+        const rows=Array.isArray(data?.rows)?data.rows:[];browse.total=Number(data?.total||0);
+        const showLast=currentProfile.role==="member"||!!byId("browseMember").value;
+        box.innerHTML=rows.length?`<table class="admin-table"><thead><tr><th>Doctor</th><th>Classification</th><th>Locations</th>${showLast?"<th>Last visited</th>":""}</tr></thead><tbody>${rows.map(d=>`<tr><td><strong>${escapeHtml(d.full_name)}</strong><div style="color:#718096">${escapeHtml(d.specialty||"No specialty")}</div></td><td>${escapeHtml(d.classification||"—")}</td><td>${escapeHtml((d.locations||[]).map(l=>l.name).join(", ")||"—")}</td>${showLast?`<td><bdi dir="ltr">${escapeHtml(d.last_visit||"—")}</bdi></td>`:""}</tr>`).join("")}</tbody></table>`:`<div class="admin-empty">${browse.locations.length?"No doctors match your search.":"No locations are assigned yet."}</div>`;
+        const from=rows.length?browse.page*browse.size+1:0,to=browse.page*browse.size+rows.length;
+        byId("browseRange").textContent=browse.total?`Showing ${from}–${to} of ${browse.total}`:"";
+        byId("browsePrev").disabled=browse.page===0;byId("browseNext").disabled=to>=browse.total;
+        byId("browsePager").classList.toggle("hidden",!browse.total);
+      }catch(err){box.innerHTML='<div class="admin-empty">Doctors could not be loaded.</div>';console.warn(err);}
+    }
+    byId("browseTeam").addEventListener("change",()=>{fillBrowseMembers();refreshBrowse(true);});
+    byId("browseMember").addEventListener("change",()=>refreshBrowse(true));
+    byId("browseLocation").addEventListener("change",()=>{browse.page=0;runBrowse();});
+    byId("browseSearch").addEventListener("input",()=>{clearTimeout(browse.timer);browse.timer=setTimeout(()=>{browse.page=0;runBrowse();},300);});
+    byId("browsePrev").addEventListener("click",()=>{if(browse.page>0){browse.page--;runBrowse();}});
+    byId("browseNext").addEventListener("click",()=>{browse.page++;runBrowse();});
     byId("doctorCreateForm").addEventListener("submit",async e=>{
       e.preventDefault();const button=e.submitter;setButtonBusy(button,true);
       try{
@@ -1080,11 +1232,6 @@
         const {error}=await supabaseClient.rpc(fn,args);if(error)throw error;
         byId("doctorCreateForm").reset();await refreshDoctorsWithMessage(currentProfile.role==="platform_admin"?"Doctor created and approved successfully.":"Doctor submitted successfully. It will become assignable after Platform Admin approval.");
       }catch(err){showDoctorMessage(err.message,"error");}finally{setButtonBusy(button,false);}
-    });
-    byId("doctorAssignForm").addEventListener("submit",async e=>{
-      e.preventDefault();const button=e.submitter;setButtonBusy(button,true);
-      try{const {error}=await supabaseClient.rpc("assign_doctor_to_member",{p_doctor_id:byId("assignDoctorSelect").value,p_member_id:byId("assignDoctorMember").value});if(error)throw error;await refreshDoctorsWithMessage("Doctor assigned to the member successfully.");}
-      catch(err){showDoctorMessage(err.message,"error");}finally{setButtonBusy(button,false);}
     });
     byId("locationCreateForm").addEventListener("submit",async e=>{
       e.preventDefault();const button=e.submitter;setButtonBusy(button,true);
@@ -1171,12 +1318,6 @@
       const button=e.target.closest("[data-doctor-status-save]");if(!button)return;
       const id=button.dataset.doctorStatusSave;const select=byId("doctorDirectoryTable").querySelector(`[data-doctor-status="${id}"]`);if(!select)return;
       setButtonBusy(button,true);try{const {error}=await supabaseClient.rpc("admin_set_doctor_status",{p_doctor_id:id,p_status:select.value});if(error)throw error;await refreshDoctorsWithMessage("Doctor status updated.");}
-      catch(err){showDoctorMessage(err.message,"error");}finally{setButtonBusy(button,false);}
-    });
-    byId("doctorAssignmentsTable").addEventListener("click",async e=>{
-      const button=e.target.closest("[data-doctor-unassign]");if(!button)return;
-      if(!confirm("Remove this doctor from the member's assignment list? Assignment history will be retained."))return;
-      setButtonBusy(button,true);try{const {error}=await supabaseClient.rpc("remove_doctor_assignment",{p_assignment_id:button.dataset.doctorUnassign});if(error)throw error;await refreshDoctorsWithMessage("Doctor assignment removed. History retained.");}
       catch(err){showDoctorMessage(err.message,"error");}finally{setButtonBusy(button,false);}
     });
 
@@ -1322,29 +1463,17 @@
       const card=byId("memberWeeklyTargetCard");
       if(currentProfile?.role!=="member"){card.classList.add("hidden");return;}
       card.classList.remove("hidden");
-      const today=new Date(todayISO()+"T00:00:00");
-      const weekStart=new Date(today);weekStart.setDate(weekStart.getDate()-((weekStart.getDay()+1)%7));
-      const weekEnd=new Date(weekStart);weekEnd.setDate(weekEnd.getDate()+7);
-      const from=localDateISO(weekStart),to=localDateISO(weekEnd);
-      byId("memberWeeklyProgress").textContent="…";
-      byId("memberWeeklyTargetNote").textContent=`Week of ${from} · Saturday–Thursday field cycle`;
+      const progress=byId("memberWeeklyProgress"),note=byId("memberWeeklyTargetNote");
+      progress.textContent="…";note.textContent="Loading…";
       try{
-        const [targetRes,reportsRes]=await Promise.all([
-          supabaseClient.rpc("member_weekly_doctor_target",{p_member_id:currentProfile.id,p_week_start:from}),
-          fetchAllStage8Rows(()=>supabaseClient.from("daily_reports").select("id,credited_doctor_visits").eq("member_id",currentProfile.id).gte("visit_date",from).lt("visit_date",to).order("visit_date").order("id"))
-        ]);
-        if(targetRes.error)throw targetRes.error;
-        const reports=reportsRes||[],ids=reports.map(r=>r.id);
-        let doctorVisits=0;
-        if(ids.length){
-          const visits=await fetchAllStage8Rows(()=>supabaseClient.from("visits").select("daily_report_id,visit_type").in("daily_report_id",ids).order("daily_report_id").order("id"));
-          doctorVisits=(visits||[]).filter(v=>v.visit_type==="doctor").length;
-        }
-        doctorVisits+=reports.reduce((sum,r)=>sum+Number(r.credited_doctor_visits||0),0);
-        const target=Number(targetRes.data??60);
-        byId("memberWeeklyProgress").textContent=target>0?`${doctorVisits} / ${target}`:`${doctorVisits} visits`;
-        byId("memberWeeklyTargetNote").textContent=target<60?`Adjusted weekly target · ${target} doctors`:`Weekly target · ${target} doctors`;
-      }catch(err){byId("memberWeeklyProgress").textContent="—";byId("memberWeeklyTargetNote").textContent="Weekly target could not be loaded";console.warn("Weekly target load failed:",err);}
+        const {data,error}=await supabaseClient.rpc("member_cycle_progress",{p_member_id:currentProfile.id});
+        if(error)throw error;
+        const target=Number(data.target),done=Number(data.done);
+        progress.textContent=target>0?`${done} / ${target}`:`${done} visits`;
+        const parts=[data.has_meeting_day?`Cycle ${data.start} to ${data.end}`:`Week of ${data.start}`,`Target ${target} doctors`];
+        if(!data.has_meeting_day)parts.push("Meeting day not set");
+        note.replaceChildren(...parts.flatMap((t,i)=>{const el=document.createElement("span");el.textContent=t;return i?[" · ",el]:[el];}));
+      }catch(err){progress.textContent="—";note.textContent="Target could not be loaded";console.warn("Cycle target load failed:",err);}
     }
     function renderVisitRows(){
       const rows=visitData.visits.map(v=>{const editable=(Date.now()-new Date(v.created_at).getTime())<=600000;const samples=(visitData.visitSamples||[]).filter(x=>x.visit_id===v.id).map(x=>{const product=visitData.products.find(p=>p.id===x.product_id);return `${escapeHtml(product?.name||"Sample")} × ${Number(x.quantity)}`;}).join("; ")||"—";return `<tr><td>${escapeHtml(v.visit_type)}</td><td>${escapeHtml(v.doctor_name_snapshot||v.pharmacy_name||"—")}</td><td>${escapeHtml(v.specialty_snapshot||"—")}</td><td>${escapeHtml(visitData.locations.find(x=>x.id===v.location_id)?.name||"—")}</td><td>${escapeHtml(samples)}</td><td>${escapeHtml(v.notes||"—")}</td><td>${editable?`<button class="action-btn secondary" data-correct-visit="${escapeHtml(v.id)}" data-current-notes="${escapeHtml(v.notes||"")}">Correct visit</button>`:'—'}</td></tr>`;}).join("");
@@ -1352,6 +1481,19 @@
       byId("dailyVisitRows").innerHTML=(rows||creditRow)?`<table class="admin-table"><thead><tr><th>Type</th><th>Name</th><th>Specialty</th><th>Location</th><th>Samples distributed</th><th>Notes</th><th>Correction</th></tr></thead><tbody>${rows}${creditRow}</tbody></table>`:'<div class="admin-empty">No visits have been added to this report yet.</div>';
       renderVisitCounts();byId("submitVisitReportButton").disabled=!visitData.report||visitData.report.status!=="open"||(visitData.visits.length===0&&credit===0);
     }
+    function fillVisitPickers(){
+      const member=currentProfile?.role==="member";
+      byId("visitLocation").innerHTML='<option value="">'+(visitData.locations.length||!member?"Select location":"No locations assigned to you yet")+'</option>'+visitData.locations.map(l=>`<option value="${escapeHtml(l.id)}">${escapeHtml(l.name)}</option>`).join("");
+      fillVisitDoctors();
+    }
+    function fillVisitDoctors(){
+      const member=currentProfile?.role==="member",loc=byId("visitLocation").value;
+      const list=member?visitData.doctors.filter(d=>loc&&(d.location_ids||[]).includes(loc)):visitData.doctors;
+      const ph=!member?"Select doctor":!loc?"Select a location first":list.length?"Select doctor":"No doctors in this location";
+      byId("visitDoctor").innerHTML=`<option value="">${ph}</option>`+list.map(d=>`<option value="${escapeHtml(d.id)}" data-specialty="${escapeHtml(d.specialty||"")}">${escapeHtml(d.full_name)}</option>`).join("");
+      byId("visitSpecialty").value="";
+    }
+    byId("visitLocation").addEventListener("change",fillVisitDoctors);
     async function loadVisitsData(){
       if(!supabaseClient||!currentProfile)return;
       const isMember=currentProfile.role==="member";
@@ -1366,7 +1508,14 @@
           fetchAllStage8Rows(()=>supabaseClient.from("sample_products").select("id,name").eq("is_active",true).order("name").order("id"))
         ]);
         visitData.doctors=doctors||[];visitData.locations=locations||[];visitData.products=products||[];
-        if(isMember){const mine=await fetchAllStage8Rows(()=>supabaseClient.from("doctor_assignments").select("doctor_id").eq("member_id",currentProfile.id).is("removed_at",null).order("doctor_id"));const ids=new Set(mine.map(x=>x.doctor_id));visitData.doctors=visitData.doctors.filter(d=>ids.has(d.id));saveRefCache();}
+        if(isMember){
+          const [scope,dls]=await Promise.all([supabaseClient.rpc("doctor_scope_locations",{}),fetchAllStage8Rows(()=>supabaseClient.from("doctor_locations").select("doctor_id,location_id").order("doctor_id").order("location_id"))]);
+          if(scope.error)throw scope.error;
+          visitData.locations=(scope.data||[]).map(l=>({id:l.id,name:l.name,is_active:true}));
+          const mineLoc=new Set(visitData.locations.map(l=>l.id)),by={};
+          dls.forEach(x=>{if(mineLoc.has(x.location_id)){(by[x.doctor_id]=by[x.doctor_id]||[]).push(x.location_id);}});
+          visitData.doctors=visitData.doctors.filter(d=>by[d.id]).map(d=>({...d,location_ids:by[d.id]}));saveRefCache();
+        }
         if(isMember){
           const {data:assignment,error:assignmentError}=await supabaseClient.from("member_team_assignments").select("team_id").eq("member_id",currentProfile.id).eq("is_current",true).maybeSingle();if(assignmentError)throw assignmentError;
           {const {data:mates,error:matesError}=await supabaseClient.rpc("member_team_directory");if(matesError)throw matesError;visitData.teamMembers=mates||[];}
@@ -1374,8 +1523,7 @@
           await loadMemberWeeklyTarget();
           byId("exceptionDate").value=todayISO();byId("lateEntryDate").max=shiftISO(todayISO(),-2);byId("exceptionType").dispatchEvent(new Event("change"));await loadMemberExceptionHistory();
         }
-        byId("visitDoctor").innerHTML='<option value="">'+(visitData.doctors.length||!isMember?"Select doctor":"No doctors assigned to you yet")+'</option>'+visitData.doctors.map(d=>`<option value="${escapeHtml(d.id)}" data-specialty="${escapeHtml(d.specialty||"")}">${escapeHtml(d.full_name)}</option>`).join("");
-        byId("visitLocation").innerHTML='<option value="">Select location</option>'+visitData.locations.map(l=>`<option value="${escapeHtml(l.id)}">${escapeHtml(l.name)}</option>`).join("");
+        fillVisitPickers();
         byId("visitSampleProduct").innerHTML='<option value="">No samples</option>'+visitData.products.map(p=>`<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join("");
         if(isMember){if(!byId("visitReportDate").value)byId("visitReportDate").value=todayISO();byId("visitDateLabel").textContent=byId("visitReportDate").value;await openOrLoadVisitReport(false);renderOfflineQueue();syncOfflineQueue();}
         else await loadSupervisorReports();
@@ -1398,15 +1546,36 @@
         renderVisitRows();if(showMessage)showVisitsMessage("Daily report loaded.");
       }catch(err){visitData.report=null;visitData.visits=[];byId("visitEntryForm").classList.add("hidden");byId("submitVisitReportButton").disabled=true;byId("visitReportStatus").textContent=err.message;renderVisitRows();if(showMessage)showVisitsMessage(err.message,"error");}
     }
-    async function loadSupervisorReports(){
-      byId("supervisorReportsTable").innerHTML='<div class="admin-empty">Loading reports…</div>';
-      visitData.reports=await fetchAllStage8Rows(()=>supabaseClient.from("daily_reports").select("id,member_id,visit_date,status,is_late,submitted_at,supervisor_review_note").order("visit_date",{ascending:false}).order("id",{ascending:false}));
-      await loadSupervisorExceptionQueue();
-      visitData.profiles=await fetchAllStage8Rows(()=>supabaseClient.from("profiles").select("id,full_name,member_code").order("id"));
-      const html=visitData.reports.map(r=>{const p=visitData.profiles.find(x=>x.id===r.member_id);const canReview=["submitted","under_review"].includes(r.status);return `<tr><td>${escapeHtml(r.visit_date)}</td><td>${escapeHtml(p?.full_name||"Member")}</td><td>${escapeHtml(p?.member_code||"—")}</td><td>${escapeHtml(r.status.replaceAll("_"," "))}${r.is_late?' <span class="status-tag pending">Late</span>':''}</td><td>${r.submitted_at?new Date(r.submitted_at).toLocaleString():"—"}</td><td><button class="action-btn secondary" data-view-report="${escapeHtml(r.id)}">View</button> ${canReview?`<button class="action-btn" data-review-report="${escapeHtml(r.id)}">Mark reviewed</button>`:"—"}</td></tr>`;}).join("");
-      byId("supervisorReportsTable").innerHTML=html?`<table class="admin-table"><thead><tr><th>Date</th><th>Member</th><th>Code</th><th>Status</th><th>Submitted</th><th>Action</th></tr></thead><tbody>${html}</tbody></table>`:'<div class="admin-empty">No daily reports are available in your supervision scope.</div>';
+    async function loadSupervisorReports(withQueue){
+      const box=byId("supervisorReportsTable");box.innerHTML='<div class="admin-empty">Loading reports…</div>';
+      let rows=[];
+      try{
+        await fillScope("svTeam","svMember","svTeamField");
+        const sd=await loadScopeLists(),member=byId("svMember").value||null,team=byId("svTeam").value||null,mode=byId("visitsPMode").value;
+        if(mode==="cycle"){
+          let teams=team?sd.teams.filter(t=>t.id===team):sd.teams;
+          if(member){const t=sd.mta.find(r=>r.member_id===member)?.team_id;teams=sd.teams.filter(x=>x.id===t);}
+          const lists=await Promise.all(teams.map(async t=>{
+            const c=await supabaseClient.rpc("team_cycle",{p_team_id:t.id});if(c.error)throw c.error;
+            const r=await supabaseClient.rpc("recent_reports",{p_from:c.data.start,p_to:c.data.end,p_member_id:member,p_team_id:member?null:t.id,p_limit:300});if(r.error)throw r.error;
+            return {t,c:c.data,rows:Array.isArray(r.data)?r.data:[]};}));
+          rows=lists.flatMap(x=>x.rows);
+          byId("svRange").textContent=lists.map(x=>`${x.t.name}: ${x.c.start} → ${x.c.end}`).join("  ·  ");
+        }else{
+          const p=readPeriod("visits");
+          const r=await supabaseClient.rpc("recent_reports",{p_from:p.from,p_to:p.to,p_member_id:member,p_team_id:member?null:team,p_limit:300});if(r.error)throw r.error;
+          rows=Array.isArray(r.data)?r.data:[];byId("svRange").textContent=`${p.from} → ${p.to}`;
+        }
+      }catch(err){box.innerHTML=`<div class="admin-empty">${escapeHtml(err.message)}</div>`;return;}
+      rows.sort((a,b)=>b.visit_date.localeCompare(a.visit_date)||String(a.member_name).localeCompare(String(b.member_name)));
+      visitData.reports=rows;
+      if(withQueue!==false)await loadSupervisorExceptionQueue();
+      const html=rows.map(r=>{const canReview=["submitted","under_review"].includes(r.status);return `<tr><td><bdi dir="ltr">${escapeHtml(r.visit_date)}</bdi></td><td>${escapeHtml(r.member_name||"Member")}</td><td>${escapeHtml(r.member_code||"—")}</td><td>${Number(r.doctors)}</td><td>${Number(r.pharmacies)}</td><td>${statusTag(r.status)}${r.is_late?' <span class="status-tag pending">Late</span>':''}</td><td>${r.submitted_at?new Date(r.submitted_at).toLocaleString():"—"}</td><td><button class="action-btn secondary" data-open-report="${escapeHtml(r.id)}">View</button> ${canReview?`<button class="action-btn" data-review-report="${escapeHtml(r.id)}">Mark reviewed</button>`:""}</td></tr>`;}).join("");
+      box.innerHTML=html?`<table class="admin-table"><thead><tr><th>Date</th><th>Member</th><th>Code</th><th>Doctors</th><th>Pharmacy</th><th>Status</th><th>Submitted</th><th>Action</th></tr></thead><tbody>${html}</tbody></table>`:'<div class="admin-empty">No daily reports in this period.</div>';
     }
-    byId("visitType").addEventListener("change",()=>{const doctor=byId("visitType").value==="doctor";byId("visitDoctorField").classList.toggle("hidden",!doctor);byId("visitPharmacyField").classList.toggle("hidden",doctor);byId("visitDoctor").required=doctor;byId("visitPharmacy").required=!doctor;byId("visitSpecialty").disabled=!doctor;});
+    byId("svTeam").addEventListener("change",()=>{fillScope("svTeam","svMember","svTeamField").then(()=>loadSupervisorReports(false));});
+    byId("svMember").addEventListener("change",()=>loadSupervisorReports(false));
+    byId("visitType").addEventListener("change",()=>{const doctor=byId("visitType").value==="doctor";byId("visitDoctorField").classList.toggle("hidden",!doctor);byId("visitPharmacyField").classList.toggle("hidden",doctor);byId("visitDoctor").required=doctor;byId("visitLocation").required=doctor&&currentProfile?.role==="member";byId("visitPharmacy").required=!doctor;byId("visitSpecialty").disabled=!doctor;fillVisitDoctors();});
     byId("visitDoctor").addEventListener("change",()=>{const opt=byId("visitDoctor").selectedOptions[0];byId("visitSpecialty").value=opt?.dataset.specialty||"";});
     byId("openVisitReportButton").addEventListener("click",()=>openOrLoadVisitReport(true));
     byId("visitEntryForm").addEventListener("submit",async e=>{
@@ -1418,9 +1587,8 @@
     });
     byId("submitVisitReportButton").addEventListener("click",async()=>{if(!visitData.report)return;const button=byId("submitVisitReportButton");if(!confirm("Submit this daily report? You will not be able to add more visits after submission."))return;setButtonBusy(button,true,"Submitting…");try{const {data,error}=await supabaseClient.rpc("member_submit_daily_report",{p_daily_report_id:visitData.report.id});if(error)throw error;await openOrLoadVisitReport(false);const alerts=data?.alerts||[];showVisitsMessage(alerts.length?`Report submitted. Supervisor alert: ${alerts.join("; ")}`:"Daily report submitted successfully.",alerts.length?"warning":"success");}catch(err){showVisitsMessage(err.message,"error");}finally{setButtonBusy(button,false);}});
     byId("refreshVisitReportsButton").addEventListener("click",loadSupervisorReports);
-    byId("supervisorReportsTable").addEventListener("click",async e=>{const view=e.target.closest("[data-view-report]");const review=e.target.closest("[data-review-report]");const id=view?.dataset.viewReport||review?.dataset.reviewReport;if(!id)return;
-      if(review){const btn=review;setButtonBusy(btn,true,"Saving…");try{const {error}=await supabaseClient.rpc("supervisor_review_daily_report",{p_daily_report_id:id,p_review_note:byId("supervisorReviewNote").value.trim()||null});if(error)throw error;byId("supervisorReviewNote").value="";await loadSupervisorReports();showVisitsMessage("Report marked as reviewed and member notified.");}catch(err){showVisitsMessage(err.message,"error");}finally{setButtonBusy(btn,false);}return;}
-      try{const {data,error}=await supabaseClient.from("visits").select("id,visit_type,doctor_name_snapshot,specialty_snapshot,pharmacy_name,location_id,notes").eq("daily_report_id",id).order("created_at");if(error)throw error;const rows=data||[];const ids=rows.map(v=>v.id);let sampleRows=[];if(ids.length){const {data:items,error:itemsError}=await supabaseClient.from("visit_sample_items").select("visit_id,product_id,quantity").in("visit_id",ids);if(itemsError)throw itemsError;sampleRows=items||[];}const sampleLabel=v=>sampleRows.filter(x=>x.visit_id===v.id).map(x=>`${escapeHtml(visitData.products.find(p=>p.id===x.product_id)?.name||"Sample")} × ${Number(x.quantity)}`).join("; ")||"—";byId("selectedReportVisits").innerHTML=rows.length?`<table class="admin-table"><thead><tr><th>Type</th><th>Name</th><th>Specialty</th><th>Location</th><th>Samples distributed</th><th>Notes</th></tr></thead><tbody>${rows.map(v=>`<tr><td>${escapeHtml(v.visit_type)}</td><td>${escapeHtml(v.doctor_name_snapshot||v.pharmacy_name||"—")}</td><td>${escapeHtml(v.specialty_snapshot||"—")}</td><td>${escapeHtml(visitData.locations.find(l=>l.id===v.location_id)?.name||"—")}</td><td>${sampleLabel(v)}</td><td>${escapeHtml(v.notes||"—")}</td></tr>`).join("")}</tbody></table>`:'<div class="admin-empty">No visits recorded.</div>';}catch(err){showVisitsMessage(err.message,"error");}
+    byId("supervisorReportsTable").addEventListener("click",async e=>{const review=e.target.closest("[data-review-report]");const id=review?.dataset.reviewReport;if(!id)return;
+      if(review){const btn=review;setButtonBusy(btn,true,"Saving…");try{const {error}=await supabaseClient.rpc("supervisor_review_daily_report",{p_daily_report_id:id,p_review_note:byId("supervisorReviewNote").value.trim()||null});if(error)throw error;byId("supervisorReviewNote").value="";await loadSupervisorReports(false);showVisitsMessage("Report marked as reviewed and member notified.");}catch(err){showVisitsMessage(err.message,"error");}finally{setButtonBusy(btn,false);}return;}
     });
 
     async function loadMemberExceptionHistory(){
@@ -1495,11 +1663,79 @@
     // STAGE 9: REGISTRATION, DELEGATED AUTHORITY, SCHEDULE & PROFILE
     // ------------------------------------------------------------------
     const scheduleData={teams:[],rows:[],canManage:false};
+    let meetingData=[];
+    const weekdayName=iso=>meetingDayNames[new Date(iso+"T12:00:00Z").getUTCDay()];
+    function meetingCountdown(next){
+      const days=Math.round((Date.parse(next.date)-Date.parse(todayISO()))/864e5);
+      if(days>1)return `In ${days} days`;
+      if(days===1)return "Tomorrow";
+      if(!next.time)return "Today";
+      const mins=Math.ceil((Date.parse(`${next.date}T${next.time}:00+03:00`)-Date.now())/60000);
+      if(mins>=60)return `Today, in ${Math.floor(mins/60)} h ${mins%60} min`;
+      return mins>0?`Today, in ${mins} min`:"Now";
+    }
+    function meetingCards(list){
+      if(!list.length)return '<div class="admin-empty">You are not assigned to a team yet.</div>';
+      return `<div class="stage8-grid">${list.map(m=>{const n=m.next;
+        const body=n?`<strong style="font-size:17px"><bdi>${weekdayName(n.date)}</bdi> <bdi dir="ltr" style="white-space:nowrap">${escapeHtml(n.date)}</bdi>${n.time?` · <bdi dir="ltr" style="white-space:nowrap">${escapeHtml(n.time)}</bdi>`:""}</strong><span>${escapeHtml(meetingCountdown(n))}</span>${n.changed?`<span><bdi class="status-tag pending">Changed</bdi> <bdi>Normal date</bdi>: <bdi dir="ltr">${escapeHtml(n.default_date)}</bdi></span>${n.reason?`<span>${escapeHtml(n.reason)}</span>`:""}`:""}`:'<strong style="font-size:15px">Meeting day not set</strong>';
+        return `<div class="stage8-stat"><small>${escapeHtml(m.team_name)}</small>${body}</div>`;}).join("")}</div>`;
+    }
+    async function fetchMeetings(){
+      const {data,error}=await supabaseClient.rpc("meeting_overview");
+      if(error)throw error;
+      meetingData=Array.isArray(data)?data:[];
+    }
+    async function loadDashboardMeeting(){
+      const section=byId("dashMeetingSection");
+      if(currentProfile?.role==="platform_admin"){section.classList.add("hidden");return;}
+      section.classList.remove("hidden");
+      try{await fetchMeetings();byId("dashMeeting").innerHTML=meetingCards(meetingData);}
+      catch(err){byId("dashMeeting").innerHTML='<div class="admin-empty">The next meeting could not be loaded.</div>';console.warn(err);}
+    }
+    function fillTeamSelect(id,list){
+      const el=byId(id),old=el.value;
+      el.innerHTML=list.map(m=>`<option value="${escapeHtml(m.team_id)}">${escapeHtml(m.team_name)}</option>`).join("");
+      if(list.some(m=>m.team_id===old))el.value=old;
+    }
+    function prefillMeetingForms(){
+      const change=meetingData.find(m=>m.team_id===byId("meetingChangeTeam").value);
+      byId("meetingChangeDate").value=change?.next?.date||"";byId("meetingChangeTime").value=change?.next?.time||change?.default_time||"";
+      byId("meetingChangeDate").min=todayISO();
+      byId("meetingResetButton").classList.toggle("hidden",!(change?.next?.changed&&change.next.default_date>=todayISO()));
+      byId("meetingTimeValue").value=meetingData.find(m=>m.team_id===byId("meetingTimeTeam").value)?.default_time||"";
+    }
+    async function loadMeetingPanel(){
+      try{await fetchMeetings();}
+      catch(err){byId("upcomingMeetings").innerHTML='<div class="admin-empty">The next meeting could not be loaded.</div>';byId("meetingChangeCard").classList.add("hidden");byId("meetingTimeCard").classList.add("hidden");throw err;}
+      byId("upcomingMeetings").innerHTML=meetingCards(meetingData);
+      const changeable=meetingData.filter(m=>m.can_change&&m.next),timed=meetingData.filter(m=>m.can_set_default);
+      byId("meetingChangeCard").classList.toggle("hidden",!changeable.length);byId("meetingTimeCard").classList.toggle("hidden",!timed.length);
+      fillTeamSelect("meetingChangeTeam",changeable);fillTeamSelect("meetingTimeTeam",timed);prefillMeetingForms();
+    }
+    async function meetingAction(button,name,args,done){
+      setButtonBusy(button,true,"Saving…");
+      try{const {error}=await supabaseClient.rpc(name,args);if(error)throw error;await loadMeetingPanel();showScheduleMessage(done);}
+      catch(err){showScheduleMessage(err.message,"error");}finally{setButtonBusy(button,false);}
+    }
+    byId("meetingChangeTeam").addEventListener("change",prefillMeetingForms);
+    byId("meetingTimeTeam").addEventListener("change",prefillMeetingForms);
+    byId("meetingChangeForm").addEventListener("submit",e=>{e.preventDefault();meetingAction(e.submitter,"set_next_meeting",{p_team_id:byId("meetingChangeTeam").value,p_new_date:byId("meetingChangeDate").value,p_new_time:byId("meetingChangeTime").value,p_reason:byId("meetingChangeReason").value.trim()||null},"Meeting changed. The team has been notified.");});
+    byId("meetingResetButton").addEventListener("click",e=>meetingAction(e.currentTarget,"reset_next_meeting",{p_team_id:byId("meetingChangeTeam").value},"The meeting is back to its normal date. The team has been notified."));
+    byId("meetingTimeForm").addEventListener("submit",e=>{e.preventDefault();meetingAction(e.submitter,"set_team_meeting_time",{p_team_id:byId("meetingTimeTeam").value,p_time:byId("meetingTimeValue").value},"Normal meeting time saved.");});
+    // Keeps the countdown current, and fetches the following meeting once this one has passed.
+    function refreshCountdowns(){
+      if(!currentProfile||!meetingData.length)return;
+      const passed=meetingData.some(m=>m.next&&(m.next.date<todayISO()||(m.next.date===todayISO()&&m.next.time&&Date.parse(`${m.next.date}T${m.next.time}:00+03:00`)<=Date.now())));
+      const draw=()=>{if(!byId("dashMeetingSection").classList.contains("hidden"))byId("dashMeeting").innerHTML=meetingCards(meetingData);if(!byId("scheduleManagementPage").classList.contains("hidden"))byId("upcomingMeetings").innerHTML=meetingCards(meetingData);};
+      if(passed&&navigator.onLine)fetchMeetings().then(draw).catch(()=>{});else draw();
+    }
+    setInterval(refreshCountdowns,60000);
     function localDateInputValue(){return todayISO();}
     function showScheduleMessage(message,type="success"){toast(message,type);}
     function showProfileMessage(message,type="success"){toast(message,type);}
     function showApprovalsMessage(message,type="success"){toast(message,type);}
     async function loadSchedulePage(){
+      await loadMeetingPanel();
       const [teams,scheduleRes,permissionRes]=await Promise.all([
         fetchAllStage8Rows(()=>supabaseClient.from("teams").select("id,name,normal_meeting_day,is_active").eq("is_active",true).order("name").order("id")),
         fetchAllStage8Rows(()=>supabaseClient.from("team_meeting_schedule").select("id,team_id,meeting_date,meeting_day,is_temporary,reason,created_at").order("meeting_date",{ascending:false}).order("id",{ascending:false})),
@@ -1548,37 +1784,74 @@
       return `<table class="admin-table"><thead><tr>${headers.map(h=>`<th>${escapeHtml(h)}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table>`;
     }
     async function loadAccountHistory(){
-      if(!supabaseClient||!currentProfile||currentProfile.role!=="member")return;
-      const id=currentProfile.id;
-      byId("historyAccountSummary").innerHTML=`<strong>${escapeHtml(currentProfile.full_name||"Medfield member")}</strong><br>Account status: <strong>${escapeHtml(currentProfile.status)}</strong> · Member code: ${escapeHtml(currentProfile.member_code||"—")}<br>${currentProfile.status==="suspended"?"Your access is read-only. You can view your own historical records, but cannot submit or change operational data.":"This page contains your personal activity history."}`;
+      if(!supabaseClient||!currentProfile)return;
+      const role=currentProfile.role,isMember=role==="member",id=currentProfile.id;
+      byId("historyAccountPanel").classList.toggle("hidden",!isMember);byId("historyInventoryPanel").classList.toggle("hidden",!isMember);
+      byId("hsMemberField").classList.toggle("hidden",isMember);if(isMember)byId("hsTeamField").classList.add("hidden");
+      let period;try{period=readPeriod("history");}catch(err){toast(err.message,"error");return;}
+      ["historyVisitsTable","historyReportsTable","historyAttendanceTable"].forEach(k=>byId(k).innerHTML='<div class="admin-empty">Loading…</div>');
+      if(!isMember)await fillScope("hsTeam","hsMember","hsTeamField");
+      const member=isMember?null:(byId("hsMember").value||null),team=isMember||member?null:(byId("hsTeam").value||null);
+      if(isMember)byId("historyAccountSummary").innerHTML=`<strong>${escapeHtml(currentProfile.full_name||"Medfield member")}</strong><br>Account status: <strong>${escapeHtml(currentProfile.status)}</strong> · Member code: ${escapeHtml(currentProfile.member_code||"—")}<br>${currentProfile.status==="suspended"?"Your access is read-only. You can view your own historical records, but cannot submit or change operational data.":"This page contains your personal activity history."}`;
       const tasks=await Promise.allSettled([
-        supabaseClient.rpc("member_get_own_audit_history"),
-        fetchAllStage8Rows(()=>supabaseClient.from("visits").select("id,visit_date,visit_type,doctor_name_snapshot,pharmacy_name,specialty_snapshot,notes").eq("member_id",id).order("visit_date",{ascending:false}).order("id",{ascending:false})),
-        fetchAllStage8Rows(()=>supabaseClient.from("daily_reports").select("id,visit_date,status,is_late,submitted_at,credited_doctor_visits").eq("member_id",id).order("visit_date",{ascending:false}).order("id",{ascending:false})),
-        Promise.all([
-          fetchAllStage8Rows(()=>supabaseClient.from("day_off_requests").select("request_date,leave_type,status,reviewed_at").eq("member_id",id).order("request_date",{ascending:false})),
-          fetchAllStage8Rows(()=>supabaseClient.from("member_day_exceptions").select("exception_date,exception_type,status,doctors_visited,reviewed_at").eq("member_id",id).order("exception_date",{ascending:false})),
-          fetchAllStage8Rows(()=>supabaseClient.from("late_entry_requests").select("requested_date,status,created_at,reviewed_at").eq("member_id",id).order("requested_date",{ascending:false}))
-        ]),
-        Promise.all([
+        supabaseClient.rpc("period_activity",{p_from:period.from,p_to:period.to,p_member_id:member,p_team_id:team}),
+        isMember?supabaseClient.rpc("member_get_own_audit_history"):Promise.resolve({data:[]}),
+        isMember?Promise.all([
           fetchAllStage8Rows(()=>supabaseClient.from("member_inventory_ledger").select("created_at,quantity_delta,product_id").eq("member_id",id).order("created_at",{ascending:false})),
           fetchAllStage8Rows(()=>supabaseClient.from("sample_products").select("id,name").order("name"))
-        ])
+        ]):Promise.resolve([[],[]])
       ]);
-      const value=(i)=>{if(tasks[i].status==="rejected")throw tasks[i].reason;return tasks[i].value;};
-      const auditResult=value(0);if(auditResult.error)throw auditResult.error;const audit=auditResult.data||[];
-      const visits=value(1),reports=value(2),attendance=value(3),inventory=value(4);
-      byId("historyAuditTable").innerHTML=historyTable(["Date","Activity","Area"],audit.map(a=>`<tr><td>${escapeHtml(new Date(a.created_at).toLocaleString())}</td><td>${escapeHtml(String(a.action||"Activity").replaceAll("_"," "))}</td><td>${escapeHtml(a.table_name||"Account")}</td></tr>`),"No account activity has been recorded yet.");
-      byId("historyVisitsTable").innerHTML=historyTable(["Date","Type","Name","Specialty","Notes"],visits.map(v=>`<tr><td>${escapeHtml(v.visit_date)}</td><td>${escapeHtml(v.visit_type)}</td><td>${escapeHtml(v.doctor_name_snapshot||v.pharmacy_name||"—")}</td><td>${escapeHtml(v.specialty_snapshot||"—")}</td><td>${escapeHtml(v.notes||"—")}</td></tr>`),"No visits recorded.");
-      byId("historyReportsTable").innerHTML=historyTable(["Date","Status","Late entry","Doctor credit","Submitted"],reports.map(r=>`<tr><td>${escapeHtml(r.visit_date)}</td><td>${escapeHtml(r.status)}</td><td>${r.is_late?"Yes":"No"}</td><td>${Number(r.credited_doctor_visits||0)}</td><td>${r.submitted_at?escapeHtml(new Date(r.submitted_at).toLocaleString()):"—"}</td></tr>`),"No daily reports recorded.");
-      const [days,exceptions,late]=attendance;
-      const attendanceRows=[...days.map(x=>`<tr><td>${escapeHtml(x.request_date)}</td><td>Day off · ${escapeHtml(x.leave_type)}</td><td>${escapeHtml(x.status)}</td><td>—</td></tr>`),...exceptions.map(x=>`<tr><td>${escapeHtml(x.exception_date)}</td><td>${escapeHtml(x.exception_type)}</td><td>${escapeHtml(x.status)}</td><td>${Number(x.doctors_visited||0)||"—"}</td></tr>`),...late.map(x=>`<tr><td>${escapeHtml(x.requested_date)}</td><td>Late entry request</td><td>${escapeHtml(x.status)}</td><td>—</td></tr>`)];
-      byId("historyAttendanceTable").innerHTML=historyTable(["Date","Record","Status","Doctors"],attendanceRows,"No attendance or day-off records.");
-      const [ledger,products]=inventory,productNames=new Map(products.map(p=>[p.id,p.name]));
-      byId("historyInventoryTable").innerHTML=historyTable(["Date","Sample","Quantity change"],ledger.map(x=>`<tr><td>${escapeHtml(new Date(x.created_at).toLocaleString())}</td><td>${escapeHtml(productNames.get(x.product_id)||"Sample")}</td><td>${Number(x.quantity_delta)>0?"+":""}${Number(x.quantity_delta)}</td></tr>`),"No sample inventory movements recorded.");
+      const value=i=>{if(tasks[i].status==="rejected")throw tasks[i].reason;return tasks[i].value;};
+      const act=value(0);if(act.error)throw act.error;const a=act.data||{};
+      const visits=a.visits||[],reports=a.reports||[],leave=a.leave||[],e=escapeHtml;
+      const vh=isMember?["Date","Type","Name","Specialty","Location","Notes"]:["Date","Member","Type","Name","Specialty","Location","Notes"];
+      byId("historyVisitsTable").innerHTML=historyTable(vh,visits.map(v=>`<tr><td><bdi dir="ltr">${e(v.date)}</bdi></td>${isMember?"":`<td>${e(v.member_name||"")}</td>`}<td>${e(v.type)}</td><td>${e(v.name||"—")}</td><td>${e(v.specialty||"—")}</td><td>${e(v.location||"—")}</td><td>${e(v.notes||"—")}</td></tr>`),"No visits recorded in this period.")+(Number(a.visits_total)>visits.length?`<p class="hint">Showing the latest ${visits.length} of ${Number(a.visits_total)} visits. Choose a shorter period to see the rest.</p>`:"");
+      byId("historyReportsTable").innerHTML=historyTable(isMember?["Date","Status","Doctors","Pharmacy","Submitted","Action"]:["Date","Member","Status","Doctors","Pharmacy","Submitted","Action"],reports.map(r=>`<tr><td><bdi dir="ltr">${e(r.visit_date)}</bdi></td>${isMember?"":`<td>${e(r.member_name||"")}</td>`}<td>${statusTag(r.status)}${r.is_late?' <span class="status-tag pending">Late</span>':""}</td><td>${Number(r.doctors)}</td><td>${Number(r.pharmacies)}</td><td>${r.submitted_at?e(new Date(r.submitted_at).toLocaleString()):"—"}</td><td><button type="button" class="action-btn secondary" data-open-report="${e(r.id)}">Open</button></td></tr>`),"No daily reports in this period.");
+      byId("historyAttendanceTable").innerHTML=historyTable(isMember?["Date","Record","Status","Doctors"]:["Date","Member","Record","Status","Doctors"],leave.map(x=>`<tr><td><bdi dir="ltr">${e(x.date)}</bdi></td>${isMember?"":`<td>${e(x.member_name||"")}</td>`}<td>${e(String(x.kind||"").replaceAll("_"," "))}</td><td>${e(x.status)}</td><td>${Number(x.doctors||0)||"—"}</td></tr>`),"No attendance or day-off records in this period.");
+      if(isMember){
+        const audit=value(1);if(audit.error)throw audit.error;
+        byId("historyAuditTable").innerHTML=historyTable(["Date","Activity","Area"],(audit.data||[]).map(x=>`<tr><td>${e(new Date(x.created_at).toLocaleString())}</td><td>${e(String(x.action||"Activity").replaceAll("_"," "))}</td><td>${e(x.table_name||"Account")}</td></tr>`),"No account activity has been recorded yet.");
+        const [ledger,products]=value(2),names=new Map(products.map(p=>[p.id,p.name]));
+        byId("historyInventoryTable").innerHTML=historyTable(["Date","Sample","Quantity change"],ledger.map(x=>`<tr><td>${e(new Date(x.created_at).toLocaleString())}</td><td>${e(names.get(x.product_id)||"Sample")}</td><td>${Number(x.quantity_delta)>0?"+":""}${Number(x.quantity_delta)}</td></tr>`),"No sample inventory movements recorded.");
+      }
     }
+    byId("hsTeam").addEventListener("change",()=>loadAccountHistory().catch(showHistoryError));
+    byId("hsMember").addEventListener("change",()=>loadAccountHistory().catch(showHistoryError));
     byId("refreshHistoryButton").addEventListener("click",()=>loadAccountHistory().catch(showHistoryError));
 
+    // ---- Profile: about me, team list, organisation pickers ----
+    function personCardHTML(i){
+      const e=escapeHtml,roleName={platform_admin:"Platform Admin",supervisor:"Supervisor",member:"Member"}[i.role]||i.role;
+      const cell=(label,value)=>value==null||value===""?"":`<div class="stage8-stat"><small>${label}</small><strong style="font-size:15px;overflow-wrap:anywhere">${value}</strong></div>`;
+      const teams=Array.isArray(i.teams)&&i.teams.length?i.teams.map(t=>e(t.name)).join(", "):(i.team?e(i.team.name):"");
+      const isSup=i.role==="supervisor",isMem=i.role==="member";
+      return `${i.photo_path?`<img class="person-photo" src="${e(photoUrl(i.photo_path))}" alt="" onerror="this.remove()">`:""}<div class="stage8-grid">${cell("Name",e(i.full_name))}${cell("Role",e(roleName))}${cell("Status",e(i.status))}${cell("Member code",e(i.member_code))}${cell("Phone",i.phone?`<bdi dir="ltr">${e(i.phone)}</bdi>`:"")}${cell("Email",i.email?`<bdi dir="ltr">${e(i.email)}</bdi>`:"")}${cell("Joining date",i.joining_date?`<bdi dir="ltr">${e(i.joining_date)}</bdi>`:"")}${cell(isSup?"Teams":"Team",teams)}${cell("Supervisor",i.supervisor?e(i.supervisor.name)+(i.supervisor.phone?` · <bdi dir="ltr">${e(i.supervisor.phone)}</bdi>`:""):"")}${isSup?cell("Members",Number(i.members_count||0)):""}${isMem||isSup?cell("Locations",Number(i.locations_count||0))+cell("Doctors",Number(i.doctors_count||0)):""}${cell("Date of birth",i.date_of_birth?`<bdi dir="ltr">${e(i.date_of_birth)}</bdi>`:"")}${cell("Address",e(i.address))}</div>`;
+    }
+    async function showPerson(id){
+      const panel=byId("profilePersonPanel"),body=byId("profilePersonBody");panel.classList.remove("hidden");body.innerHTML='<div class="admin-empty">Loading…</div>';
+      try{const {data,error}=await supabaseClient.rpc("person_info",{p_id:id});if(error)throw error;body.innerHTML=personCardHTML(data);}
+      catch(err){body.innerHTML=`<div class="admin-empty">${escapeHtml(err.message)}</div>`;}
+    }
+    async function loadProfileOverview(){
+      const role=currentProfile.role;
+      byId("profilePersonPanel").classList.add("hidden");
+      byId("profileTeamPanel").classList.toggle("hidden",role!=="supervisor");byId("profileAdminPanel").classList.toggle("hidden",role!=="platform_admin");
+      try{const {data,error}=await supabaseClient.rpc("person_info");if(error)throw error;byId("profileInfoBody").innerHTML=personCardHTML(data);}
+      catch(err){byId("profileInfoBody").innerHTML='<div class="admin-empty">Your details could not be loaded.</div>';console.warn(err);}
+      if(role==="member")return;
+      const sd=await loadScopeLists(),e=escapeHtml;
+      if(role==="supervisor")byId("profileTeamList").innerHTML=sd.members.length?sd.members.map(m=>`<button type="button" class="action-btn secondary" data-person="${e(m.id)}">${e(m.full_name)}${m.member_code?" · "+e(m.member_code):""}</button>`).join(""):'<div class="admin-empty">No team members yet.</div>';
+      else{
+        try{const {data,error}=await supabaseClient.rpc("admin_org_counts");if(error)throw error;
+          byId("profileOrgCounts").innerHTML=`<div class="stage8-stat"><small>Teams</small><strong>${Number(data.teams)}</strong></div><div class="stage8-stat"><small>Supervisors</small><strong>${Number(data.supervisors)}</strong></div><div class="stage8-stat"><small>Members</small><strong>${Number(data.members)}</strong></div>`;}
+        catch(err){byId("profileOrgCounts").innerHTML='<div class="admin-empty">Counts could not be loaded.</div>';}
+        byId("profPickSup").innerHTML='<option value="">Select supervisor</option>'+sd.supervisors.map(p=>`<option value="${e(p.id)}">${e(p.full_name)}</option>`).join("");
+        byId("profPickMem").innerHTML='<option value="">Select member</option>'+sd.members.map(m=>`<option value="${e(m.id)}">${e(m.full_name)}${m.member_code?" · "+e(m.member_code):""}</option>`).join("");
+      }
+    }
+    byId("profileTeamList").addEventListener("click",ev=>{const b=ev.target.closest("[data-person]");if(b)showPerson(b.dataset.person);});
+    byId("profPickSup").addEventListener("change",ev=>{if(ev.target.value){byId("profPickMem").value="";showPerson(ev.target.value);}});
+    byId("profPickMem").addEventListener("change",ev=>{if(ev.target.value){byId("profPickSup").value="";showPerson(ev.target.value);}});
     async function loadMyProfile(){
       const {data,error}=await supabaseClient.from("profiles").select("id,full_name,email,phone,address,date_of_birth,photo_path,member_code,role").eq("id",currentProfile.id).single();if(error)throw error;
       currentProfile={...currentProfile,...data};if(currentProfile.status!=="active"){byId("myProfileForm").classList.add("hidden");}byId("myProfileName").value=data.full_name||"";byId("myProfileEmail").value=data.email||"";byId("myProfilePhone").value=data.phone||"";byId("myProfileAddress").value=data.address||"";byId("myProfileDob").value=data.date_of_birth||"";
@@ -1671,7 +1944,8 @@
       const target=byId(targetId);if(!items.length){target.innerHTML='<div class="stage8-empty">No notifications to display.</div>';return;}
       target.innerHTML=items.map(n=>`<article class="stage8-notice ${n.read_at?'':'unread'}"><div style="font-size:18px;line-height:1">${n.read_at?'○':'●'}</div><div style="min-width:0;flex:1"><strong>${escapeHtml(n.title||'Notification')}</strong><p>${escapeHtml(n.body||'')}</p><small>${escapeHtml(n.event_type||'update').replaceAll('_',' ')} · ${new Date(n.created_at).toLocaleString()}</small>${!compact?`<div class="stage8-actions">${!n.read_at?`<button class="action-btn secondary" data-mark-notification="${escapeHtml(n.id)}">Mark as read</button>`:''}${n.related_record_id?`<button class="action-btn secondary" data-open-notification="${escapeHtml(n.id)}">Open related module</button>`:''}</div>`:''}</div></article>`).join('');
     }
-    function updateNotificationBadges(items){const unread=(items||[]).filter(n=>!n.read_at).length;const badge=byId("notificationBadge");badge.textContent=unread>99?"99+":String(unread);badge.classList.toggle("hidden",unread===0);byId("dashUnread").textContent=unread.toLocaleString();}
+    function setUnreadBadge(unread){const badge=byId("notificationBadge");badge.textContent=unread>99?"99+":String(unread);badge.classList.toggle("hidden",unread===0);byId("dashUnread").textContent=unread.toLocaleString();}
+    function updateNotificationBadges(items){setUnreadBadge((items||[]).filter(n=>!n.read_at).length);}
     async function loadNotifications(){
       const items=await fetchNotifications();updateNotificationBadges(items);
       const filter=byId("notificationFilter")?.value||"all";const visible=items.filter(n=>filter==="all"?true:filter==="unread"?!n.read_at:!!n.read_at);
@@ -1685,7 +1959,7 @@
     byId("notificationsList").addEventListener("click",async e=>{
       const mark=e.target.closest("[data-mark-notification]");const open=e.target.closest("[data-open-notification]");
       try{if(mark){setButtonBusy(mark,true,"Saving…");await markNotificationRead(mark.dataset.markNotification);showNotificationMessage("Notification marked as read.");}
-        else if(open){const item=stage8Data.notifications.find(n=>n.id===open.dataset.openNotification);if(item&&!item.read_at)await markNotificationRead(item.id);const destination=item?.event_type?.includes('day_off')?'dayoff':item?.event_type?.includes('exception')||item?.event_type?.includes('late_entry')||item?.event_type?.includes('daily_report')?'visits':'visits';document.querySelector(`[data-page="${destination}"]`).click();}
+        else if(open){const item=stage8Data.notifications.find(n=>n.id===open.dataset.openNotification);if(item&&!item.read_at)await markNotificationRead(item.id);const destination=item?.event_type==='meeting_changed'?'schedule':item?.event_type==='locations_changed'?'doctors':item?.event_type?.includes('day_off')?'dayoff':item?.event_type?.includes('exception')||item?.event_type?.includes('late_entry')||item?.event_type?.includes('daily_report')?'visits':'visits';document.querySelector(`[data-page="${destination}"]`).click();}
       }catch(err){showNotificationMessage(err.message,"error");}
     });
     byId("refreshNotificationsButton").addEventListener("click",()=>loadNotifications().then(()=>showNotificationMessage("Notifications refreshed.")).catch(e=>showNotificationMessage(e.message,"error")));
@@ -1693,31 +1967,109 @@
     byId("markAllNotificationsButton").addEventListener("click",async()=>{
       const btn=byId("markAllNotificationsButton");setButtonBusy(btn,true,"Updating…");try{const {error}=await supabaseClient.from("notifications").update({read_at:new Date().toISOString()}).eq("recipient_id",currentProfile.id).is("read_at",null);if(error)throw error;await loadNotifications();showNotificationMessage("All notifications marked as read.");}catch(err){showNotificationMessage(err.message,"error");}finally{setButtonBusy(btn,false);}
     });
-    function renderDashboardReports(reports,profiles){
-      const people=new Map(profiles.map(p=>[p.id,p]));const rows=[...reports].sort((a,b)=>b.visit_date.localeCompare(a.visit_date)).slice(0,8);
-      byId("dashboardRecentReports").innerHTML=rows.length?`<table class="admin-table"><thead><tr><th>Date</th><th>Member</th><th>Status</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${escapeHtml(r.visit_date)}</td><td>${escapeHtml(people.get(r.member_id)?.full_name||'Member')}</td><td><span class="status-tag ${r.status==='submitted'||r.status==='under_review'||r.status==='corrected'?'active':r.status==='open'?'pending':''}">${escapeHtml(r.status.replaceAll('_',' '))}</span></td></tr>`).join('')}</tbody></table>`:'<div class="stage8-empty">No reports in the last 30 days.</div>';
+    // ---- Period picker (today / two dates / month, plus work cycle where offered) ----
+    function mountPeriod(id,withCycle,defMode,onChange){
+      const host=byId(id+"Period");host.className="period-ctl";
+      host.innerHTML=`<div><label for="${id}PMode">Show</label><select id="${id}PMode">${withCycle?'<option value="cycle">Current work cycle</option>':""}<option value="today">Today</option><option value="range">Between two dates</option><option value="month">A month</option></select></div><div data-r class="hidden"><label for="${id}PFrom">From</label><input type="date" id="${id}PFrom" value="${todayISO()}"></div><div data-r class="hidden"><label for="${id}PTo">To</label><input type="date" id="${id}PTo" value="${todayISO()}"></div><div data-m class="hidden"><label for="${id}PMonth">Month</label><input type="month" id="${id}PMonth" value="${todayISO().slice(0,7)}"></div>`;
+      const mode=byId(id+"PMode");mode.value=defMode;
+      const sync=()=>{host.querySelectorAll("[data-r]").forEach(e=>e.classList.toggle("hidden",mode.value!=="range"));host.querySelectorAll("[data-m]").forEach(e=>e.classList.toggle("hidden",mode.value!=="month"));};
+      sync();host.addEventListener("change",()=>{sync();if(onChange)onChange();});
+    }
+    function readPeriod(id){
+      const mode=byId(id+"PMode").value,t=todayISO();
+      if(mode==="range"){const f=byId(id+"PFrom").value,to=byId(id+"PTo").value;if(!f||!to||f>to)throw new Error("Choose a valid date range.");if((Date.parse(to)-Date.parse(f))/864e5>400)throw new Error("Choose a period of up to 13 months.");return {mode,from:f,to};}
+      if(mode==="month"){const v=byId(id+"PMonth").value;if(!/^\d{4}-\d{2}$/.test(v))throw new Error("Choose a month.");const [y,m]=v.split("-").map(Number);return {mode,from:v+"-01",to:v+"-"+String(new Date(Date.UTC(y,m,0)).getUTCDate()).padStart(2,"0")};}
+      return {mode,from:t,to:t};
+    }
+    mountPeriod("dash",false,"today",()=>loadDashboardData().catch(err=>toast(err.message,"error")));
+    mountPeriod("visits",true,"cycle",()=>loadSupervisorReports(false));
+    mountPeriod("history",false,"today",()=>loadAccountHistory().catch(showHistoryError));
+    // ---- Teams and members visible to a supervisor or admin (loaded once per signed-in user) ----
+    const scopeData={uid:null,teams:[],members:[],mta:[],supervisors:[]};
+    async function loadScopeLists(){
+      if(scopeData.uid===currentProfile.id)return scopeData;
+      const rows=fn=>fetchAllStage8Rows(fn).catch(()=>[]),isAdmin=currentProfile.role==="platform_admin";
+      const [members,mta,teams,sta,sups]=await Promise.all([
+        rows(()=>supabaseClient.from("profiles").select("id,full_name,member_code").eq("role","member").order("full_name").order("id")),
+        rows(()=>supabaseClient.from("member_team_assignments").select("member_id,team_id").eq("is_current",true).order("member_id")),
+        rows(()=>supabaseClient.from("teams").select("id,name").order("name").order("id")),
+        isAdmin?Promise.resolve([]):rows(()=>supabaseClient.from("supervisor_team_assignments").select("team_id").eq("supervisor_id",currentProfile.id).eq("is_active",true).order("team_id")),
+        isAdmin?rows(()=>supabaseClient.from("profiles").select("id,full_name").eq("role","supervisor").eq("status","active").order("full_name").order("id")):Promise.resolve([])]);
+      const mine=new Set(sta.map(x=>x.team_id));
+      Object.assign(scopeData,{uid:currentProfile.id,members,mta,supervisors:sups,teams:isAdmin?teams:teams.filter(t=>mine.has(t.id))});
+      return scopeData;
+    }
+    async function fillScope(teamId,memberId,teamFieldId){
+      const sd=await loadScopeLists(),isAdmin=currentProfile.role==="platform_admin",showTeam=isAdmin||sd.teams.length>1;
+      byId(teamFieldId).classList.toggle("hidden",!showTeam);
+      const ts=byId(teamId),ms=byId(memberId);
+      if(showTeam){const old=ts.value;ts.innerHTML='<option value="">All teams</option>'+sd.teams.map(t=>`<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)}</option>`).join("");if(sd.teams.some(t=>t.id===old))ts.value=old;}
+      const ids=showTeam&&ts.value?new Set(sd.mta.filter(r=>r.team_id===ts.value).map(r=>r.member_id)):null,old=ms.value;
+      const list=sd.members.filter(m=>!ids||ids.has(m.id));
+      ms.innerHTML=`<option value="">${isAdmin?"All members":"Whole team"}</option>`+list.map(m=>`<option value="${escapeHtml(m.id)}">${escapeHtml(m.full_name)}${m.member_code?" · "+escapeHtml(m.member_code):""}</option>`).join("");
+      if(list.some(m=>m.id===old))ms.value=old;
+    }
+    // ---- Report viewer ----
+    let rvCurrent=null;
+    function closeReportViewer(){byId("reportViewer").classList.add("hidden");rvCurrent=null;}
+    async function openReportViewer(id){
+      byId("reportViewer").classList.remove("hidden");byId("rvBody").innerHTML='<div class="admin-empty">Loading…</div>';
+      try{const {data,error}=await supabaseClient.rpc("report_detail",{p_report_id:id});if(error)throw error;rvCurrent=data;renderReportViewer();}
+      catch(err){byId("rvBody").innerHTML=`<div class="admin-empty">${escapeHtml(err.message)}</div>`;}
+    }
+    function renderReportViewer(){
+      const d=rvCurrent,r=d.report,visits=d.visits||[],e=escapeHtml,credit=Number(r.credited_doctor_visits||0);
+      const doc=visits.filter(v=>v.type==="doctor").length+credit,ph=visits.filter(v=>v.type==="pharmacy").length;
+      const canReview=currentProfile.role!=="member"&&["submitted","under_review"].includes(r.status);
+      byId("rvBody").innerHTML=`<p><strong>${e(d.member?.name||"Member")}</strong>${d.member?.code?" · "+e(d.member.code):""} · <bdi dir="ltr">${e(r.visit_date)}</bdi> ${statusTag(r.status)}${r.is_late?' <span class="status-tag pending">Late</span>':""}</p>
+        <div class="stage8-grid"><div class="stage8-stat"><small>Doctor visits</small><strong>${doc}</strong>${credit?`<span>Includes ${credit} credited</span>`:""}</div><div class="stage8-stat"><small>Pharmacy visits</small><strong>${ph}</strong></div></div>
+        ${r.review_note?`<div class="admin-note" style="margin-top:12px"><strong>Review note:</strong> ${e(r.review_note)}</div>`:""}
+        <div class="admin-table-wrap" style="margin-top:12px">${visits.length?`<table class="admin-table"><thead><tr><th>Type</th><th>Name</th><th>Specialty</th><th>Location</th><th>Samples distributed</th><th>Notes</th></tr></thead><tbody>${visits.map(v=>`<tr><td>${e(v.type)}</td><td>${e(v.name||"—")}</td><td>${e(v.specialty||"—")}</td><td>${e(v.location||"—")}</td><td>${(v.samples||[]).map(x=>`${e(x.name)} × ${Number(x.quantity)}`).join("; ")||"—"}</td><td>${e(v.notes||"—")}</td></tr>`).join("")}</tbody></table>`:'<div class="admin-empty">No visits were recorded in this report.</div>'}</div>
+        ${canReview?`<div class="doctor-form" style="margin-top:12px"><div class="wide"><label for="rvNote">Review note (optional)</label><textarea id="rvNote" maxlength="1000" placeholder="Feedback for the member"></textarea></div><div class="wide"><button type="button" class="action-btn" id="rvReview">Mark reviewed</button></div></div>`:""}`;
+    }
+    byId("rvClose").addEventListener("click",closeReportViewer);
+    byId("reportViewer").addEventListener("click",async e=>{
+      if(e.target===byId("reportViewer")){closeReportViewer();return;}
+      const btn=e.target.closest("#rvReview");if(!btn||!rvCurrent)return;
+      const id=rvCurrent.report.id;setButtonBusy(btn,true,"Saving…");
+      try{const {error}=await supabaseClient.rpc("supervisor_review_daily_report",{p_daily_report_id:id,p_review_note:byId("rvNote").value.trim()||null});if(error)throw error;toast("Report marked as reviewed and member notified.");await openReportViewer(id);if(!byId("visitsManagementPage").classList.contains("hidden"))loadSupervisorReports(false);}
+      catch(err){toast(err.message,"error");setButtonBusy(btn,false);}
+    });
+    document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!byId("reportViewer").classList.contains("hidden"))closeReportViewer();});
+    document.addEventListener("click",e=>{const b=e.target.closest("[data-open-report]");if(b)openReportViewer(b.dataset.openReport);});
+    function statusTag(st){return `<span class="status-tag ${st==='submitted'||st==='under_review'||st==='corrected'||st==='reviewed'?'active':st==='open'?'pending':''}">${escapeHtml(String(st||"").replaceAll('_',' '))}</span>`;}
+    function renderDashboardReports(rows){
+      const showMember=currentProfile?.role!=="member";
+      byId("dashboardRecentReports").innerHTML=rows.length?`<table class="admin-table"><thead><tr><th>Date</th>${showMember?"<th>Member</th>":""}<th>Doctors</th><th>Pharmacy</th><th>Status</th><th>Action</th></tr></thead><tbody>${rows.map(r=>`<tr><td><bdi dir="ltr">${escapeHtml(r.visit_date)}</bdi></td>${showMember?`<td>${escapeHtml(r.member_name||'Member')}</td>`:""}<td>${Number(r.doctors)}</td><td>${Number(r.pharmacies)}</td><td>${statusTag(r.status)}${r.is_late?' <span class="status-tag pending">Late</span>':''}</td><td><button type="button" class="action-btn secondary" data-open-report="${escapeHtml(r.id)}">Open</button></td></tr>`).join('')}</tbody></table>`:'<div class="admin-empty">No daily reports in this period.</div>';
+    }
+    function recentWorkdaysFrom(){let d=todayISO(),n=0,from=d;while(n<4){d=shiftISO(d,-1);if(new Date(d+"T12:00:00Z").getUTCDay()!==5){n++;from=d;}}return from;}
+    async function loadDashPerson(){
+      const sec=byId("dashPersonSection");if(currentProfile?.role!=="member"){sec.classList.add("hidden");return;}
+      sec.classList.remove("hidden");
+      try{const {data,error}=await supabaseClient.rpc("person_info");if(error)throw error;const e=escapeHtml;
+        byId("dashPerson").innerHTML=`<div class="stage8-stat"><small>Team</small><strong style="font-size:17px">${e(data.team?.name||"Not assigned")}</strong></div><div class="stage8-stat"><small>Supervisor</small><strong style="font-size:17px">${e(data.supervisor?.name||"—")}</strong>${data.supervisor?.phone?`<span dir="ltr">${e(data.supervisor.phone)}</span>`:""}</div><div class="stage8-stat"><small>Doctors assigned to me</small><strong>${Number(data.doctors_count||0)}</strong><span>${Number(data.locations_count||0)} location(s)</span></div>`;}
+      catch(err){byId("dashPerson").innerHTML='<div class="admin-empty">Your team details could not be loaded.</div>';console.warn(err);}
     }
     async function loadDashboardData(){
       if(!supabaseClient||!currentProfile)return;
-      const from=stage8DateOffset(-29),to=stage8Today();
+      loadDashboardMeeting();
+      loadDashPerson();
+      let period;try{period=readPeriod("dash");}catch(err){toast(err.message,"error");return;}
+      const from=period.from,to=period.to;
       const [sumRes,recentRes,memberRes]=await Promise.all([
         supabaseClient.rpc("analytics_summary",{p_from:from,p_to:to}),
-        supabaseClient.from("daily_reports").select("id,member_id,visit_date,status").order("visit_date",{ascending:false}).order("id",{ascending:false}).limit(8),
+        supabaseClient.rpc("recent_reports",{p_from:period.mode==="today"?recentWorkdaysFrom():from,p_to:to,p_limit:100}),
         supabaseClient.from("profiles").select("id",{count:"exact",head:true}).eq("role","member").eq("status","active")
       ]);
       if(sumRes.error)throw sumRes.error;if(recentRes.error)throw recentRes.error;const a=sumRes.data;
       byId("dashDoctorVisits").textContent=Number(a.doctor_visits).toLocaleString();byId("dashPharmacyVisits").textContent=Number(a.pharmacy_visits).toLocaleString();byId("dashReports").textContent=Number(a.reports_total).toLocaleString();byId("dashSubmittedNote").textContent=`${Number(a.reports_submitted).toLocaleString()} submitted or reviewed`;
       byId("dashMembers").textContent=Number(memberRes.count||0).toLocaleString();
-      const recent=recentRes.data||[];const ids=[...new Set(recent.map(x=>x.member_id))];let names=[];
-      if(ids.length){const pr=await supabaseClient.from("profiles").select("id,full_name").in("id",ids);names=pr.data||[];}
-      renderDashboardReports(recent,names);
+      renderDashboardReports(Array.isArray(recentRes.data)?recentRes.data:[]);
       try{
-        const [dayOffRows,exceptionRows,lateRows]=await Promise.all([
-          fetchAllStage8Rows(()=>supabaseClient.from("day_off_requests").select("id").eq("status","pending").order("id",{ascending:true})),
-          fetchAllStage8Rows(()=>supabaseClient.from("member_day_exceptions").select("id").eq("status","pending").order("id",{ascending:true})),
-          fetchAllStage8Rows(()=>supabaseClient.from("late_entry_requests").select("id").eq("status","pending").order("id",{ascending:true}))
-        ]);
-        const pending=dayOffRows.length+exceptionRows.length+lateRows.length;byId("dashPending").textContent=pending.toLocaleString();
+        const pendingCount=t=>supabaseClient.from(t).select("id",{count:"exact",head:true}).eq("status","pending");
+        const counts=await Promise.all([pendingCount("day_off_requests"),pendingCount("member_day_exceptions"),pendingCount("late_entry_requests")]);
+        const bad=counts.find(c=>c.error);if(bad)throw bad.error;
+        const pending=counts.reduce((sum,c)=>sum+Number(c.count||0),0);byId("dashPending").textContent=pending.toLocaleString();
       }catch(_){byId("dashPending").textContent="—";}
       byId("dashLowStockNote").textContent=currentProfile.role==='member'?"Your inventory · 5 units or fewer":"Central office stock · Admin/supervisor";
       if(currentProfile.role==='member'){
@@ -1731,8 +2083,85 @@
           byId("dashLowStock").textContent=stock.filter(x=>Number(x.quantity)<=Number(x.minimum_quantity)).length.toLocaleString();
         }catch(_){byId("dashLowStock").textContent="—";}
       }
-      try{const notifications=await fetchNotifications();updateNotificationBadges(notifications);renderNotificationItems("dashboardRecentNotifications",notifications.slice(0,4),true);}catch(err){byId("dashboardRecentNotifications").innerHTML='<div class="stage8-empty">Notifications could not be loaded.</div>';console.warn(err);}
+      try{const [recent,unread]=await Promise.all([
+        supabaseClient.from("notifications").select("id,event_type,title,body,related_record_id,created_at,read_at").eq("recipient_id",currentProfile.id).order("created_at",{ascending:false}).limit(4),
+        supabaseClient.from("notifications").select("id",{count:"exact",head:true}).eq("recipient_id",currentProfile.id).is("read_at",null)]);
+        if(recent.error)throw recent.error;if(unread.error)throw unread.error;
+        setUnreadBadge(Number(unread.count||0));renderNotificationItems("dashboardRecentNotifications",recent.data||[],true);}catch(err){byId("dashboardRecentNotifications").innerHTML='<div class="stage8-empty">Notifications could not be loaded.</div>';console.warn(err);}
     }
+    // ---- Coverage lists ----
+    mountPeriod("coverage",true,"cycle",()=>loadCoverage().catch(err=>toast(err.message,"error")));
+    let coverageData=[];
+    async function coverageTargets(){
+      const isMember=currentProfile.role==="member",mode=byId("coveragePMode").value;
+      let member=null,team=null;
+      byId("cvMemberField").classList.toggle("hidden",isMember);
+      if(isMember)byId("cvTeamField").classList.add("hidden");
+      else{await fillScope("cvTeam","cvMember","cvTeamField");member=byId("cvMember").value||null;team=byId("cvTeam").value||null;}
+      if(mode!=="cycle"){const p=readPeriod("coverage");return [{label:"",from:p.from,to:p.to,member,team:member?null:team}];}
+      let teams;
+      if(isMember){const r=await supabaseClient.from("member_team_assignments").select("team_id").eq("member_id",currentProfile.id).eq("is_current",true).maybeSingle();if(r.error)throw r.error;teams=r.data?[{id:r.data.team_id,name:""}]:[];}
+      else{const sd=await loadScopeLists();teams=team?sd.teams.filter(t=>t.id===team):sd.teams;if(member){const t=sd.mta.find(r=>r.member_id===member)?.team_id;teams=sd.teams.filter(x=>x.id===t);}}
+      return Promise.all(teams.map(async t=>{const c=await supabaseClient.rpc("team_cycle",{p_team_id:t.id});if(c.error)throw c.error;return {label:t.name,from:c.data.start,to:c.data.end,member,team:member?null:t.id};}));
+    }
+    async function loadCoverage(){
+      if(!supabaseClient||!currentProfile)return;
+      const box=byId("cvResults");box.innerHTML='<div class="admin-empty">Loading…</div>';
+      try{
+        const targets=await coverageTargets();
+        if(!targets.length){coverageData=[];box.innerHTML='<div class="admin-empty">You are not assigned to a team yet.</div>';return;}
+        coverageData=await Promise.all(targets.map(async t=>{const r=await supabaseClient.rpc("coverage_list",{p_from:t.from,p_to:t.to,p_member_id:t.member,p_team_id:t.team});if(r.error)throw r.error;return {t,d:r.data};}));
+      }catch(err){coverageData=[];box.innerHTML=`<div class="admin-empty">${escapeHtml(err.message)}</div>`;return;}
+      renderCoverage();
+    }
+    function renderCoverage(){
+      const show=byId("cvShow").value,e=escapeHtml;
+      if(!coverageData.length)return;
+      byId("cvResults").innerHTML=coverageData.map(({t,d})=>{
+        const rows=(d.rows||[]).filter(r=>show==="all"?true:show==="visited"?Number(r.visits)>0:Number(r.visits)===0),pct=d.total?Math.round(d.covered*100/d.total):0;
+        return `<section style="margin-bottom:22px">${t.label?`<h3 style="margin:0 0 4px">${e(t.label)}</h3>`:""}<p class="hint"><bdi dir="ltr">${e(d.from)}</bdi> → <bdi dir="ltr">${e(d.to)}</bdi></p>
+          <div class="stage8-grid"><div class="stage8-stat"><small>Doctors in scope</small><strong>${Number(d.total)}</strong></div><div class="stage8-stat"><small>Visited</small><strong>${Number(d.covered)}</strong><span>${pct}% covered</span></div><div class="stage8-stat"><small>Not visited</small><strong>${Number(d.missed)}</strong></div></div>
+          ${d.truncated?'<div class="admin-note">The list is limited to the first 1,500 doctors.</div>':""}
+          <div class="admin-table-wrap" style="margin-top:12px">${rows.length?`<table class="admin-table"><thead><tr><th>Doctor</th><th>Specialty</th><th>Classification</th><th>Location</th><th>Visits in period</th><th>Last visit</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${e(r.name)}</td><td>${e(r.specialty||"—")}</td><td>${e(r.classification||"—")}</td><td>${e(r.locations||"—")}</td><td>${Number(r.visits)}</td><td>${r.last_any?`<bdi dir="ltr">${e(r.last_any)}</bdi>`:"—"}</td></tr>`).join("")}</tbody></table>`:`<div class="admin-empty">${d.total?"No doctors match this filter.":"No doctors are in your scope for this period."}</div>`}</div></section>`;}).join("");
+    }
+    byId("cvTeam").addEventListener("change",()=>{fillScope("cvTeam","cvMember","cvTeamField").then(()=>loadCoverage());});
+    byId("cvMember").addEventListener("change",()=>loadCoverage());
+    byId("cvShow").addEventListener("change",renderCoverage);
+    byId("cvRefreshButton").addEventListener("click",()=>loadCoverage());
+    byId("cvCsvButton").addEventListener("click",()=>{
+      if(!coverageData.length){toast("Nothing to export yet.","warning");return;}
+      const rows=[["Team","Period from","Period to","Doctor","Specialty","Classification","Location","Visits in period","Last visit in period","Last visit"]];
+      coverageData.forEach(({t,d})=>(d.rows||[]).forEach(r=>rows.push([t.label,d.from,d.to,r.name,r.specialty||"",r.classification||"",r.locations||"",r.visits,r.last_in_period||"",r.last_any||""])));
+      const csv="﻿"+rows.map(row=>row.map(v=>'"'+csvSafe(v).replaceAll('"','""')+'"').join(",")).join("\r\n");
+      const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8;"})),a=document.createElement("a");a.href=url;a.download=`medfield-coverage-${todayISO()}.csv`;a.click();URL.revokeObjectURL(url);
+    });
+    // ---- Live updates (Supabase Realtime). Rows only arrive if the signed-in user's RLS policy lets them read the row. ----
+    let liveChannel=null,liveTimer=null;
+    function scheduleLiveRefresh(){
+      clearTimeout(liveTimer);
+      liveTimer=setTimeout(async()=>{
+        if(!currentProfile||endingSession)return;
+        try{
+          if(!byId("overviewPage").classList.contains("hidden"))await loadDashboardData();
+          else{
+            const {count,error}=await supabaseClient.from("notifications").select("id",{count:"exact",head:true}).eq("recipient_id",currentProfile.id).is("read_at",null);
+            if(!error)setUnreadBadge(Number(count||0));
+            const open=id=>!byId(id).classList.contains("hidden"),staff=currentProfile.role!=="member";
+            if(open("notificationsManagementPage"))await loadNotifications();
+            else if(staff&&open("visitsManagementPage"))await loadSupervisorReports();
+            else if(staff&&open("dayOffManagementPage"))await loadDayOffPage();
+          }
+        }catch(err){console.warn("Live refresh failed:",err);}
+      },1200);
+    }
+    function startRealtime(){
+      if(liveChannel||!supabaseClient||!currentProfile||typeof supabaseClient.channel!=="function")return;
+      const uid=currentProfile.id,ch=supabaseClient.channel("medfield-live-"+uid);
+      ch.on("postgres_changes",{event:"*",schema:"public",table:"notifications",filter:"recipient_id=eq."+uid},p=>{if(p.eventType==="INSERT")toast(p.new?.title||"New notification");scheduleLiveRefresh();});
+      ["daily_reports","day_off_requests","late_entry_requests","member_day_exceptions"].forEach(t=>ch.on("postgres_changes",{event:"*",schema:"public",table:t},scheduleLiveRefresh));
+      ch.subscribe();liveChannel=ch;
+    }
+    function stopRealtime(){clearTimeout(liveTimer);if(liveChannel&&supabaseClient){try{supabaseClient.removeChannel(liveChannel);}catch(_){}}liveChannel=null;}
     const csvSafe=v=>{const t=String(v??"");return /^[=+\-@\t\r]/.test(t)?"'"+t:t;};
     async function analyticsCSV(){const f0=byId("analyticsFrom").value,t0=byId("analyticsTo").value;if(!f0||!t0||f0>t0){showAnalyticsMessage("Choose a valid date range.","error");return;}try{await fetchStage8Data(f0,t0);}catch(err){showAnalyticsMessage(err.message,"error");return;}
       const reports=stage8Data.reports,visits=stage8Data.visits,profiles=stage8Data.profiles,people=new Map(profiles.map(p=>[p.id,p]));const doctorCounts=stage8CountDoctors(visits,reports);
@@ -1797,6 +2226,22 @@
     I18N_RX.push([/^Showing (\d+)–(\d+) of (\d+)$/,"عرض $1–$2 من $3"]);
     Object.assign(I18N_AR,{"close":"إغلاق","this product is not available":"هذا المنتج غير متوفر","you have an approved day off on this date":"لديك إجازة معتمدة في هذا التاريخ","you have been signed out after 30 minutes of inactivity.":"تم تسجيل خروجك بعد 30 دقيقة من عدم النشاط.","collection is recorded immediately and added to your inventory.":"يُسجَّل الاستلام فوراً ويُضاف إلى مخزونك.","there is no limit based on samples you collected previously.":"لا يوجد حد بناءً على العينات التي استلمتها سابقاً.","sample catalogue":"دليل العينات","products you can collect from the office.":"المنتجات التي يمكنك استلامها من المكتب.","your low-stock samples":"عيناتك منخفضة المخزون","your inventory · 5 units or fewer":"مخزونك · 5 وحدات أو أقل","daily report submitted":"تم إرسال التقرير اليومي","daily report needs attention":"تقرير يومي يحتاج إلى مراجعة"});
     I18N_RX.push([/^(.+) submitted the report for (\d{4}-\d{2}-\d{2})\.$/,"أرسل $1 تقرير يوم $2."],[/^(.+) submitted the report for (\d{4}-\d{2}-\d{2}): (.+)\.$/,"أرسل $1 تقرير يوم $2: $3."]);
+    Object.assign(I18N_AR,{"next team meeting":"اجتماع الفريق القادم","upcoming meetings":"الاجتماعات القادمة","times are damascus time.":"الأوقات بتوقيت دمشق.","change the upcoming meeting":"تغيير الاجتماع القادم","this changes one meeting only. after it takes place, the normal schedule returns. the team is notified.":"هذا يغيّر اجتماعاً واحداً فقط. بعد انعقاده يعود الجدول المعتاد. يُبلَّغ الفريق.","new date":"التاريخ الجديد","new time":"الوقت الجديد","optional reason":"سبب اختياري","save this change":"حفظ هذا التغيير","return to normal date":"العودة إلى التاريخ المعتاد","normal meeting time":"وقت الاجتماع المعتاد","used every week, together with the normal meeting day.":"يُستخدم كل أسبوع مع يوم الاجتماع المعتاد.","time":"الوقت","save normal time":"حفظ الوقت المعتاد","select day":"اختر اليوم","tomorrow":"غداً","today":"اليوم","now":"الآن","changed":"تم التغيير","normal date":"التاريخ المعتاد","meeting day not set":"لم يُحدَّد يوم الاجتماع","you are not assigned to a team yet.":"لم تُعيَّن في فريق بعد.","the next meeting could not be loaded.":"تعذّر تحميل الاجتماع القادم.","doctor visits this cycle":"زيارات الأطباء في هذه الدورة","loading…":"جارٍ التحميل…","target could not be loaded":"تعذّر تحميل الهدف","meeting changed. the team has been notified.":"تم تغيير الاجتماع وإبلاغ الفريق.","the meeting is back to its normal date. the team has been notified.":"عاد الاجتماع إلى تاريخه المعتاد وتم إبلاغ الفريق.","normal meeting time saved.":"تم حفظ وقت الاجتماع المعتاد.","choose the normal meeting day for this team.":"اختر يوم الاجتماع المعتاد لهذا الفريق.","team meeting updated":"تم تحديث اجتماع الفريق","meeting changed":"تغيير الاجتماع","team meeting days cannot be requested as a day off":"لا يمكن طلب إجازة في يوم اجتماع الفريق","only the team supervisor or platform admin can change the meeting":"فقط مشرف الفريق أو مدير المنصة يمكنه تغيير الاجتماع","choose the new meeting date and time":"اختر تاريخ ووقت الاجتماع الجديد","set the normal meeting day for this team first":"حدّد أولاً يوم الاجتماع المعتاد لهذا الفريق","friday is the weekly holiday and cannot be a meeting day.":"الجمعة عطلة أسبوعية ولا يمكن أن تكون يوم اجتماع.","the new meeting time must be in the future":"يجب أن يكون وقت الاجتماع الجديد في المستقبل","choose a date between the previous and the following normal meetings":"اختر تاريخاً بين الاجتماع المعتاد السابق والتالي","this is already the normal meeting time. use reset to remove a change":"هذا هو وقت الاجتماع المعتاد. استخدم العودة لإزالة التغيير","the upcoming meeting has not been changed":"لم يتم تغيير الاجتماع القادم","the normal date of this meeting has already passed. choose a new date and time instead":"مضى التاريخ المعتاد لهذا الاجتماع. اختر تاريخاً ووقتاً جديدين","you do not currently have meeting schedule authority.":"ليست لديك حالياً صلاحية جدول الاجتماعات.","choose the normal meeting time":"اختر وقت الاجتماع المعتاد"});
+    Object.assign(I18N_AR,{"assign locations":"تعيين المواقع","the platform admin gives locations to supervisors. each supervisor assigns some of them to team members. a member sees the doctors of the locations assigned to them.":"يمنح مدير المنصة المواقع للمشرفين، ويعيّن كل مشرف بعضها لأعضاء فريقه. يرى العضو أطباء المواقع المعيّنة له.","supervisor *":"المشرف *","member *":"العضو *","locations of this supervisor":"مواقع هذا المشرف","locations of this member":"مواقع هذا العضو","save supervisor locations":"حفظ مواقع المشرف","save member locations":"حفظ مواقع العضو","select supervisor":"اختر المشرف","select member":"اختر العضو","no locations available.":"لا توجد مواقع متاحة.","ask the platform admin to assign locations to this supervisor first.":"اطلب من مدير المنصة تعيين مواقع لهذا المشرف أولاً.","supervisor locations saved.":"تم حفظ مواقع المشرف.","member locations saved.":"تم حفظ مواقع العضو.","member locations":"مواقع الأعضاء","doctors":"الأطباء","search by name or specialty. pick a location to narrow the list.":"ابحث بالاسم أو الاختصاص. اختر موقعاً لتضييق القائمة.","team":"الفريق","member":"العضو","location":"الموقع","search":"بحث","all teams":"كل الفرق","all members":"كل الأعضاء","whole team":"كل الفريق","all locations":"كل المواقع","search doctor or specialty":"ابحث عن طبيب أو اختصاص","last visited":"آخر زيارة","previous":"السابق","next":"التالي","no locations are assigned yet.":"لم تُعيَّن مواقع بعد.","doctors could not be loaded.":"تعذّر تحميل الأطباء.","all doctors (administration)":"كل الأطباء (الإدارة)","location assignment history":"سجل تعيين المواقع","no location assignment history is available in your access scope.":"لا يوجد سجل تعيين مواقع ضمن صلاحياتك.","no locations assigned to you yet":"لم تُعيَّن لك مواقع بعد","select a location first":"اختر الموقع أولاً","no doctors in this location":"لا يوجد أطباء في هذا الموقع","locations updated":"تم تحديث المواقع","your assigned locations were changed by the administrator.":"قام المدير بتغيير المواقع المعيّنة لك.","a location was removed from your list because your supervisor no longer holds it.":"أُزيل موقع من قائمتك لأن مشرفك لم يعد يملكه.","your locations were updated by your supervisor.":"قام مشرفك بتحديث مواقعك.","select a doctor from your locations":"اختر طبيباً من مواقعك","this doctor is not in your locations":"هذا الطبيب ليس ضمن مواقعك","doctors are now assigned through locations. assign locations instead.":"يُعيَّن الأطباء الآن عبر المواقع. عيّن المواقع بدلاً من ذلك.","choose only locations assigned to the supervisor":"اختر فقط المواقع المعيّنة للمشرف","choose active locations only":"اختر مواقع فعّالة فقط","select an active supervisor":"اختر مشرفاً فعّالاً","select an active member":"اختر عضواً فعّالاً","only the platform administrator can assign locations to supervisors":"فقط مدير المنصة يمكنه تعيين المواقع للمشرفين","only the member's supervisor or the platform administrator can assign locations":"فقط مشرف العضو أو مدير المنصة يمكنه تعيين المواقع","you can only view members of your team":"يمكنك عرض أعضاء فريقك فقط"});
+    I18N_RX.push([/^Showing (\d+)–(\d+) of (\d+)$/,"عرض $1–$2 من $3"],[/^Supervisor locations saved\. (\d+) member\(s\) were updated\.$/,"تم حفظ مواقع المشرف. تم تحديث $1 من الأعضاء."]);
+    Object.assign(I18N_AR,{"show":"عرض","current work cycle":"دورة العمل الحالية","today":"اليوم","between two dates":"بين تاريخين","a month":"شهر","from":"من","to":"إلى","month":"الشهر","period":"الفترة","choose a month.":"اختر شهراً.","choose a valid date range.":"اختر نطاق تواريخ صحيحاً.","choose a period of up to 13 months.":"اختر فترة لا تتجاوز 13 شهراً.","doctor visits":"زيارات الأطباء","pharmacy visits":"زيارات الصيدليات","daily reports":"التقارير اليومية","my team":"فريقي","doctors assigned to me":"الأطباء المعيّنون لي","not assigned":"غير معيّن","today and the previous working days, or the period you chose. open a report to see its visits.":"اليوم وأيام العمل السابقة، أو الفترة التي اخترتها. افتح تقريراً لرؤية زياراته.","no daily reports in this period.":"لا توجد تقارير يومية في هذه الفترة.","open":"فتح","view":"عرض","doctors":"الأطباء","pharmacy":"الصيدلية","daily report":"التقرير اليومي","close":"إغلاق","review note:":"ملاحظة المراجعة:","includes (n) credited":"","your team details could not be loaded.":"تعذّر تحميل تفاصيل فريقك.","open a report with the view button.":"افتح تقريراً بزر العرض.","no visits were recorded in this report.":"لم تُسجَّل زيارات في هذا التقرير.","visit history":"سجل الزيارات","doctor and pharmacy visit records for the chosen period.":"سجلات زيارات الأطباء والصيدليات للفترة المختارة.","attendance exceptions, late-entry requests and day-off requests for the chosen period.":"استثناءات الحضور وطلبات الإدخال المتأخر وطلبات الإجازة للفترة المختارة.","no visits recorded in this period.":"لا توجد زيارات في هذه الفترة.","no attendance or day-off records in this period.":"لا توجد سجلات حضور أو إجازات في هذه الفترة.","history":"السجل","my history":"سجلي","about me":"عنّي","my team members":"أعضاء فريقي","select a member to see their details.":"اختر عضواً لرؤية تفاصيله.","no team members yet.":"لا يوجد أعضاء في الفريق بعد.","organisation":"المؤسسة","teams":"الفرق","supervisors":"المشرفون","members":"الأعضاء","supervisor":"المشرف","select supervisor":"اختر المشرف","person details":"تفاصيل الشخص","name":"الاسم","role":"الدور","status":"الحالة","member code":"رمز العضو","phone":"الهاتف","email":"البريد الإلكتروني","joining date":"تاريخ الانضمام","locations":"المواقع","date of birth":"تاريخ الميلاد","address":"العنوان","platform admin":"مدير المنصة","your details could not be loaded.":"تعذّر تحميل بياناتك.","counts could not be loaded.":"تعذّر تحميل الأعداد.","not authorised to view this person":"غير مصرّح لك بعرض هذا الشخص","not authorised to view this report":"غير مصرّح لك بعرض هذا التقرير","report not found":"التقرير غير موجود","person not found":"الشخص غير موجود","only the platform administrator can view this":"فقط مدير المنصة يمكنه عرض هذا","report marked as reviewed and member notified.":"تم وضع علامة مراجَع على التقرير وإشعار العضو."});
+    {const add={"coverage":"التغطية","doctor coverage":"تغطية الأطباء","active doctors in your locations, and whether they were visited in the chosen period.":"الأطباء النشطون في مواقعك، وهل تمت زيارتهم خلال الفترة المختارة.","not visited":"لم تتم زيارتهم","visited":"تمت زيارتهم","all doctors":"كل الأطباء","download csv":"تنزيل CSV","refresh coverage":"تحديث التغطية","doctor":"الطبيب","specialty":"التخصص","classification":"التصنيف","location":"الموقع","visits":"الزيارات","visits in period":"الزيارات في الفترة","last visit":"آخر زيارة","doctors in scope":"الأطباء ضمن النطاق","no doctors match this filter.":"لا يوجد أطباء مطابقون لهذا الفلتر.","no doctors are in your scope for this period.":"لا يوجد أطباء ضمن نطاقك.","the list is limited to the first 1,500 doctors.":"القائمة مقتصرة على أول 1,500 طبيب.","nothing to export yet.":"لا يوجد ما يُصدَّر بعد.","new notification":"إشعار جديد","daily report reminder":"تذكير بالتقرير اليومي","requests waiting for your decision":"طلبات بانتظار قرارك","report reminder":"تذكير بالتقرير","pending reminder":"تذكير بالطلبات المعلّقة","team":"الفريق","member":"العضو"};
+      for(const [k,v] of Object.entries(add))if(!(k in I18N_AR))I18N_AR[k]=v;
+      I18N_RX.push([/^(\d+)% covered$/,"تغطية $1%"],[/^You have not submitted your daily report for (\d{4}-\d{2}-\d{2})\.$/,"لم ترسل تقريرك اليومي ليوم $1."],[/^(\d+) request\(s\) are waiting for your decision\.$/,"$1 طلب بانتظار قرارك."]);}
+    I18N_RX.push([/^Includes (\d+) credited$/,"يتضمن $1 زيارة محتسبة"],[/^(\d+) location\(s\)$/,"$1 موقع"],[/^Showing the latest (\d+) of (\d+) visits\. Choose a shorter period to see the rest\.$/,"عرض آخر $1 من $2 زيارة. اختر فترة أقصر لرؤية الباقي."]);
+    const AR_DAYS={Sunday:"الأحد",Monday:"الاثنين",Tuesday:"الثلاثاء",Wednesday:"الأربعاء",Thursday:"الخميس",Saturday:"السبت"};
+    I18N_RX.push([/^In (\d+) days$/,"بعد $1 أيام"],[/^Today, in (\d+) h (\d+) min$/,"اليوم، بعد $1 س $2 د"],[/^Today, in (\d+) min$/,"اليوم، بعد $1 دقيقة"],
+      [/^Cycle (\S+) to (\S+)$/,"الدورة من $1 إلى $2"],[/^Week of (\S+)$/,"أسبوع $1"],[/^Target (\d+) doctors$/,"الهدف $1 طبيباً"],[/^(\d+) visits$/,"$1 زيارة"],
+      [/^The team meeting of (\S+) was moved to (\S+) at (\S+)\.$/,"نُقل اجتماع الفريق من $1 إلى $2 الساعة $3."],[/^The team meeting is back to its normal date: (\S+)\.$/,"عاد اجتماع الفريق إلى تاريخه المعتاد: $1."]);
+    for(const [en,ar] of Object.entries(AR_DAYS))I18N_RX.push(
+      [new RegExp(`^The normal team meeting is now ${en} at (\\S+)\\.$`),`اجتماع الفريق المعتاد الآن يوم ${ar} الساعة $1.`],
+      [new RegExp(`^The normal team meeting is now ${en}\\. Effective from (\\S+)\\.$`),`اجتماع الفريق المعتاد الآن يوم ${ar} اعتباراً من $1.`],
+      [new RegExp(`^The normal team meeting is now ${en}\\.$`),`اجتماع الفريق المعتاد الآن يوم ${ar}.`]);
     const AR_MAP={};Object.keys(I18N_AR).forEach(k=>AR_MAP[k.toLowerCase()]=I18N_AR[k]);
     const i18nOrig=new WeakMap();
     function getLang(){try{return localStorage.getItem("medfield_lang")==="ar"?"ar":"en";}catch(_){return "en";}}
@@ -1851,8 +2296,7 @@
       let c=null;try{c=JSON.parse(lsGet(refKey())||"null");}catch(_){}
       if(!c){showVisitsMessage("You are offline and no saved doctor list is available on this device yet. Open this page once while online first.","warning");return false;}
       visitData.doctors=c.doctors||[];visitData.locations=c.locations||[];visitData.products=c.products||[];visitData.report=null;visitData.visits=[];visitData.visitSamples=[];
-      byId("visitDoctor").innerHTML='<option value="">'+(visitData.doctors.length?"Select doctor":"No doctors assigned to you yet")+'</option>'+visitData.doctors.map(d=>`<option value="${escapeHtml(d.id)}" data-specialty="${escapeHtml(d.specialty||"")}">${escapeHtml(d.full_name)}</option>`).join("");
-      byId("visitLocation").innerHTML='<option value="">Select location</option>'+visitData.locations.map(l=>`<option value="${escapeHtml(l.id)}">${escapeHtml(l.name)}</option>`).join("");
+      fillVisitPickers();
       byId("visitSampleProduct").innerHTML='<option value="">No samples</option>'+visitData.products.map(p=>`<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join("");
       if(!byId("visitReportDate").value)byId("visitReportDate").value=todayISO();
       byId("visitDateLabel").textContent=byId("visitReportDate").value;
