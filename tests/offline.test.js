@@ -22,9 +22,12 @@ currentProfile={id:'m1',role:'member',status:'active',full_name:'Sara T'};
  window.__setOnline(false);
  cacheProfile(currentProfile);ok('profile cache round-trip',readCachedProfile('m1')?.full_name==='Sara T');
  // reference cache (as saved by an earlier online visit)
- visitData.doctors=[{id:'d1',full_name:'Dr One',specialty:'Cardio'},{id:'d2',full_name:'Dr Two'}];visitData.locations=[{id:'l1',name:'Clinic A'}];visitData.products=[{id:'p1',name:'Sample X'}];saveRefCache();
+ visitData.doctors=[{id:'d1',full_name:'Dr One',specialty:'Cardio',location_ids:['l1']},{id:'d2',full_name:'Dr Two',location_ids:['l1']}];visitData.locations=[{id:'l1',name:'Clinic A'}];visitData.products=[{id:'p1',name:'Sample X'}];saveRefCache();
  visitData.doctors=[];visitData.locations=[];visitData.products=[];
  await loadVisitsData();
+ const pick=id=>{byId('visitLocation').value='l1';byId('visitLocation').dispatchEvent(new Event('change'));byId('visitDoctor').value=id;};
+ ok('offline: doctors wait for a location',byId('visitDoctor').options.length===1&&byId('visitDoctor').options[0].textContent==='Select a location first');
+ pick('d1');
  ok('offline: entry form shown with cached assigned doctors',!byId('visitEntryForm').classList.contains('hidden')&&byId('visitDoctor').options.length===3);
  ok('offline: banner visible',!byId('offlineBanner').classList.contains('hidden')&&byId('offlineBanner').textContent.includes('offline'));
  const submit=()=>byId('visitEntryForm').dispatchEvent(new Event('submit',{cancelable:true,bubbles:true}));
@@ -32,9 +35,9 @@ currentProfile={id:'m1',role:'member',status:'active',full_name:'Sara T'};
  // Friday-safe: pick a non-Friday date within allowed window
  if(new Date(byId('visitReportDate').value+'T12:00:00').getDay()===5)byId('visitReportDate').value=shiftISO(todayISO(),-1);
  const D=byId('visitReportDate').value;
- byId('visitDoctor').value='d1';byId('visitNotes').value='good meeting';submit();await wait(10);
+ pick('d1');byId('visitNotes').value='good meeting';submit();await wait(10);
  let q=loadQueue();ok('offline: doctor visit queued with details',q.length===1&&q[0].doctorId==='d1'&&q[0].label==='Dr One'&&q[0].specialty==='Cardio'&&q[0].notes==='good meeting'&&q[0].date===D);
- byId('visitReportDate').value=D;byId('visitDoctor').value='d1';submit();await wait(10);
+ byId('visitReportDate').value=D;pick('d1');submit();await wait(10);
  ok('offline: duplicate doctor same day rejected locally',loadQueue().length===1&&lastToast().includes('already recorded'));
  byId('visitType').value='pharmacy';byId('visitType').dispatchEvent(new Event('change'));byId('visitPharmacy').value='City Pharmacy';byId('visitReportDate').value=D;submit();await wait(10);
  ok('offline: pharmacy visit queued',loadQueue().length===2);
@@ -55,7 +58,7 @@ currentProfile={id:'m1',role:'member',status:'active',full_name:'Sara T'};
  ok('sync maps fields correctly',adds.some(c=>c[1].p_doctor_id==='d1'&&c[1].p_doctor_name===null&&c[1].p_notes==='good meeting')&&adds.some(c=>c[1].p_pharmacy_name==='City Pharmacy'&&c[1].p_doctor_id===null));
  ok('banner hidden when online and queue empty',byId('offlineBanner').classList.contains('hidden'));
  // server-side rejection becomes a visible failed item
- window.__setOnline(false);byId('visitType').value='doctor';byId('visitType').dispatchEvent(new Event('change'));byId('visitDoctor').value='d2';byId('visitReportDate').value=D;submit();await wait(10);
+ window.__setOnline(false);byId('visitType').value='doctor';byId('visitType').dispatchEvent(new Event('change'));pick('d2');byId('visitReportDate').value=D;submit();await wait(10);
  window.__setOnline(true);mode='reject';await syncOfflineQueue(true);
  q=loadQueue();ok('server rejection marks item failed with message (not lost)',q.length===1&&q[0].fatal&&q[0].error==='This doctor is not assigned to you');
  ok('failed item shows Retry and Discard',byId('offlineQueueBox').innerHTML.includes('data-q-retry')&&byId('offlineQueueBox').innerHTML.includes('data-q-discard'));

@@ -9,7 +9,7 @@ const test=`
 const calls=[];
 const tables={daily_reports:[{id:'r1',member_id:'m1',visit_date:'2026-11-27',status:'submitted'}]};
 const chain=(t)=>{const o=new Proxy({},{get:(_,k)=>k==='then'?(res)=>res({data:tables[t]||[],error:null,count:3}):()=>o});return o;};
-const rpcData={analytics_summary:{doctor_visits:13,pharmacy_visits:1,reports_total:2,reports_submitted:1,reports_target:1,daily:[{date:'2026-11-27',doctors:13}],members:[{name:'Test <b>M</b>',code:'C1',reports:2,doctors:13,pharmacies:1,submitted:1}]},
+const rpcData={recent_reports:[{id:'r1',member_id:'m1',member_name:'Test M',visit_date:'2026-11-27',status:'submitted',is_late:false,doctors:13,pharmacies:1}],analytics_summary:{doctor_visits:13,pharmacy_visits:1,reports_total:2,reports_submitted:1,reports_target:1,daily:[{date:'2026-11-27',doctors:13}],members:[{name:'Test <b>M</b>',code:'C1',reports:2,doctors:13,pharmacies:1,submitted:1}]},
  admin_import_doctors:{added:1,skipped:0,errors:[{row:3,name:'',error:'missing doctor name'}]},
  admin_import_locations:{added:2,skipped:0,errors:[]},admin_import_sample_products:{added:1,skipped:0,errors:[]},member_correct_visit:null};
 supabaseClient={rpc:async(n,a)=>{calls.push([n,a]);return {data:rpcData[n]??null,error:null};},from:chain,auth:{getSession:async()=>({data:{session:null}}),onAuthStateChange:()=>{}}};
