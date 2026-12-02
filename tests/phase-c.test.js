@@ -30,7 +30,7 @@ const submit=(f)=>{const ev=new Event('submit',{cancelable:true,bubbles:true});O
   return {data:null,error:null};}};
  // ----- supervisor -----
  currentProfile={id:'s1',role:'supervisor',status:'active'};
- await loadDoctorsData();await wait(30);
+ subState.doctors='assign';await loadDoctorsData();await wait(30);
  ok('supervisor: sees member form, not supervisor form',byId('supLocForm').classList.contains('hidden')&&!byId('memLocForm').classList.contains('hidden'));
  byId('memLocMember').value='m1';fire(byId('memLocMember'));
  let boxes=[...byId('memLocBoxes').querySelectorAll('input')];
@@ -41,6 +41,7 @@ const submit=(f)=>{const ev=new Event('submit',{cancelable:true,bubbles:true});O
  ok('save sends member and ticked locations',sent&&sent[1].p_member_id==='m1'&&sent[1].p_location_ids.join()==='l1,l2'&&lastToast()==='Member locations saved.');
  fail={name:'set_member_locations',msg:'Choose only locations assigned to the supervisor'};submit(byId('memLocForm'));await wait(40);
  ok('server refusal shown',lastToast()==='Choose only locations assigned to the supervisor');fail=null;
+ subState.doctors='browse';showSub('doctors');await wait(40);
  // directory
  ok('directory: whole-team scope for supervisor, no team picker',byId('browseTeamField').classList.contains('hidden')&&!byId('browseMemberField').classList.contains('hidden')&&byId('browseMember').options[0].textContent==='Whole team');
  ok('directory: first page of 25 of 60 and pager text',byId('browseTable').querySelectorAll('tbody tr').length===25&&byId('browseRange').textContent==='Showing 1–25 of 60'&&byId('browsePrev').disabled&&!byId('browseNext').disabled);
@@ -56,7 +57,8 @@ const submit=(f)=>{const ev=new Event('submit',{cancelable:true,bubbles:true});O
  currentProfile={id:'a1',role:'platform_admin',status:'active'};
  profileRows=null;
  tables.profiles=[M1,M2,{id:'s1',full_name:'Sup One',role:'supervisor',status:'active'}];
- await loadDoctorsData();await wait(30);
+ subState.doctors='assign';await loadDoctorsData();await wait(30);
+ subState.doctors='browse';showSub('doctors');await wait(40);
  ok('admin: sees both forms and team picker',!byId('supLocForm').classList.contains('hidden')&&!byId('browseTeamField').classList.contains('hidden')&&byId('browseTeam').options.length===2);
  byId('supLocSupervisor').value='s1';fire(byId('supLocSupervisor'));
  boxes=[...byId('supLocBoxes').querySelectorAll('input')];
