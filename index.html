@@ -26,6 +26,9 @@
     .exportbar{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin:0 0 8px}
     .exportbar .action-btn{padding:6px 10px;font-size:12px}
     .empty-next{margin-top:10px}
+    .flashrec{outline:3px solid var(--accent,#0f766e);outline-offset:3px;border-radius:10px;animation:flashrec 2.4s ease-out 1}
+    @keyframes flashrec{0%,40%{box-shadow:0 0 0 8px rgba(15,118,110,.25)}100%{box-shadow:0 0 0 0 rgba(15,118,110,0)}}
+    @media (prefers-reduced-motion:reduce){.flashrec{animation:none}}
     @media print{body.print-one *{visibility:hidden!important}body.print-one .print-target,body.print-one .print-target *{visibility:visible!important}body.print-one .print-target{position:absolute;left:0;top:0;width:100%}.exportbar,.loadmore{display:none!important}}
     html[data-theme=dark]{color-scheme:dark;--bg:#0c1622;--card:#142538;--ink:#e6edf4;--muted:#9aabbc;--line:#25394e;--shadow:0 12px 34px rgba(0,0,0,.35);--field:#0f1e2e;--bd:#35506a;--bd2:#2a4259;--okbd:#1f5a46;--badbg:#3a1d1d;--badbd:#6b2d2a;--badfg:#ffa39a;--okbg:#12382d;--okfg:#74e0b4;--warnbg:#3a2f12;--warnbd:#6b5622;--warnfg:#f2c85c;--neutbg:#1f3349;--neutbd:#2f4963;--neutfg:#c1cfdc;--neutfg2:#9fb0c1;--soft:#b3c3d2;--faint:#8c9fb1;--rowline:#21364b;--thbg:#1a2e43;--emptybg:#112133;--notebg:#172b40;--notebd:#2a4259;--strong:#dce7f1;--infobg:#17344b;--infofg:#72bbec;--tealbg:#123a37;--tealfg:#62d9cb;--unreadbg:#123633;--unreadbd:#21594f}
     html[data-theme=dark] aside{border-inline-end:1px solid #1b3249}html[data-theme=dark] .topbar{background:var(--card)}html[data-theme=dark] img{color-scheme:normal}html[data-theme=dark] .primary:hover{background:#12a097}html[data-theme=dark] ::placeholder{color:#7f92a5}
@@ -195,7 +198,7 @@
           </div>
           <div class="section stage8-layout">
             <section class="stage8-panel"><h2>Daily reports</h2><p class="hint">Today and the previous working days, or the period you chose. Open a report to see its visits.</p><div id="dashboardRecentReports" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading dashboard…</span><i></i><i></i><i></i></div></div></section>
-            <section class="stage8-panel"><h2>Recent notifications</h2><p class="hint">Your latest operational updates.</p><div id="dashboardRecentNotifications"><div class="stage8-empty">Loading notifications…</div></div></section>
+            <section class="stage8-panel"><h2>Recent notifications</h2><p class="hint">Your latest operational updates.</p><div id="dashboardRecentNotifications"><div class="skel" role="status"><span class="sr-only">Loading notifications…</span><i></i><i></i><i></i></div></div></section>
           </div>
         </div>
         <div id="teamsManagementPage" class="hidden">
@@ -550,7 +553,7 @@
           <section class="stage8-panel">
             <div class="admin-toolbar"><div><h2>Notification center</h2><p class="hint" style="margin:4px 0 0">Alerts and updates sent to your account. Notifications are private to their recipient.</p></div><button class="action-btn secondary" id="refreshNotificationsButton" type="button">Refresh</button></div>
             <div class="stage8-toolbar"><label for="notificationFilter">Show</label><select id="notificationFilter"><option value="all">All notifications</option><option value="unread">Unread only</option><option value="read">Read only</option></select><button class="action-btn secondary" id="markAllNotificationsButton" type="button">Mark all as read</button></div>
-            <div id="notificationsList"><div class="stage8-empty">Loading notifications…</div></div>
+            <div id="notificationsList"><div class="skel" role="status"><span class="sr-only">Loading notifications…</span><i></i><i></i><i></i></div></div>
           </section>
         </div>
         <div id="scheduleManagementPage" class="hidden">
@@ -734,6 +737,7 @@
               <div><label for="auditFrom">From</label><input id="auditFrom" type="date"></div>
               <div><label for="auditTo">To</label><input id="auditTo" type="date"></div>
               <div><label for="auditAction">Action contains</label><input id="auditAction" maxlength="60" placeholder="e.g. status"></div>
+              <div><label for="auditWho">Person or record</label><input id="auditWho" maxlength="80" placeholder="Name, email or record id"></div>
               <div><label for="auditTable">Table</label><input id="auditTable" list="auditTableList" maxlength="60" placeholder="All tables"><datalist id="auditTableList"></datalist></div>
               <button class="action-btn" id="auditApplyButton" type="button">Apply filters</button>
               <button class="action-btn secondary" id="auditExportButton" type="button">Export Excel</button>
@@ -2121,7 +2125,7 @@
     byId("notificationsList").addEventListener("click",async e=>{
       const mark=e.target.closest("[data-mark-notification]");const open=e.target.closest("[data-open-notification]");
       try{if(mark){setButtonBusy(mark,true,"Saving…");await markNotificationRead(mark.dataset.markNotification);showNotificationMessage("Notification marked as read.");}
-        else if(open){const item=stage8Data.notifications.find(n=>n.id===open.dataset.openNotification);if(item&&!item.read_at)await markNotificationRead(item.id);const destination=/^task_/.test(item?.event_type||'')?'tasks':/^gift_/.test(item?.event_type||'')?'gifts':item?.event_type==='meeting_changed'?'schedule':item?.event_type==='locations_changed'?'doctors':item?.event_type?.includes('day_off')?'dayoff':item?.event_type?.includes('exception')||item?.event_type?.includes('late_entry')||item?.event_type?.includes('daily_report')?'visits':'visits';if(destination==='tasks')subState.tasks=item.event_type==='task_done'?'sent':'mine';if(destination==='gifts')subState.gifts=(item.event_type==='gift_request'||item.event_type==='gift_for_admin')?'review':(currentProfile.role==='member'?'mine':'all');document.querySelector(`[data-page="${destination}"]`).click();}
+        else if(open){const item=stage8Data.notifications.find(n=>n.id===open.dataset.openNotification);if(item&&!item.read_at)await markNotificationRead(item.id);const destination=/^task_/.test(item?.event_type||'')?'tasks':/^gift_/.test(item?.event_type||'')?'gifts':item?.event_type==='meeting_changed'?'schedule':item?.event_type==='locations_changed'?'doctors':item?.event_type?.includes('day_off')?'dayoff':item?.event_type?.includes('exception')||item?.event_type?.includes('late_entry')||item?.event_type?.includes('daily_report')?'visits':'visits';if(destination==='tasks')subState.tasks=item.event_type==='task_done'?'sent':'mine';if(destination==='gifts')subState.gifts=(item.event_type==='gift_request'||item.event_type==='gift_for_admin')?'review':(currentProfile.role==='member'?'mine':'all');document.querySelector(`[data-page="${destination}"]`).click();if(item?.related_record_id)focusRecord(item.related_record_id);}
       }catch(err){showNotificationMessage(err.message,"error");}
     });
     byId("refreshNotificationsButton").addEventListener("click",()=>loadNotifications().then(()=>showNotificationMessage("Notifications refreshed.")).catch(e=>showNotificationMessage(e.message,"error")));
@@ -2342,7 +2346,7 @@
         return `<div class="task-item ${cancelled?"is-done":""}"><div class="task-main"><strong>${escapeHtml(t.title)}</strong>${cancelled?'<span class="status-tag inactive">Cancelled</span>':taskDueTag(t,done===as.length&&as.length>0)}</div>${t.description?`<p class="task-text">${escapeHtml(t.description)}</p>`:""}<div class="metric-note">${escapeHtml(t.target_label||"")}${admin?" · "+escapeHtml(nm(t.created_by)):""} · ${dayTag(t.created_at)}</div>
           <div class="stage8-barrow" style="grid-template-columns:1fr 90px;margin:8px 0"><div class="stage8-track"><div class="stage8-fill" style="width:${pct}%"></div></div><span>${done} of ${as.length} done</span></div>
           <details><summary>Who has finished</summary><div class="admin-table-wrap" style="margin-top:8px"><table class="admin-table"><thead><tr><th>Person</th><th>Status</th><th>Note</th></tr></thead><tbody>${as.map(a=>`<tr><td>${escapeHtml(nm(a.user_id))}</td><td><span class="status-tag ${a.status==="done"?"active":"pending"}">${a.status==="done"?"Done":"Open"}</span>${a.done_at?` ${dayTag(a.done_at)}`:""}</td><td>${escapeHtml(a.note||"—")}</td></tr>`).join("")}</tbody></table></div></details>
-          ${cancelled?"":`<div class="admin-actions"><button type="button" class="action-btn danger" data-task-cancel="${escapeHtml(t.id)}">Cancel task</button></div>`}</div>`;}).join(""):'<div class="admin-empty">You have not assigned any tasks yet.</div>';
+          ${cancelled?"":`<div class="admin-actions"><button type="button" class="action-btn danger" data-task-cancel="${escapeHtml(t.id)}">Cancel task</button></div>`}</div>`;}).join(""):emptyAction("You have not assigned any tasks yet.","Create a task","sub:tasks/assign/taskTitle");
     }
     byId("taskMineFilter").addEventListener("change",renderTaskMine);
     document.querySelectorAll('input[name="taskTeamMode"]').forEach(r=>r.addEventListener("change",()=>byId("taskTeamBoxes").classList.toggle("hidden",checkedRadio("taskTeamMode")!=="selected")));
@@ -2431,7 +2435,7 @@
     }
     function renderGiftsSection(){
       if(!giftData.loaded)return;const staff=currentProfile.role!=="member";
-      if(!staff){byId("giftMineList").innerHTML=giftData.mine.length?giftData.mine.map(r=>giftCard(r,false,(r.status==="pending_supervisor"||r.status==="pending_admin")?`<div class="admin-actions"><button type="button" class="action-btn secondary" data-gift-cancel="${escapeHtml(r.id)}">Cancel request</button></div>`:"")).join(""):'<div class="admin-empty">You have not requested any gifts yet.</div>';return;}
+      if(!staff){byId("giftMineList").innerHTML=giftData.mine.length?giftData.mine.map(r=>giftCard(r,false,(r.status==="pending_supervisor"||r.status==="pending_admin")?`<div class="admin-actions"><button type="button" class="action-btn secondary" data-gift-cancel="${escapeHtml(r.id)}">Cancel request</button></div>`:"")).join(""):emptyAction("You have not requested any gifts yet.","Request a gift","sub:gifts/request/giftLocation");return;}
       const admin=currentProfile.role==="platform_admin";
       byId("giftReviewList").innerHTML=giftData.review.length?giftData.review.map(r=>giftCard(r,true,`<div class="admin-actions"><button type="button" class="action-btn" data-gift-approve="${escapeHtml(r.id)}">${admin?"Approve":"Approve and send to administrator"}</button><button type="button" class="action-btn danger" data-gift-reject="${escapeHtml(r.id)}">Reject</button></div>`)).join(""):'<div class="admin-empty">Nothing is waiting for your decision.</div>';
       const f=byId("giftAllFilter").value,rows=giftData.all.filter(r=>f==="all"||(f==="pending"&&r.status.startsWith("pending"))||r.status===f);
@@ -2822,7 +2826,7 @@
     Object.assign(I18N_AR,{"recent":"الأخيرة","all doctors":"كل الأطباء","add a visit":"إضافة زيارة","restored your unsaved draft.":"تمت استعادة مسودتك غير المحفوظة.","cycle progress":"تقدّم الدورة"});
     Object.assign(I18N_AR,{"today's plan":"خطة اليوم","open today's report":"افتح تقرير اليوم","add your visits":"أضف زياراتك","submit the daily report":"أرسل التقرير اليومي","no open tasks":"لا توجد مهام مفتوحة","open":"فتح","add visit":"إضافة زيارة","go":"انتقال","view":"عرض","you will be signed out in 2 minutes because of inactivity.":"سيتم تسجيل خروجك خلال دقيقتين بسبب عدم النشاط.","stay signed in":"ابقَ مسجلاً"});
     I18N_RX.push([/^Add visits \((\d+) so far\)$/,"أضف زيارات ($1 حتى الآن)"],[/^Open tasks \((\d+)\)$/,"مهام مفتوحة ($1)"]);
-    Object.assign(I18N_AR,{"show more":"عرض المزيد","clear search":"مسح البحث","export csv":"تصدير CSV","there is nothing to export.":"لا يوجد ما يمكن تصديره.","discard this saved visit?":"تجاهل هذه الزيارة المحفوظة؟","it has not been sent to the server.":"لم تُرسل إلى الخادم بعد.","discard":"تجاهل","change account status?":"تغيير حالة الحساب؟","change status":"تغيير الحالة","optional reason":"سبب اختياري","optional review note":"ملاحظة مراجعة اختيارية","the member will be notified.":"سيتم إشعار العضو.","revoke this authority?":"إلغاء هذه الصلاحية؟","the supervisor loses it immediately.":"يفقدها المشرف فوراً.","approve this doctor?":"الموافقة على هذا الطبيب؟","reject this doctor submission?":"رفض طلب هذا الطبيب؟","submit this daily report?":"إرسال التقرير اليومي؟","deactivate this team?":"تعطيل هذا الفريق؟","activate this team?":"تفعيل هذا الفريق؟","remove this supervisor from the team?":"إزالة هذا المشرف من الفريق؟","reject this registration?":"رفض هذا التسجيل؟","approve this request?":"الموافقة على هذا الطلب؟","reject this request?":"رفض هذا الطلب؟","approve this day off?":"الموافقة على يوم الإجازة هذا؟","reject this day off?":"رفض يوم الإجازة هذا؟","remove your profile photo?":"إزالة صورة ملفك الشخصي؟"});
+    Object.assign(I18N_AR,{"show more":"عرض المزيد","request a gift":"طلب هدية","create a task":"إنشاء مهمة","person or record":"شخص أو سجل","name, email or record id":"الاسم أو البريد أو معرّف السجل","that record is no longer in your list.":"هذا السجل لم يعد في قائمتك.","clear search":"مسح البحث","export csv":"تصدير CSV","there is nothing to export.":"لا يوجد ما يمكن تصديره.","discard this saved visit?":"تجاهل هذه الزيارة المحفوظة؟","it has not been sent to the server.":"لم تُرسل إلى الخادم بعد.","discard":"تجاهل","change account status?":"تغيير حالة الحساب؟","change status":"تغيير الحالة","optional reason":"سبب اختياري","optional review note":"ملاحظة مراجعة اختيارية","the member will be notified.":"سيتم إشعار العضو.","revoke this authority?":"إلغاء هذه الصلاحية؟","the supervisor loses it immediately.":"يفقدها المشرف فوراً.","approve this doctor?":"الموافقة على هذا الطبيب؟","reject this doctor submission?":"رفض طلب هذا الطبيب؟","submit this daily report?":"إرسال التقرير اليومي؟","deactivate this team?":"تعطيل هذا الفريق؟","activate this team?":"تفعيل هذا الفريق؟","remove this supervisor from the team?":"إزالة هذا المشرف من الفريق؟","reject this registration?":"رفض هذا التسجيل؟","approve this request?":"الموافقة على هذا الطلب؟","reject this request?":"رفض هذا الطلب؟","approve this day off?":"الموافقة على يوم الإجازة هذا؟","reject this day off?":"رفض يوم الإجازة هذا؟","remove your profile photo?":"إزالة صورة ملفك الشخصي؟"});
     I18N_RX.push([/^Showing (\d+) of (\d+)$/,"عرض $1 من $2"]);
     const AR_MAP={};Object.keys(I18N_AR).forEach(k=>AR_MAP[k.toLowerCase()]=I18N_AR[k]);
     const i18nOrig=new WeakMap();
@@ -3043,10 +3047,18 @@
 
     let auditPage=0,auditTotal=0;const AUDIT_SIZE=50,auditTables=new Set();
     function showAuditMessage(message,type="success"){toast(message,type);}
+    let auditWhoIds=null;const UUID_RX=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,NO_MATCH_ID="00000000-0000-0000-0000-000000000000";
+    async function resolveAuditWho(){
+      const v=(byId("auditWho")?.value||"").trim();if(!v){auditWhoIds=null;return;}
+      if(UUID_RX.test(v)){auditWhoIds=[v.toLowerCase()];return;}
+      const safe=v.replace(/[%_,()*\\]/g,"").slice(0,60);if(!safe){auditWhoIds=[NO_MATCH_ID];return;}
+      const {data,error}=await supabaseClient.from("profiles").select("id").or(`full_name.ilike.%${safe}%,email.ilike.%${safe}%`).limit(25);
+      if(error)throw error;auditWhoIds=(data||[]).map(p=>p.id);if(!auditWhoIds.length)auditWhoIds=[NO_MATCH_ID];
+    }
     function auditFilters(q){
       const f=byId("auditFrom").value,t=byId("auditTo").value,act=byId("auditAction").value.trim(),tbl=byId("auditTable").value.trim();
       if(f)q=q.gte("created_at",`${f}T00:00:00+03:00`);if(t)q=q.lte("created_at",`${t}T23:59:59.999+03:00`);
-      if(act)q=q.ilike("action",`%${act.replace(/[%_]/g,"")}%`);if(tbl)q=q.eq("table_name",tbl);return q;
+      if(act)q=q.ilike("action",`%${act.replace(/[%_]/g,"")}%`);if(tbl)q=q.eq("table_name",tbl);if(auditWhoIds){const l=auditWhoIds.join(",");q=q.or(`actor_id.in.(${l}),record_id.in.(${l})`);}return q;
     }
     const auditCols="id,actor_id,action,table_name,record_id,reason,old_values,new_values,created_at";
     const fmtAuditVal=v=>{if(v===null||v===undefined)return "—";const s=typeof v==="object"?JSON.stringify(v):String(v);return s.length>70?s.slice(0,70)+"…":s;};
@@ -3063,6 +3075,7 @@
     async function loadAuditLog(page=0){
       if(currentProfile?.role!=="platform_admin")return;auditPage=Math.max(0,page);
       byId("auditTableWrap").innerHTML='<div class="skel" role="status"><span class="sr-only">Loading audit log…</span><i></i><i></i><i></i></div>';
+      await resolveAuditWho();
       const {data,error,count}=await auditFilters(supabaseClient.from("audit_logs").select(auditCols,{count:"exact"}).order("created_at",{ascending:false}).order("id",{ascending:false})).range(auditPage*AUDIT_SIZE,auditPage*AUDIT_SIZE+AUDIT_SIZE-1);
       if(error)throw error;const rows=data||[];auditTotal=count??rows.length;const names=await auditActorNames(rows);
       rows.forEach(r=>auditTables.add(r.table_name));byId("auditTableList").innerHTML=[...auditTables].sort().map(t=>`<option value="${escapeHtml(t)}">`).join("");
@@ -3075,6 +3088,7 @@
       const btn=byId("auditExportButton");setButtonBusy(btn,true,"Preparing…");
       try{
         if(!window.XLSX)throw new Error("The spreadsheet library did not load. Check your connection and try again.");
+        await resolveAuditWho();
         const rows=(await fetchAllStage8Rows(()=>auditFilters(supabaseClient.from("audit_logs").select(auditCols).order("created_at",{ascending:false}).order("id",{ascending:false})))).slice(0,20000);
         const names=await auditActorNames(rows);
         const ws=XLSX.utils.aoa_to_sheet([["Time","Who","Action","Table","Record","Reason","Old values","New values"],...rows.map(r=>[auditTime(r.created_at),names.get(r.actor_id)||(r.actor_id?"Unknown user":"System"),r.action||"",r.table_name||"",r.record_id||"",r.reason||"",r.old_values?JSON.stringify(r.old_values):"",r.new_values?JSON.stringify(r.new_values):""])]);
@@ -3100,6 +3114,7 @@
       const [kind,arg]=go.dataset.go.split(":");
       if(kind==="clear"){const el=byId(arg);if(el){el.value="";el.dispatchEvent(new Event("input",{bubbles:true}));el.focus();}}
       else if(kind==="focus"){const el=byId(arg);if(el){el.scrollIntoView({block:"center"});el.focus();}}
+      else if(kind==="sub"){const [pg,key,field]=arg.split("/");subState[pg]=key;showSub(pg,key);const el=field&&byId(field);if(el){el.scrollIntoView({block:"center"});el.focus();}}
       else if(kind==="page"){document.querySelector(`#navigation [data-page="${arg}"]`)?.click();}
     });
     const FILTER_IDS=["notificationFilter","taskMineFilter","giftAllFilter","auditAction","auditTable"];
@@ -3146,6 +3161,20 @@
         host.previousElementSibling.addEventListener("click",e=>{const b=e.target.closest("[data-export]");if(b)exportTable(cfg,b.dataset.export);});});
     }
     setupExportBars();
+    // Find the record a notification points to, scroll to it and highlight it.
+    function findRecordElement(id){
+      const root=document.querySelector("main")||document.body;
+      for(const el of root.querySelectorAll("*")){
+        if(el.closest(".hidden,.subhide"))continue;
+        for(const a of el.attributes){if(a.value===id&&a.name.startsWith("data-")&&!a.name.includes("notification"))return el;}
+      }
+      return null;
+    }
+    function focusRecord(id,tries=16){
+      const el=findRecordElement(id);
+      if(el){const card=el.closest("article,tr,li,.task-card,.stage8-notice,.admin-card,.card")||el;card.classList.add("flashrec");card.setAttribute("tabindex","-1");card.scrollIntoView({block:"center",behavior:"smooth"});card.focus({preventScroll:true});setTimeout(()=>card.classList.remove("flashrec"),2600);return;}
+      if(tries>0)setTimeout(()=>focusRecord(id,tries-1),250);else toast("That record is no longer in your list.","info");
+    }
 
     async function restoreSession() {
       try { const note = sessionStorage.getItem("medfield_signin_message"); if (note) { sessionStorage.removeItem("medfield_signin_message"); showError(note); } } catch (_) {}
