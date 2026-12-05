@@ -40,6 +40,12 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('notifications: stamp is a plain sortable date and time',/^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}$/.test(fmtStamp('2026-12-05T07:03:00Z'))&&fmtStamp('nope')==='');
  ok('Arabic: every notification type label is translated',Object.values(NOTIF_LABELS).concat(['Update']).every(x=>trAr(x)&&trAr(x)!==x));
  ok('skip link no longer parks off the left edge (RTL scroll bug)',!document.documentElement.innerHTML.includes('left:-999px'));
+ // supervisors and admins open Inventory on Office stock, not the empty personal tab
+ delete subState.inventory;currentProfile={id:'s1',role:'supervisor',status:'active'};
+ ok('inventory: supervisor lands on Office stock',(applySub('inventory'),subState.inventory==='stock'));
+ delete subState.inventory;currentProfile={id:'m1',role:'member',status:'active'};
+ ok('inventory: member still lands on My samples',(applySub('inventory'),subState.inventory==='mine'));
+ delete subState.inventory;currentProfile={id:'a1',role:'platform_admin',status:'active'};
  // audit search
  const log=[];const chain=(tbl,res)=>{const q={};['select','order','gte','lte','ilike','eq','in','limit'].forEach(m=>q[m]=(...a)=>{log.push([tbl,m,...a]);return q;});q.or=(...a)=>{log.push([tbl,'or',...a]);return q;};q.range=async()=>({data:[],error:null,count:0});q.then=r=>r({data:res,error:null});return q;};
  let found=[{id:'aaaaaaaa-0000-4000-8000-000000000001'}];supabaseClient={from:tbl=>chain(tbl,tbl==='profiles'?found:[])};

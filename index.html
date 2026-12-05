@@ -82,7 +82,7 @@
       .shell.nav-open aside{transform:none;visibility:visible;transition:transform .2s ease}
       aside nav{display:grid;overflow:visible}aside .navitem{padding:12px}aside .navitem .ico{display:inline-block}aside .brand small,aside .navlabel,aside .sidefoot{display:block}
       .shell.nav-open .navscrim{display:block;position:fixed;inset:0;background:rgba(10,20,32,.5);z-index:55}
-      .topbar{gap:8px}
+      .topbar{gap:8px}.topbar .topright button,.topbar button{white-space:nowrap;flex-shrink:0}.topbar .topleft{min-width:0;flex:1 1 auto}.topbar .crumb{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     }
     @media(max-width:680px){
       input,select,textarea{font-size:16px}
@@ -2543,6 +2543,7 @@
       const cfg=SUBNAV[page];if(!cfg)return null;
       const root=byId(cfg.page);
       let key=subState[page];
+      if(!key&&page==="inventory"&&currentProfile&&currentProfile.role!=="member"&&subAvailable(page,"stock"))key="stock";
       if(!key||!subAvailable(page,key))key=(cfg.subs.find(([k])=>subAvailable(page,k))||[null])[0];
       subState[page]=key;
       root.classList.add("page-sub");
