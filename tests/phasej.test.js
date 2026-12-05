@@ -51,6 +51,28 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('push key converts to 65 bytes',b64ToBytes(VAPID_PUBLIC).length===65);
  ok('push unsupported in plain test browser',pushSupported()===false);
  ok('Arabic: channel strings',['Notification channels','Link Telegram','Turn on alerts','Telegram is linked.'].every(x=>trAr(x)&&trAr(x)!==x));
+ let mfaCalls=[];
+ supabaseClient={auth:{signOut:async()=>{mfaCalls.push('signout');},mfa:{
+  getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:'aal1',nextLevel:'aal2'},error:null}),
+  listFactors:async()=>({data:{totp:[{id:'f1',status:'verified'}],all:[{id:'f1',status:'verified'}]},error:null}),
+  challenge:async()=>({data:{id:'c1'},error:null}),
+  verify:async o=>{mfaCalls.push('verify:'+o.code);return o.code==='123456'?{data:{},error:null}:{data:null,error:{message:'bad'}};}}}};
+ await mfaGate({role:'member'});
+ ok('two-step: members are never asked for a code',mfaCalls.length===0&&!document.querySelector('dialog'));
+ const gate=mfaGate({role:'supervisor'});await wait(40);
+ const mdlg=document.querySelector('dialog');ok('two-step: supervisor with aal1 gets the code dialog',!!mdlg&&!!mdlg.querySelector('#mfaCode'));
+ mdlg.querySelector('#mfaCode').value='000000';mdlg.querySelector('form').dispatchEvent(new window.Event('submit',{cancelable:true}));await wait(40);
+ ok('two-step: wrong code keeps the dialog open with a message',!!document.querySelector('dialog')&&document.querySelector('#mfaErr').textContent.length>0);
+ document.querySelector('#mfaCode').value='12 34 56';document.querySelector('dialog form').dispatchEvent(new window.Event('submit',{cancelable:true}));await gate;
+ ok('two-step: correct code lets the person in',mfaCalls.includes('verify:123456')&&!document.querySelector('dialog'));
+ supabaseClient.auth.mfa.getAuthenticatorAssuranceLevel=async()=>({data:{currentLevel:'aal2',nextLevel:'aal2'},error:null});mfaCalls=[];
+ await mfaGate({role:'platform_admin'});ok('two-step: already verified session is not asked again',!document.querySelector('dialog')&&mfaCalls.length===0);
+ supabaseClient.auth.mfa.getAuthenticatorAssuranceLevel=async()=>({data:{currentLevel:'aal1',nextLevel:'aal1'},error:null});
+ await mfaGate({role:'platform_admin'});ok('two-step: no factor means no prompt',!document.querySelector('dialog'));
+ const g2=(supabaseClient.auth.mfa.getAuthenticatorAssuranceLevel=async()=>({data:{currentLevel:'aal1',nextLevel:'aal2'},error:null}),mfaGate({role:'supervisor'}));await wait(40);
+ document.querySelector('dialog [data-cancel]').click();let cancelled=false;try{await g2;}catch(e){cancelled=/cancelled/.test(e.message);}
+ ok('two-step: cancelling signs out and stops sign-in',cancelled&&mfaCalls.includes('signout'));
+ ok('two-step panel present; Arabic strings',!!byId('mfaPanel')&&['Two-step sign-in','Verify','Turn on'].every(x=>trAr(x)&&trAr(x)!==x));
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
