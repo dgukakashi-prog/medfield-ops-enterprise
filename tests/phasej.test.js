@@ -15,14 +15,47 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('registration hint: separate text for supervisors',!!byId('regSupHint')&&!!byId('regAdminHint'));
  currentProfile={id:'s1',role:'supervisor',status:'active'};
  renderTeamToday({target:12,members:[
-  {member_id:'a',name:'Amal',team:'Team 1',report_status:'submitted',doctors:12,pharmacies:1,day_off:false,reminded:false},
-  {member_id:'b',name:'Bassam',team:'Team 1',report_status:'open',doctors:3,pharmacies:0,day_off:false,reminded:true},
-  {member_id:'c',name:'Carla',team:'Team 1',report_status:null,doctors:0,pharmacies:0,day_off:false,reminded:false},
-  {member_id:'d',name:'Dana',team:'Team 1',report_status:null,doctors:0,pharmacies:0,day_off:true,reminded:false}]});
+  {member_id:'a',name:'Amal',team:'Team 1',state:'submitted',doctors:12,pharmacies:1,reminded:false},
+  {member_id:'b',name:'Bassam',team:'Team 1',state:'in_field',in_field_at:'2026-12-05T07:00:00Z',doctors:3,pharmacies:0,reminded:false},
+  {member_id:'c',name:'Carla',team:'Team 1',state:'not_started',doctors:0,pharmacies:0,reminded:false},
+  {member_id:'d',name:'Dana',team:'Team 1',state:'day_off',doctors:0,pharmacies:0,reminded:false},
+  {member_id:'e',name:'Eli',team:'Team 1',state:'report_pending',finished_at:'2026-12-05T10:00:00Z',doctors:12,pharmacies:0,reminded:true},
+  {member_id:'f',name:'Fay',team:'Team 1',state:'preparing',preparing_at:'2026-12-05T06:00:00Z',doctors:0,pharmacies:0,reminded:false}]});
  const rowsT=[...byId('teamTodayList').querySelectorAll('tbody tr')].map(r=>r.dataset.record);
- ok('team today: not started first, then in progress, submitted, day off',rowsT.join('')==='cbad');
- ok('team today: summary counts submitted among active members',byId('teamTodaySummary').textContent==='1 of 3 submitted · 1 on leave');
- ok('team today: remind button only for members who still owe a report',byId('teamTodayList').querySelectorAll('[data-remind-member]').length===2&&!byId('teamTodayList').querySelector('tr[data-record="a"] button')&&!byId('teamTodayList').querySelector('tr[data-record="d"] button'));
+ ok('team today: report pending first, then not started, preparing, in the field, submitted, day off',rowsT.join('')==='ecfbad');
+ ok('team today: summary counts submitted among active members',byId('teamTodaySummary').textContent==='1 of 5 submitted · 1 on leave');
+ ok('team today: status chips count each stage',byId('teamTodayChips').textContent.includes('Report pending')&&byId('teamTodayChips').querySelectorAll('.status-tag').length===5);
+ ok('team today: remind button only for report pending and not started',byId('teamTodayList').querySelectorAll('[data-remind-member]').length===2&&!byId('teamTodayList').querySelector('tr[data-record="b"] button')&&!byId('teamTodayList').querySelector('tr[data-record="d"] button')&&!byId('teamTodayList').querySelector('tr[data-record="f"] button'));
+ renderTeamToday({target:12,holiday_name:'Eid',members:[{member_id:'a',name:'Amal',state:'holiday',doctors:0,pharmacies:0}]});
+ ok('team today: holiday banner replaces the counts and the row shows National holiday',byId('teamTodaySummary').textContent.includes('Eid')&&byId('teamTodayList').textContent.includes('National holiday')&&!byId('teamTodayList').querySelector('button'));
+ renderTeamToday({target:12,is_friday:true,members:[{member_id:'a',name:'Amal',state:'friday',doctors:0,pharmacies:0}]});
+ ok('team today: Friday banner',byId('teamTodaySummary').textContent.includes('Friday'));
+ renderMyDay({block:null,status:'in_field',preparing_at:'2026-12-05T06:00:00Z',in_field_at:'2026-12-05T07:00:00Z',submitted:false});
+ let dsb=[...byId('myDaySteps').querySelectorAll('button')];
+ ok('my day: current step highlighted, earlier step done, later step open',dsb[1].classList.contains('is-current')&&dsb[0].classList.contains('is-done')&&!dsb[2].classList.contains('is-done')&&dsb.every(b=>!b.disabled));
+ renderMyDay({block:null,status:'finished',finished_at:'2026-12-05T10:00:00Z',submitted:false});
+ ok('my day: finished shows the report pending prompt and report button',byId('myDayHint').textContent.startsWith('Report pending')&&!byId('myDayAction').classList.contains('hidden'));
+ renderMyDay({block:null,status:'finished',submitted:true});
+ ok('my day: submitted report locks the steps',[...byId('myDaySteps').querySelectorAll('button')].every(b=>b.disabled&&b.classList.contains('is-done'))&&byId('myDayAction').classList.contains('hidden'));
+ renderMyDay({block:'holiday',holiday_name:'Eid',status:null,submitted:false});
+ ok('my day: holiday hides the steps and names the holiday',byId('myDaySteps').classList.contains('hidden')&&byId('myDayHoliday').textContent==='Eid');
+ renderMyDay({block:'friday'});ok('my day: Friday needs nothing',byId('myDaySteps').classList.contains('hidden')&&byId('myDayHint').textContent.includes('Friday'));
+ renderMyDay({block:'day_off'});ok('my day: day off needs nothing',byId('myDaySteps').classList.contains('hidden')&&byId('myDayHint').textContent.includes('day off'));
+ let setArgs=null;supabaseClient={rpc:async(n,a)=>{if(n==='member_set_field_status'){setArgs=a;return {data:{block:null,status:a.p_status,submitted:false},error:null};}return {data:null,error:null};}};
+ renderMyDay({block:null,status:null,submitted:false});
+ byId('myDaySteps').querySelector('[data-field-status="preparing"]').click();await wait(40);
+ ok('my day: tapping a step saves it on the server and updates the card',setArgs&&setArgs.p_status==='preparing'&&byId('myDaySteps').querySelector('[data-field-status="preparing"]').classList.contains('is-current'));
+ currentProfile={id:'s1',role:'supervisor',status:'active'};await loadMyDay();
+ ok('my day: hidden for supervisors',byId('myDayCard').classList.contains('hidden'));
+ currentProfile={id:'a1',role:'platform_admin',status:'active'};holidayRows=[{id:'h1',name:'Eid',start_date:'2026-12-05',end_date:'2026-12-07'}];renderHolidays();
+ ok('holidays: admin sees the form and a Delete button with the day count',!byId('holidayForm').classList.contains('hidden')&&!!byId('holidayList').querySelector('[data-delete-holiday]')&&byId('holidayList').textContent.includes('3'));
+ currentProfile={id:'s1',role:'supervisor',status:'active'};renderHolidays();
+ ok('holidays: supervisors can read but not change',byId('holidayForm').classList.contains('hidden')&&!byId('holidayList').querySelector('button'));
+ ok('holidays: listed in the schedule sub-navigation',SUBNAV.schedule.subs.some(x=>x[0]==='holidays'));
+ ok('notification labels for the new events',notifTypeLabel('field_status')==='Field status'&&notifTypeLabel('national_holiday')==='National holiday');
+ ok('Arabic: my day and holiday strings',["Preparing","In the field","Finished","Report pending","National holiday","National holidays","Add national holiday","Report submitted. Your day is complete."].every(x=>trAr(x)&&trAr(x)!==x));
+ currentProfile={id:'s1',role:'supervisor',status:'active'};
+ renderTeamToday({target:12,members:[{member_id:'b',name:'Bassam',state:'in_field',doctors:3,pharmacies:0}]});
  ok('team today: progress against the 12 target',byId('teamTodayList').textContent.includes('3 / 12'));
  let remindArgs=null,rpcCalls=[];
  supabaseClient={rpc:async(n,a)=>{rpcCalls.push(n);if(n==='remind_member_report'){remindArgs=a;return {data:{sent:true},error:null};}if(n==='team_today_status')return {data:{target:12,members:[]},error:null};return {data:null,error:null};}};
