@@ -30,6 +30,11 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  byId('notificationsList').innerHTML='<button data-open-notification="n1">open</button>';byId('notificationsList').querySelector('button').click();await wait(60);
  ok('notification: opens the module and highlights the record',navClicks===1&&byId('a1').classList.contains('flashrec'));
  currentProfile={id:'a1',role:'platform_admin',status:'active'};
+ // cards carry their record id (live bug: approved gifts had no button, so no id)
+ currentProfile={id:'m1',role:'member',status:'active'};giftData.loaded=true;giftData.mine=[{id:'gift-77',status:'approved',doctor:{full_name:'D'},location:{name:'L'},created_at:new Date().toISOString(),estimated_price:5,purchaser:'member',description:'x'}];
+ renderGiftsSection();
+ ok('deep link: an approved gift card (no buttons) is findable by its id',!!document.querySelector('[data-record="gift-77"]'));
+ currentProfile={id:'a1',role:'platform_admin',status:'active'};
  // audit search
  const log=[];const chain=(tbl,res)=>{const q={};['select','order','gte','lte','ilike','eq','in','limit'].forEach(m=>q[m]=(...a)=>{log.push([tbl,m,...a]);return q;});q.or=(...a)=>{log.push([tbl,'or',...a]);return q;};q.range=async()=>({data:[],error:null,count:0});q.then=r=>r({data:res,error:null});return q;};
  let found=[{id:'aaaaaaaa-0000-4000-8000-000000000001'}];supabaseClient={from:tbl=>chain(tbl,tbl==='profiles'?found:[])};
