@@ -184,6 +184,7 @@
           <div class="section"><div class="sectionhead"><h2>Getting started</h2></div><div class="panel"><div class="notice"><div class="noticeicon">✓</div><div><strong>Your secure sign-in is working</strong><p>Your Medfield workspace is connected. Use the navigation to manage field activity, team schedules, approvals, inventory and performance.</p></div></div></div></div>
           <div class="section hidden" id="dashMeetingSection"><div class="sectionhead"><h2>Next team meeting</h2></div><div id="dashMeeting"></div></div>
           <div class="section hidden" id="dashPersonSection"><div class="sectionhead"><h2>My team</h2></div><div id="dashPerson" class="stage8-grid"></div></div>
+          <div class="section hidden" id="teamTodaySection"><div class="sectionhead"><h2>Today's team</h2><button class="action-btn secondary" id="teamTodayRefresh" type="button">Refresh</button></div><p class="hint" id="teamTodaySummary">Loading…</p><div id="teamTodayList" class="admin-table-wrap"></div></div>
           <div class="section"><div class="sectionhead"><h2>Live operations</h2><button class="action-btn secondary" id="refreshDashboardButton" type="button">Refresh dashboard</button></div>
             <div class="doctor-form" style="margin-bottom:12px"><div id="dashPeriod"></div></div>
             <div class="stage8-grid">
@@ -639,7 +640,7 @@
         </div>
         <div id="coverageManagementPage" class="hidden">
           <div class="stage8-panel" style="margin-bottom:16px"><h2>Period</h2>
-            <div class="doctor-form"><div id="cvTeamField" class="hidden"><label for="cvTeam">Team</label><select id="cvTeam"></select></div><div id="cvMemberField" class="hidden"><label for="cvMember">Member</label><select id="cvMember"></select></div><div id="coveragePeriod"></div><div><label for="cvShow">Doctors</label><select id="cvShow"><option value="missed">Not visited</option><option value="visited">Visited</option><option value="all">All doctors</option></select></div></div>
+            <div class="doctor-form"><div id="cvTeamField" class="hidden"><label for="cvTeam">Team</label><select id="cvTeam"></select></div><div id="cvMemberField" class="hidden"><label for="cvMember">Member</label><select id="cvMember"></select></div><div id="coveragePeriod"></div><div><label for="cvShow">Doctors</label><select id="cvShow"><option value="missed">Not visited</option><option value="visited">Visited</option><option value="all">All doctors</option></select></div><div><label for="cvSort">Order</label><select id="cvSort"><option value="priority">Priority (A+ first, longest unvisited)</option><option value="name">Name</option></select></div></div>
           </div>
           <div class="stage8-panel section"><h2>Doctor coverage</h2><p class="hint">Active doctors in your locations, and whether they were visited in the chosen period.</p><div id="cvResults"><div class="skel" role="status"><span class="sr-only">Loading…</span><i></i><i></i><i></i></div></div></div>
           <div class="admin-actions"><button id="cvRefreshButton" class="action-btn secondary" type="button">Refresh coverage</button><button id="cvCsvButton" class="action-btn secondary" type="button">Download CSV</button></div>
@@ -660,7 +661,7 @@
             </form>
           </section>
           <section class="stage8-panel section">
-            <div class="admin-toolbar"><div><h2>Member registration requests</h2><p class="hint" style="margin:4px 0 0">Administrators approve or reject supervisor submissions. For approval, first create the matching Auth user in Supabase Authentication and enter its UUID.</p></div><button id="refreshApprovalsButton" class="action-btn secondary" type="button">Refresh</button></div>
+            <div class="admin-toolbar"><div><h2>Member registration requests</h2><p class="hint" style="margin:4px 0 0"><span id="regAdminHint">Administrators approve or reject supervisor submissions. For approval, first create the matching Auth user in Supabase Authentication and enter its UUID.</span><span id="regSupHint" class="hidden">Your submissions are reviewed by the administrator, who activates the account.</span></p></div><button id="refreshApprovalsButton" class="action-btn secondary" type="button">Refresh</button></div>
             <div id="registrationRequestsTable" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading registration requests…</span><i></i><i></i><i></i></div></div>
           </section>
           <section class="stage8-panel section">
@@ -1503,7 +1504,7 @@
       const matchedProducts=inventoryData.products.filter(p=>p.name.toLowerCase().includes(q));const rows=limitRows("catalogue",matchedProducts,q,renderInventoryData).map(p=>{
         if(isMember)return `<tr><td><strong>${escapeHtml(p.name)}</strong></td></tr>`;
         const c=centralMap.get(p.id);const qty=c?Number(c.quantity):0;const min=c?Number(c.minimum_quantity):0;
-        const stock=`${qty.toLocaleString()}${qty<=min?` <span class="status-tag pending">Low stock</span>`:""}`;
+        const stock=`${qty.toLocaleString()}${isLowStock(qty,min)?` <span class="status-tag pending">Low stock</span>`:""}`;
         const minimum=isAdmin?`<input type="number" min="0" step="1" value="${min}" data-minimum-value="${escapeHtml(p.id)}" style="width:80px;padding:6px;border:1px solid var(--bd);border-radius:6px"> <button class="action-btn secondary" data-save-minimum="${escapeHtml(p.id)}">Save</button>`:"—";
         return `<tr><td><strong>${escapeHtml(p.name)}</strong></td><td>${stock}</td><td>${minimum}</td></tr>`;
       }).join("");
@@ -1746,7 +1747,7 @@
       try{const product=byId("visitSampleProduct").value,qty=Number(byId("visitSampleQuantity").value);if(product&&(!Number.isInteger(qty)||qty<=0))throw new Error("Enter a valid positive sample quantity.");if(!product&&byId("visitSampleQuantity").value)throw new Error("Select a sample product or clear the quantity.");
         {const av=product?sampleAvailable(product):null;if(av!==null&&qty>av)throw new Error(`Only ${av} available in your inventory for this sample.`);}
         const {error}=await supabaseClient.rpc("member_add_visit",{p_client_id:(window.__visitCid=crypto.randomUUID()),p_daily_report_id:visitData.report.id,p_visit_type:byId("visitType").value,p_doctor_id:byId("visitType").value==="doctor"?byId("visitDoctor").value:null,p_doctor_name:null,p_specialty:byId("visitType").value==="doctor"?(byId("visitSpecialty").value.trim()||null):null,p_pharmacy_name:byId("visitType").value==="pharmacy"?byId("visitPharmacy").value.trim():null,p_location_id:byId("visitType").value==="doctor"?(byId("visitLocation").value||null):null,p_notes:byId("visitNotes").value.trim()||null,p_samples:product?[{product_id:product,quantity:qty}]:[]});if(error)throw error;
-        byId("visitEntryForm").reset();byId("visitType").dispatchEvent(new Event("change"));await openOrLoadVisitReport(false);await applyMemberStock();showVisitsMessage("Visit saved. Any distributed samples were deducted from your inventory.");
+        byId("visitEntryForm").reset();byId("visitType").dispatchEvent(new Event("change"));await openOrLoadVisitReport(false);await applyMemberStock();loadMemberWeeklyTarget();showVisitsMessage("Visit saved. Any distributed samples were deducted from your inventory.");
       }catch(err){if(isNetworkError(err)){const has=byId("visitType").value==="doctor"?byId("visitDoctor").value:byId("visitPharmacy").value.trim();if(has)queueVisitFromForm(window.__visitCid);else showVisitsMessage("Connection lost while refreshing. Your visit was saved; reload the report when online.","warning");}else showVisitsMessage(err.message,"error");}finally{setButtonBusy(button,false);}
     });
     byId("submitVisitReportButton").addEventListener("click",async()=>{if(!visitData.report)return;const button=byId("submitVisitReportButton");if(!await askConfirm("Submit this daily report?","You will not be able to add more visits after submission.","Submit"))return;setButtonBusy(button,true,"Submitting…");try{const {data,error}=await supabaseClient.rpc("member_submit_daily_report",{p_daily_report_id:visitData.report.id});if(error)throw error;await openOrLoadVisitReport(false);const alerts=data?.alerts||[];showVisitsMessage(alerts.length?`Report submitted. Supervisor alert: ${alerts.join("; ")}`:"Daily report submitted successfully.",alerts.length?"warning":"success");}catch(err){showVisitsMessage(err.message,"error");}finally{setButtonBusy(button,false);}});
@@ -1789,7 +1790,7 @@
       document.body.appendChild(dlg);
       dlg.addEventListener("close",()=>{const f=dlg.querySelector("form");const ok=dlg.returnValue==="ok";const out=ok?{doctorId:f.elements.doc?.value||null,specialty:f.elements.sp?.value.trim()||null,pharmacy:f.elements.ph?.value.trim()||null,locationId:f.elements.loc.value||null,notes:f.elements.nt.value.trim()||null}:null;dlg.remove();resolve(out);});
       dlg.showModal();});}
-    byId("dailyVisitRows").addEventListener("click",async e=>{const b=e.target.closest("[data-correct-visit]");if(!b)return;const v=visitData.visits.find(x=>x.id===b.dataset.correctVisit);if(!v)return;const r=await visitCorrectionDialog(v);if(!r)return;setButtonBusy(b,true,"Saving…");try{const {error}=await supabaseClient.rpc("member_correct_visit",{p_visit_id:v.id,p_doctor_id:v.visit_type==="doctor"?r.doctorId:null,p_doctor_name:null,p_specialty:r.specialty,p_pharmacy_name:v.visit_type==="pharmacy"?r.pharmacy:null,p_location_id:r.locationId,p_notes:r.notes});if(error)throw error;await openOrLoadVisitReport(false);showVisitsMessage("Visit corrected within the 10-minute window. Sample quantities are unchanged.");}catch(err){showVisitsMessage(err.message,"error");}finally{setButtonBusy(b,false);}});
+    byId("dailyVisitRows").addEventListener("click",async e=>{const b=e.target.closest("[data-correct-visit]");if(!b)return;const v=visitData.visits.find(x=>x.id===b.dataset.correctVisit);if(!v)return;const r=await visitCorrectionDialog(v);if(!r)return;setButtonBusy(b,true,"Saving…");try{const {error}=await supabaseClient.rpc("member_correct_visit",{p_visit_id:v.id,p_doctor_id:v.visit_type==="doctor"?r.doctorId:null,p_doctor_name:null,p_specialty:r.specialty,p_pharmacy_name:v.visit_type==="pharmacy"?r.pharmacy:null,p_location_id:r.locationId,p_notes:r.notes});if(error)throw error;await openOrLoadVisitReport(false);loadMemberWeeklyTarget();showVisitsMessage("Visit corrected within the 10-minute window. Sample quantities are unchanged.");}catch(err){showVisitsMessage(err.message,"error");}finally{setButtonBusy(b,false);}});
 
     function showDayOffMessage(message,type="success"){toast(message,type);}
     function localTimezone(){return DAMASCUS_TZ;}
@@ -2041,6 +2042,7 @@
     async function loadApprovalsPage(){
       const isSupervisor=currentProfile.role==="supervisor",isAdmin=currentProfile.role==="platform_admin";
       byId("memberRegistrationCard").classList.toggle("hidden",!isSupervisor);
+      byId("regAdminHint")?.classList.toggle("hidden",!isAdmin);byId("regSupHint")?.classList.toggle("hidden",!isSupervisor);
       if(isSupervisor){
         const [allTeams,assignments]=await Promise.all([
           fetchAllStage8Rows(()=>supabaseClient.from("teams").select("id,name,is_active").eq("is_active",true).order("name").order("id")),
@@ -2216,9 +2218,39 @@
         byId("dashPerson").innerHTML=`<div class="stage8-stat"><small>Team</small><strong style="font-size:17px">${e(data.team?.name||"Not assigned")}</strong></div><div class="stage8-stat"><small>Supervisor</small><strong style="font-size:17px">${e(data.supervisor?.name||"—")}</strong>${data.supervisor?.phone?`<span dir="ltr">${e(data.supervisor.phone)}</span>`:""}</div><div class="stage8-stat"><small>Doctors assigned to me</small><strong>${Number(data.doctors_count||0)}</strong><span>${Number(data.locations_count||0)} location(s)</span></div>`;}
       catch(err){byId("dashPerson").innerHTML='<div class="admin-empty">Your team details could not be loaded.</div>';console.warn(err);}
     }
+    function teamTodayState(m){
+      if(m.day_off)return {key:"off",label:"Day off",cls:"",remind:false};
+      if(m.report_status&&m.report_status!=="open")return {key:"done",label:"Submitted",cls:"approved",remind:false};
+      if(Number(m.doctors)+Number(m.pharmacies)>0)return {key:"going",label:"In progress",cls:"pending",remind:true};
+      return {key:"none",label:"Not started",cls:"rejected",remind:true};
+    }
+    function renderTeamToday(data){
+      const list=(data&&data.members)||[],target=Number(data?.target||12);
+      const states=list.map(m=>({m,st:teamTodayState(m)})),active=states.filter(x=>x.st.key!=="off"),done=active.filter(x=>x.st.key==="done").length;
+      byId("teamTodaySummary").textContent=list.length?`${done} of ${active.length} submitted`+(states.length-active.length?` · ${states.length-active.length} on leave`:""):"No members in your scope.";
+      const order={none:0,going:1,done:2,off:3};states.sort((a,b)=>order[a.st.key]-order[b.st.key]||String(a.m.name).localeCompare(String(b.m.name)));
+      byId("teamTodayList").innerHTML=list.length?`<table class="admin-table"><thead><tr><th>Member</th><th>Status</th><th>Doctors</th><th>Pharmacy</th><th>Action</th></tr></thead><tbody>${states.map(({m,st})=>`<tr data-record="${escapeHtml(m.member_id)}"><td><strong>${escapeHtml(m.name||"—")}</strong>${m.team?`<div class="metric-note">${escapeHtml(m.team)}</div>`:""}</td><td><span class="status-tag ${st.cls}">${escapeHtml(st.label)}</span>${m.is_late?' <span class="status-tag pending">Late</span>':""}</td><td>${Number(m.doctors)} / ${target}</td><td>${Number(m.pharmacies)}</td><td>${st.remind?(m.reminded?'<span class="metric-note">Reminded</span> ':"")+`<button class="action-btn secondary" type="button" data-remind-member="${escapeHtml(m.member_id)}">Remind</button>`:"—"}</td></tr>`).join("")}</tbody></table>`:"";
+    }
+    async function loadTeamToday(){
+      const sec=byId("teamTodaySection");if(!sec)return;
+      if(!currentProfile||currentProfile.role==="member"||!supabaseClient){sec.classList.add("hidden");return;}
+      sec.classList.remove("hidden");
+      try{const {data,error}=await supabaseClient.rpc("team_today_status",{});if(error)throw error;renderTeamToday(data);}
+      catch(err){byId("teamTodaySummary").textContent="Could not load today's team.";byId("teamTodayList").innerHTML="";console.warn("team_today_status failed:",err);}
+    }
+    byId("teamTodayRefresh")?.addEventListener("click",()=>loadTeamToday());
+    byId("teamTodayList")?.addEventListener("click",async e=>{
+      const b=e.target.closest("[data-remind-member]");if(!b)return;
+      b.disabled=true;
+      try{const {data,error}=await supabaseClient.rpc("remind_member_report",{p_member_id:b.dataset.remindMember});if(error)throw error;
+        if(data&&data.sent)toast("Reminder sent.","success");else toast(data&&data.reason==="already_submitted"?"This member has already submitted today.":"A reminder was sent less than an hour ago.","info");
+        await loadTeamToday();
+      }catch(err){toast(err.message||"Could not send the reminder.","error");b.disabled=false;}
+    });
     async function loadDashboardData(){
       if(!supabaseClient||!currentProfile)return;
       loadDashboardMeeting();
+      loadTeamToday();
       loadDashPerson();
       loadTodayPlan();
       let period;try{period=readPeriod("dash");}catch(err){toast(err.message,"error");return;}
@@ -2247,7 +2279,7 @@
       }else{
         try{
           const stock=await fetchAllStage8Rows(()=>supabaseClient.from("central_stock").select("product_id,quantity,minimum_quantity").order("product_id",{ascending:true}));
-          byId("dashLowStock").textContent=stock.filter(x=>Number(x.quantity)<=Number(x.minimum_quantity)).length.toLocaleString();
+          const low=stock.filter(x=>isLowStock(Number(x.quantity),Number(x.minimum_quantity))).length,withMin=stock.filter(x=>Number(x.minimum_quantity)>0).length;byId("dashLowStock").textContent=low.toLocaleString();byId("dashLowStockNote").textContent=withMin?"Below their minimum · "+withMin+" products have a minimum":"No minimum stock set yet";
         }catch(_){byId("dashLowStock").textContent="—";}
       }
       try{const [recent,unread]=await Promise.all([
@@ -2690,19 +2722,31 @@
       }catch(err){coverageData=[];box.innerHTML=`<div class="admin-empty">${escapeHtml(err.message)}</div>`;return;}
       renderCoverage();
     }
+    const CLASS_RANK={"A+":0,"A":1,"B":2,"C":3};
+    function classRank(c){const v=String(c||"").trim().toUpperCase();return v in CLASS_RANK?CLASS_RANK[v]:9;}
+    function daysSince(iso,today){if(!iso)return null;const a=Date.parse(iso+"T00:00:00Z"),b=Date.parse((today||todayISO())+"T00:00:00Z");return isNaN(a)||isNaN(b)?null:Math.max(0,Math.round((b-a)/86400000));}
+    function sortCoverageRows(rows,mode,today){
+      const list=rows.slice();
+      if(mode==="name")return list.sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+      return list.sort((a,b)=>{
+        const ra=classRank(a.classification),rb=classRank(b.classification);if(ra!==rb)return ra-rb;
+        const da=daysSince(a.last_any,today),db=daysSince(b.last_any,today),xa=da===null?1e9:da,xb=db===null?1e9:db;if(xa!==xb)return xb-xa;
+        return String(a.name).localeCompare(String(b.name));
+      });
+    }
     function renderCoverage(){
-      const show=byId("cvShow").value,e=escapeHtml;
+      const show=byId("cvShow").value,e=escapeHtml,sortMode=byId("cvSort")?.value||"priority";
       if(!coverageData.length)return;
       byId("cvResults").innerHTML=coverageData.map(({t,d})=>{
-        const rows=(d.rows||[]).filter(r=>show==="all"?true:show==="visited"?Number(r.visits)>0:Number(r.visits)===0),pct=d.total?Math.round(d.covered*100/d.total):0;
+        const rows=(d.rows||[]).filter(r=>show==="all"?true:show==="visited"?Number(r.visits)>0:Number(r.visits)===0),pct=d.total?Math.round(d.covered*100/d.total):0;const sorted=sortCoverageRows(rows,sortMode);
         return `<section style="margin-bottom:22px">${t.label?`<h3 style="margin:0 0 4px">${e(t.label)}</h3>`:""}<p class="hint"><bdi dir="ltr">${e(d.from)}</bdi> → <bdi dir="ltr">${e(d.to)}</bdi></p>
           <div class="stage8-grid"><div class="stage8-stat"><small>Doctors in scope</small><strong>${Number(d.total)}</strong></div><div class="stage8-stat"><small>Visited</small><strong>${Number(d.covered)}</strong><span>${pct}% covered</span></div><div class="stage8-stat"><small>Not visited</small><strong>${Number(d.missed)}</strong></div></div>
           ${d.truncated?'<div class="admin-note">The list is limited to the first 1,500 doctors.</div>':""}
-          <div class="admin-table-wrap" style="margin-top:12px">${rows.length?`<table class="admin-table"><thead><tr><th>Doctor</th><th>Specialty</th><th>Classification</th><th>Location</th><th>Visits in period</th><th>Last visit</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${e(r.name)}</td><td>${e(r.specialty||"—")}</td><td>${e(r.classification||"—")}</td><td>${e(r.locations||"—")}</td><td>${Number(r.visits)}</td><td>${r.last_any?`<bdi dir="ltr">${e(r.last_any)}</bdi>`:"—"}</td></tr>`).join("")}</tbody></table>`:`<div class="admin-empty">${d.total?"No doctors match this filter.":"No doctors are in your scope for this period."}</div>`}</div></section>`;}).join("");
+          <div class="admin-table-wrap" style="margin-top:12px">${rows.length?`<table class="admin-table"><thead><tr><th>Doctor</th><th>Specialty</th><th>Classification</th><th>Location</th><th>Visits in period</th><th>Last visit</th><th>Days since</th></tr></thead><tbody>${sorted.map(r=>`<tr><td>${e(r.name)}</td><td>${e(r.specialty||"—")}</td><td>${e(r.classification||"—")}</td><td>${e(r.locations||"—")}</td><td>${Number(r.visits)}</td><td>${r.last_any?`<bdi dir="ltr">${e(r.last_any)}</bdi>`:"—"}</td><td>${r.last_any?Number(daysSince(r.last_any)):"Never"}</td></tr>`).join("")}</tbody></table>`:`<div class="admin-empty">${d.total?"No doctors match this filter.":"No doctors are in your scope for this period."}</div>`}</div></section>`;}).join("");
     }
     byId("cvTeam").addEventListener("change",()=>{fillScope("cvTeam","cvMember","cvTeamField").then(()=>loadCoverage());});
     byId("cvMember").addEventListener("change",()=>loadCoverage());
-    byId("cvShow").addEventListener("change",renderCoverage);
+    byId("cvShow").addEventListener("change",renderCoverage);byId("cvSort").addEventListener("change",renderCoverage);
     byId("cvRefreshButton").addEventListener("click",()=>loadCoverage());
     byId("cvCsvButton").addEventListener("click",()=>{
       if(!coverageData.length){toast("Nothing to export yet.","warning");return;}
@@ -2829,6 +2873,7 @@
     I18N_RX.push([/^Add visits \((\d+) so far\)$/,"أضف زيارات ($1 حتى الآن)"],[/^Open tasks \((\d+)\)$/,"مهام مفتوحة ($1)"]);
     Object.assign(I18N_AR,{"show more":"عرض المزيد","daily report submitted":"تم إرسال التقرير اليومي","day-off decision":"قرار الإجازة","day-off request":"طلب إجازة","gift decision":"قرار الهدية","gift awaiting approval":"هدية بانتظار الموافقة","gift request":"طلب هدية","locations changed":"تغيير المواقع","meeting changed":"تغيير الاجتماع","report reminder":"تذكير بالتقرير","task assigned":"مهمة جديدة","task done":"مهمة منجزة","task cancelled":"مهمة ملغاة","update":"تحديث","request a gift":"طلب هدية","create a task":"إنشاء مهمة","person or record":"شخص أو سجل","name, email or record id":"الاسم أو البريد أو معرّف السجل","that record is no longer in your list.":"هذا السجل لم يعد في قائمتك.","clear search":"مسح البحث","export csv":"تصدير CSV","there is nothing to export.":"لا يوجد ما يمكن تصديره.","discard this saved visit?":"تجاهل هذه الزيارة المحفوظة؟","it has not been sent to the server.":"لم تُرسل إلى الخادم بعد.","discard":"تجاهل","change account status?":"تغيير حالة الحساب؟","change status":"تغيير الحالة","optional reason":"سبب اختياري","optional review note":"ملاحظة مراجعة اختيارية","the member will be notified.":"سيتم إشعار العضو.","revoke this authority?":"إلغاء هذه الصلاحية؟","the supervisor loses it immediately.":"يفقدها المشرف فوراً.","approve this doctor?":"الموافقة على هذا الطبيب؟","reject this doctor submission?":"رفض طلب هذا الطبيب؟","submit this daily report?":"إرسال التقرير اليومي؟","deactivate this team?":"تعطيل هذا الفريق؟","activate this team?":"تفعيل هذا الفريق؟","remove this supervisor from the team?":"إزالة هذا المشرف من الفريق؟","reject this registration?":"رفض هذا التسجيل؟","approve this request?":"الموافقة على هذا الطلب؟","reject this request?":"رفض هذا الطلب؟","approve this day off?":"الموافقة على يوم الإجازة هذا؟","reject this day off?":"رفض يوم الإجازة هذا؟","remove your profile photo?":"إزالة صورة ملفك الشخصي؟"});
     I18N_RX.push([/^Showing (\d+) of (\d+)$/,"عرض $1 من $2"]);
+    Object.assign(I18N_AR,{"__j":"","today's team":"فريق اليوم","no members in your scope.":"لا يوجد أعضاء ضمن نطاقك.","could not load today's team.":"تعذّر تحميل فريق اليوم.","day off":"إجازة","not started":"لم يبدأ","in progress":"قيد التنفيذ","reminded":"تم التذكير","remind":"ذكّر","reminder sent.":"تم إرسال التذكير.","this member has already submitted today.":"هذا العضو أرسل تقريره اليوم.","a reminder was sent less than an hour ago.":"أُرسل تذكير منذ أقل من ساعة.","could not send the reminder.":"تعذّر إرسال التذكير.","late":"متأخر","order":"الترتيب","priority (a+ first, longest unvisited)":"الأولوية (A+ أولاً، الأطول بلا زيارة)","days since":"أيام منذ آخر زيارة","never":"أبداً",/*AR-J*/});I18N_RX.push([/^(\d+) of (\d+) submitted$/,"$1 من $2 أرسلوا التقرير"],[/^(\d+) of (\d+) submitted · (\d+) on leave$/,"$1 من $2 أرسلوا التقرير · $3 في إجازة"],/*RX-J*/);
     const AR_MAP={};Object.keys(I18N_AR).forEach(k=>AR_MAP[k.toLowerCase()]=I18N_AR[k]);
     const i18nOrig=new WeakMap();
     function getLang(){try{return localStorage.getItem("medfield_lang")==="ar"?"ar":"en";}catch(_){return "en";}}
@@ -3062,7 +3107,17 @@
       if(act)q=q.ilike("action",`%${act.replace(/[%_]/g,"")}%`);if(tbl)q=q.eq("table_name",tbl);if(auditWhoIds){const l=auditWhoIds.join(",");q=q.or(`actor_id.in.(${l}),record_id.in.(${l})`);}return q;
     }
     const auditCols="id,actor_id,action,table_name,record_id,reason,old_values,new_values,created_at";
-    const fmtAuditVal=v=>{if(v===null||v===undefined)return "—";const s=typeof v==="object"?JSON.stringify(v):String(v);return s.length>70?s.slice(0,70)+"…":s;};
+    const AUDIT_UUID_RX=/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;let auditNames=new Map();
+    const fmtAuditVal=v=>{if(v===null||v===undefined)return "—";let s=typeof v==="object"?JSON.stringify(v):String(v);s=s.replace(AUDIT_UUID_RX,id=>auditNames.get(id.toLowerCase())||id.slice(0,8)+"…");return s.length>90?s.slice(0,90)+"…":s;};
+    async function loadAuditNames(rows){
+      const ids=new Set();rows.forEach(r=>{(JSON.stringify(r.old_values||{})+JSON.stringify(r.new_values||{})).replace(AUDIT_UUID_RX,m=>{ids.add(m.toLowerCase());return m;});});
+      auditNames=new Map();if(!ids.size)return;
+      const list=[...ids].slice(0,150);
+      await Promise.all([["profiles","full_name"],["doctors","full_name"],["teams","name"],["locations","name"],["doctor_classifications","name"],["sample_products","name"]].map(async([t,c])=>{
+        try{const {data,error}=await supabaseClient.from(t).select(`id,${c}`).in("id",list);if(!error)(data||[]).forEach(x=>{if(x[c])auditNames.set(String(x.id).toLowerCase(),x[c]);});}catch(_){}
+      }));
+    }
+    function isLowStock(qty,min){return Number(min)>0&&Number(qty)<=Number(min);}
     function auditChanges(o,n){
       const oo=o||{},nn=n||{};const keys=[...new Set([...Object.keys(oo),...Object.keys(nn)])].filter(k=>k!=="updated_at"&&JSON.stringify(oo[k])!==JSON.stringify(nn[k]));
       if(!keys.length)return "—";
@@ -3078,7 +3133,7 @@
       byId("auditTableWrap").innerHTML='<div class="skel" role="status"><span class="sr-only">Loading audit log…</span><i></i><i></i><i></i></div>';
       await resolveAuditWho();
       const {data,error,count}=await auditFilters(supabaseClient.from("audit_logs").select(auditCols,{count:"exact"}).order("created_at",{ascending:false}).order("id",{ascending:false})).range(auditPage*AUDIT_SIZE,auditPage*AUDIT_SIZE+AUDIT_SIZE-1);
-      if(error)throw error;const rows=data||[];auditTotal=count??rows.length;const names=await auditActorNames(rows);
+      if(error)throw error;const rows=data||[];auditTotal=count??rows.length;const names=await auditActorNames(rows);await loadAuditNames(rows);
       rows.forEach(r=>auditTables.add(r.table_name));byId("auditTableList").innerHTML=[...auditTables].sort().map(t=>`<option value="${escapeHtml(t)}">`).join("");
       byId("auditTableWrap").innerHTML=rows.length?`<table class="admin-table"><thead><tr><th>Time</th><th>Who</th><th>Action</th><th>Table</th><th>Changes</th><th>Reason</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${escapeHtml(auditTime(r.created_at))}</td><td>${escapeHtml(names.get(r.actor_id)||(r.actor_id?"Unknown user":"System"))}</td><td>${escapeHtml(String(r.action||"").replaceAll("_"," "))}</td><td>${escapeHtml(r.table_name||"—")}</td><td>${auditChanges(r.old_values,r.new_values)}</td><td>${escapeHtml(r.reason||"—")}</td></tr>`).join("")}</tbody></table>`:'<div class="admin-empty">No audit entries match these filters.</div>';
       const from=rows.length?auditPage*AUDIT_SIZE+1:0,to=auditPage*AUDIT_SIZE+rows.length;
