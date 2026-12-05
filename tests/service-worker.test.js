@@ -1,8 +1,8 @@
 const vm=require("vm"),fs=require("fs");
 const handlers={};const store=new Map();let puts=[];let netUp=true;
 const cacheObj={addAll:async()=>{},put:async(k,v)=>{puts.push(typeof k==="string"?k:k.url);},};
-const ctx={self:{addEventListener:(t,f)=>handlers[t]=f,skipWaiting:()=>{},clients:{claim:()=>{}}},location:{origin:"https://u.github.io"},URL,
- caches:{open:async()=>cacheObj,keys:async()=>["old","medfield-shell-v2"],delete:async k=>{ctx.__deleted=(ctx.__deleted||[]).concat(k);},match:async r=>{const u=typeof r==="string"?r:r.url;return u.endsWith("index.html")||u.endsWith("/app")?"CACHED_INDEX":(u.endsWith("hit.js")?"CACHED_ASSET":undefined);}},
+const shown=[];const ctx={self:{registration:{showNotification:async(t,o)=>{shown.push({t,o});}},addEventListener:(t,f)=>handlers[t]=f,skipWaiting:()=>{},clients:{claim:()=>{},matchAll:async()=>[],openWindow:async()=>{}}},location:{origin:"https://u.github.io"},URL,
+ caches:{open:async()=>cacheObj,keys:async()=>["old","medfield-shell-v3"],delete:async k=>{ctx.__deleted=(ctx.__deleted||[]).concat(k);},match:async r=>{const u=typeof r==="string"?r:r.url;return u.endsWith("index.html")||u.endsWith("/app")?"CACHED_INDEX":(u.endsWith("hit.js")?"CACHED_ASSET":undefined);}},
  fetch:async(r)=>{if(!netUp)throw new TypeError("offline");return {ok:true,clone(){return this},body:"NET:"+(r.url||r)};}};
 vm.createContext(ctx);vm.runInContext(fs.readFileSync("sw.js","utf8"),ctx);
 const run=async(req)=>{let resp=null,called=false;await new Promise(res=>{handlers.fetch({request:req,respondWith:p=>{called=true;resp=Promise.resolve(p);}});setTimeout(res,0);});return {called,val:called?await resp:null};};
@@ -15,6 +15,9 @@ const out=[];const ok=(n,c)=>out.push((c?"PASS ":"FAIL ")+n);
  await new Promise(r=>setTimeout(r,5));ok("online navigation refreshes cached index.html",puts.includes("./index.html"));
  netUp=false;r=await run({method:"GET",url:"https://u.github.io/app/",mode:"navigate"});ok("offline navigation serves cached app shell",r.called&&r.val==="CACHED_INDEX");
  r=await run({method:"GET",url:"https://u.github.io/app/hit.js",mode:"no-cors"});ok("cached static asset served while offline",r.val==="CACHED_ASSET");
- await handlers.activate({waitUntil:p=>p});await new Promise(r=>setTimeout(r,5));ok("old caches are cleaned on activate",(ctx.__deleted||[]).includes("old")&&!(ctx.__deleted||[]).includes("medfield-shell-v2"));
+ await new Promise(res=>{handlers.push({data:{json:()=>({title:"Hi",body:"There",tag:"x"})},waitUntil:p=>Promise.resolve(p).then(res)});});
+ ok("push event shows a notification with title and body",shown.length===1&&shown[0].t==="Hi"&&shown[0].o.body==="There"&&shown[0].o.tag==="x");
+ let closed=false;handlers.notificationclick({notification:{close:()=>{closed=true;},data:{url:"./"}},waitUntil:()=>{}});ok("notification click closes the notification",closed);
+ await handlers.activate({waitUntil:p=>p});await new Promise(r=>setTimeout(r,5));ok("old caches are cleaned on activate",(ctx.__deleted||[]).includes("old")&&!(ctx.__deleted||[]).includes("medfield-shell-v3"));
  console.log(out.join("\n"));process.exit(0);
 })();

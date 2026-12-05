@@ -47,6 +47,10 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('weekly summary: totals row sums the members',wkRows[2][0]==='Total'&&wkRows[2][2]==='14'&&wkRows[2][6]==='7'&&wkRows[2][9]==='1');
  ok('weekly summary: export bar present with Excel and PDF buttons',!!document.querySelector('[data-export-for="wkTable"] [data-export="xlsx"]')&&!!document.querySelector('[data-export-for="wkTable"] [data-export="print"],[data-export-for="wkTable"] [data-export="pdf"]'));
  ok('Arabic: weekly summary strings',['Weekly team summary','Show summary','Samples used','Days off'].every(x=>trAr(x)&&trAr(x)!==x));
+ ok('channels panel present with push and telegram controls',!!byId('pushToggleButton')&&!!byId('tgLinkButton')&&!!byId('tgUnlinkButton'));
+ ok('push key converts to 65 bytes',b64ToBytes(VAPID_PUBLIC).length===65);
+ ok('push unsupported in plain test browser',pushSupported()===false);
+ ok('Arabic: channel strings',['Notification channels','Link Telegram','Turn on alerts','Telegram is linked.'].every(x=>trAr(x)&&trAr(x)!==x));
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;

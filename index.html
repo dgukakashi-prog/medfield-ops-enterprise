@@ -621,6 +621,13 @@
             <p class="fine">Email changes may require confirmation from your new email address before they become active.</p>
             <form id="changePasswordForm" class="admin-form" style="margin-top:18px"><div class="wide"><h2 style="font-size:15px;margin:0 0 4px">Change password</h2></div><div><label for="newPassword">New password (min 8 characters)</label><input id="newPassword" type="password" minlength="8" autocomplete="new-password" required></div><div><label for="confirmPassword">Confirm new password</label><input id="confirmPassword" type="password" minlength="8" autocomplete="new-password" required></div><div class="wide"><button class="action-btn" type="submit">Update password</button></div></form>
           </section>
+          <section class="stage8-panel" id="channelsPanel" style="max-width:820px;margin-top:16px">
+            <h2>Notification channels</h2><p class="hint">Get new notifications outside the app too. Both options are free.</p>
+            <div class="admin-form">
+              <div class="wide"><strong>Phone or browser alerts</strong><p class="fine" id="pushState">Checking…</p><button id="pushToggleButton" class="action-btn secondary" type="button" disabled>Turn on alerts</button></div>
+              <div class="wide"><strong>Telegram</strong><p class="fine" id="tgState">Checking…</p><button id="tgLinkButton" class="action-btn secondary" type="button" disabled>Link Telegram</button> <button id="tgUnlinkButton" class="action-btn secondary hidden" type="button">Unlink Telegram</button></div>
+            </div>
+          </section>
         </div>
         <div id="historyPage" class="hidden">
           <div class="stage8-panel" style="margin-bottom:16px"><h2>Period</h2>
@@ -2021,10 +2028,55 @@
     byId("profileTeamList").addEventListener("click",ev=>{const b=ev.target.closest("[data-person]");if(b)showPerson(b.dataset.person);});
     byId("profPickSup").addEventListener("change",ev=>{if(ev.target.value){byId("profPickMem").value="";showPerson(ev.target.value);}});
     byId("profPickMem").addEventListener("change",ev=>{if(ev.target.value){byId("profPickSup").value="";showPerson(ev.target.value);}});
+    // ---- Notification channels: web push and Telegram ----
+    const VAPID_PUBLIC="BM8xjmrdrY5otg58IDPKWUH1osIU02ev6dC6i_l5cjMZ6u6rfJ4p-5dPFbcL8AmwF-xrGLAgtBiEuimVFEv0HCE";
+    const pushSupported=()=>typeof navigator!=="undefined"&&"serviceWorker" in navigator&&typeof window!=="undefined"&&"PushManager" in window&&"Notification" in window&&/^https:$/.test(location.protocol);
+    function b64ToBytes(b){const p="=".repeat((4-b.length%4)%4),r=atob((b+p).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from([...r].map(c=>c.charCodeAt(0)));}
+    async function currentPushSub(){if(!pushSupported())return null;try{const reg=await navigator.serviceWorker.ready;return await reg.pushManager.getSubscription();}catch(_){return null;}}
+    async function refreshChannels(){
+      if(!currentProfile||!byId("pushState"))return;
+      const st=byId("pushState"),btn=byId("pushToggleButton");
+      if(!pushSupported()){st.textContent="This browser does not support alerts. On iPhone, add the app to your Home Screen first.";btn.disabled=true;}
+      else if(Notification.permission==="denied"){st.textContent="Alerts are blocked for this site in your browser settings.";btn.disabled=true;}
+      else{const sub=await currentPushSub();st.textContent=sub?"Alerts are on for this device.":"Alerts are off for this device.";btn.textContent=sub?"Turn off alerts":"Turn on alerts";btn.dataset.on=sub?"1":"";btn.disabled=false;}
+      const tg=byId("tgState"),lb=byId("tgLinkButton"),ub=byId("tgUnlinkButton");
+      try{const r=await supabaseClient.rpc("telegram_status");if(r.error)throw r.error;const d=r.data||{};
+        ub.classList.toggle("hidden",!d.linked);lb.classList.toggle("hidden",!!d.linked);lb.dataset.bot=d.bot||"";
+        if(d.linked){tg.textContent="Telegram is linked.";}
+        else if(!d.bot){tg.textContent="Telegram is not set up yet. Ask the Platform Administrator.";lb.disabled=true;}
+        else{tg.textContent="Not linked.";lb.disabled=false;}
+      }catch(err){tg.textContent=err.message;}
+    }
+    byId("pushToggleButton").addEventListener("click",async e=>{
+      const b=e.currentTarget;setButtonBusy(b,true,"Working…");
+      try{
+        const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();
+        if(sub){await supabaseClient.rpc("delete_push_subscription",{p_endpoint:sub.endpoint});await sub.unsubscribe();toast("Alerts turned off for this device.","info");}
+        else{
+          const perm=await Notification.requestPermission();if(perm!=="granted")throw new Error("Permission was not given.");
+          const ns=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64ToBytes(VAPID_PUBLIC)}),j=ns.toJSON();
+          const r=await supabaseClient.rpc("save_push_subscription",{p_endpoint:ns.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth,p_user_agent:navigator.userAgent});if(r.error)throw r.error;
+          toast("Alerts turned on for this device.","success");
+        }
+      }catch(err){toast(err.message,"error");}finally{setButtonBusy(b,false);await refreshChannels();}
+    });
+    byId("tgLinkButton").addEventListener("click",async e=>{
+      const b=e.currentTarget,bot=b.dataset.bot;if(!bot)return;setButtonBusy(b,true,"Working…");
+      try{const r=await supabaseClient.rpc("telegram_new_link_code");if(r.error)throw r.error;
+        window.open(`https://t.me/${encodeURIComponent(bot)}?start=${encodeURIComponent(r.data)}`,"_blank","noopener");
+        toast("Press Start in Telegram, then come back here.","info");
+        let n=0;const t=setInterval(async()=>{n++;await refreshChannels();if(byId("tgLinkButton").classList.contains("hidden")||n>20)clearInterval(t);},4000);
+      }catch(err){toast(err.message,"error");}finally{setButtonBusy(b,false);}
+    });
+    byId("tgUnlinkButton").addEventListener("click",async e=>{
+      const b=e.currentTarget;if(!await askConfirm("Unlink Telegram?","You will stop receiving notifications in Telegram.","Unlink",true))return;
+      setButtonBusy(b,true,"Working…");try{const r=await supabaseClient.rpc("telegram_unlink");if(r.error)throw r.error;toast("Telegram unlinked.","info");}catch(err){toast(err.message,"error");}finally{setButtonBusy(b,false);await refreshChannels();}
+    });
     async function loadMyProfile(){
       const {data,error}=await supabaseClient.from("profiles").select("id,full_name,email,phone,address,date_of_birth,photo_path,member_code,role").eq("id",currentProfile.id).single();if(error)throw error;
       currentProfile={...currentProfile,...data};if(currentProfile.status!=="active"){byId("myProfileForm").classList.add("hidden");}byId("myProfileName").value=data.full_name||"";byId("myProfileEmail").value=data.email||"";byId("myProfilePhone").value=data.phone||"";byId("myProfileAddress").value=data.address||"";byId("myProfileDob").value=data.date_of_birth||"";
       showPhotoPreview(data.photo_path?photoUrl(data.photo_path):null,false);renderAvatar(currentProfile);
+      refreshChannels().catch(()=>{});
     }
     byId("myProfileForm").addEventListener("submit",async e=>{
       e.preventDefault();const button=e.submitter;setButtonBusy(button,true,"Saving…");
@@ -2899,7 +2951,7 @@
     I18N_RX.push([/^Add visits \((\d+) so far\)$/,"أضف زيارات ($1 حتى الآن)"],[/^Open tasks \((\d+)\)$/,"مهام مفتوحة ($1)"]);
     Object.assign(I18N_AR,{"show more":"عرض المزيد","daily report submitted":"تم إرسال التقرير اليومي","day-off decision":"قرار الإجازة","day-off request":"طلب إجازة","gift decision":"قرار الهدية","gift awaiting approval":"هدية بانتظار الموافقة","gift request":"طلب هدية","locations changed":"تغيير المواقع","meeting changed":"تغيير الاجتماع","report reminder":"تذكير بالتقرير","task assigned":"مهمة جديدة","task done":"مهمة منجزة","task cancelled":"مهمة ملغاة","update":"تحديث","request a gift":"طلب هدية","create a task":"إنشاء مهمة","person or record":"شخص أو سجل","name, email or record id":"الاسم أو البريد أو معرّف السجل","that record is no longer in your list.":"هذا السجل لم يعد في قائمتك.","clear search":"مسح البحث","export csv":"تصدير CSV","there is nothing to export.":"لا يوجد ما يمكن تصديره.","discard this saved visit?":"تجاهل هذه الزيارة المحفوظة؟","it has not been sent to the server.":"لم تُرسل إلى الخادم بعد.","discard":"تجاهل","change account status?":"تغيير حالة الحساب؟","change status":"تغيير الحالة","optional reason":"سبب اختياري","optional review note":"ملاحظة مراجعة اختيارية","the member will be notified.":"سيتم إشعار العضو.","revoke this authority?":"إلغاء هذه الصلاحية؟","the supervisor loses it immediately.":"يفقدها المشرف فوراً.","approve this doctor?":"الموافقة على هذا الطبيب؟","reject this doctor submission?":"رفض طلب هذا الطبيب؟","submit this daily report?":"إرسال التقرير اليومي؟","deactivate this team?":"تعطيل هذا الفريق؟","activate this team?":"تفعيل هذا الفريق؟","remove this supervisor from the team?":"إزالة هذا المشرف من الفريق؟","reject this registration?":"رفض هذا التسجيل؟","approve this request?":"الموافقة على هذا الطلب؟","reject this request?":"رفض هذا الطلب؟","approve this day off?":"الموافقة على يوم الإجازة هذا؟","reject this day off?":"رفض يوم الإجازة هذا؟","remove your profile photo?":"إزالة صورة ملفك الشخصي؟"});
     I18N_RX.push([/^Showing (\d+) of (\d+)$/,"عرض $1 من $2"]);
-    Object.assign(I18N_AR,{"__j":"","today's team":"فريق اليوم","no members in your scope.":"لا يوجد أعضاء ضمن نطاقك.","could not load today's team.":"تعذّر تحميل فريق اليوم.","day off":"إجازة","not started":"لم يبدأ","in progress":"قيد التنفيذ","reminded":"تم التذكير","remind":"ذكّر","reminder sent.":"تم إرسال التذكير.","this member has already submitted today.":"هذا العضو أرسل تقريره اليوم.","a reminder was sent less than an hour ago.":"أُرسل تذكير منذ أقل من ساعة.","could not send the reminder.":"تعذّر إرسال التذكير.","late":"متأخر","order":"الترتيب","priority (a+ first, longest unvisited)":"الأولوية (A+ أولاً، الأطول بلا زيارة)","days since":"أيام منذ آخر زيارة","never":"أبداً","weekly team summary":"الملخص الأسبوعي للفريق","visits, coverage, samples used and approved days off for each member. export it as excel or pdf.":"الزيارات والتغطية والعينات المستخدمة وأيام الإجازة المعتمدة لكل عضو. يمكن تصديره كملف إكسل أو PDF.","from":"من","to":"إلى","show summary":"عرض الملخص","no members in your scope.":"لا يوجد أعضاء ضمن نطاقك.","doctors covered":"الأطباء المزارون","samples used":"العينات المستخدمة","reports submitted":"التقارير المرسلة","late reports":"التقارير المتأخرة","days off":"أيام الإجازة","total":"المجموع",/*AR-J*/});I18N_RX.push([/^(\d+) of (\d+) submitted$/,"$1 من $2 أرسلوا التقرير"],[/^(\d+) of (\d+) submitted · (\d+) on leave$/,"$1 من $2 أرسلوا التقرير · $3 في إجازة"],/*RX-J*/);
+    Object.assign(I18N_AR,{"__j":"","today's team":"فريق اليوم","no members in your scope.":"لا يوجد أعضاء ضمن نطاقك.","could not load today's team.":"تعذّر تحميل فريق اليوم.","day off":"إجازة","not started":"لم يبدأ","in progress":"قيد التنفيذ","reminded":"تم التذكير","remind":"ذكّر","reminder sent.":"تم إرسال التذكير.","this member has already submitted today.":"هذا العضو أرسل تقريره اليوم.","a reminder was sent less than an hour ago.":"أُرسل تذكير منذ أقل من ساعة.","could not send the reminder.":"تعذّر إرسال التذكير.","late":"متأخر","order":"الترتيب","priority (a+ first, longest unvisited)":"الأولوية (A+ أولاً، الأطول بلا زيارة)","days since":"أيام منذ آخر زيارة","never":"أبداً","weekly team summary":"الملخص الأسبوعي للفريق","visits, coverage, samples used and approved days off for each member. export it as excel or pdf.":"الزيارات والتغطية والعينات المستخدمة وأيام الإجازة المعتمدة لكل عضو. يمكن تصديره كملف إكسل أو PDF.","from":"من","to":"إلى","show summary":"عرض الملخص","no members in your scope.":"لا يوجد أعضاء ضمن نطاقك.","doctors covered":"الأطباء المزارون","samples used":"العينات المستخدمة","reports submitted":"التقارير المرسلة","late reports":"التقارير المتأخرة","days off":"أيام الإجازة","total":"المجموع","notification channels":"قنوات الإشعارات","get new notifications outside the app too. both options are free.":"احصل على الإشعارات الجديدة خارج التطبيق أيضاً. كلا الخيارين مجاني.","phone or browser alerts":"تنبيهات الهاتف أو المتصفح","turn on alerts":"تشغيل التنبيهات","turn off alerts":"إيقاف التنبيهات","alerts are on for this device.":"التنبيهات مفعّلة على هذا الجهاز.","alerts are off for this device.":"التنبيهات متوقفة على هذا الجهاز.","alerts are blocked for this site in your browser settings.":"التنبيهات محظورة لهذا الموقع في إعدادات المتصفح.","this browser does not support alerts. on iphone, add the app to your home screen first.":"هذا المتصفح لا يدعم التنبيهات. على الآيفون أضف التطبيق إلى الشاشة الرئيسية أولاً.","telegram":"تيليغرام","link telegram":"ربط تيليغرام","unlink telegram":"فك ربط تيليغرام","unlink telegram?":"فك ربط تيليغرام؟","you will stop receiving notifications in telegram.":"ستتوقف عن استلام الإشعارات في تيليغرام.","telegram is linked.":"تيليغرام مربوط.","not linked.":"غير مربوط.","telegram is not set up yet. ask the platform administrator.":"لم يتم إعداد تيليغرام بعد. اسأل مدير المنصة.","press start in telegram, then come back here.":"اضغط Start في تيليغرام ثم عد إلى هنا.","alerts turned on for this device.":"تم تشغيل التنبيهات على هذا الجهاز.","alerts turned off for this device.":"تم إيقاف التنبيهات على هذا الجهاز.","telegram unlinked.":"تم فك ربط تيليغرام.","permission was not given.":"لم يتم منح الإذن.",/*AR-J*/});I18N_RX.push([/^(\d+) of (\d+) submitted$/,"$1 من $2 أرسلوا التقرير"],[/^(\d+) of (\d+) submitted · (\d+) on leave$/,"$1 من $2 أرسلوا التقرير · $3 في إجازة"],/*RX-J*/);
     const AR_MAP={};Object.keys(I18N_AR).forEach(k=>AR_MAP[k.toLowerCase()]=I18N_AR[k]);
     const i18nOrig=new WeakMap();
     function getLang(){try{return localStorage.getItem("medfield_lang")==="ar"?"ar":"en";}catch(_){return "en";}}
