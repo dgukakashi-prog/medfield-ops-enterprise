@@ -644,6 +644,10 @@
           </div>
           <div class="stage8-panel section"><h2>Doctor coverage</h2><p class="hint">Active doctors in your locations, and whether they were visited in the chosen period.</p><div id="cvResults"><div class="skel" role="status"><span class="sr-only">Loading…</span><i></i><i></i><i></i></div></div></div>
           <div class="admin-actions"><button id="cvRefreshButton" class="action-btn secondary" type="button">Refresh coverage</button><button id="cvCsvButton" class="action-btn secondary" type="button">Download CSV</button></div>
+          <div id="wkSummarySection" class="stage8-panel section hidden" style="margin-top:16px"><h2>Weekly team summary</h2><p class="hint">Visits, coverage, samples used and approved days off for each member. Export it as Excel or PDF.</p>
+            <div class="doctor-form"><div><label for="wkFrom">From</label><input id="wkFrom" type="date"></div><div><label for="wkTo">To</label><input id="wkTo" type="date"></div></div>
+            <div class="admin-actions"><button id="wkLoadButton" class="action-btn" type="button">Show summary</button></div>
+            <div id="wkTable" class="admin-table-wrap" style="margin-top:12px"></div></div>
         </div>
         <div id="approvalsManagementPage" class="hidden">
           <section id="memberRegistrationCard" class="stage8-panel">
@@ -2714,6 +2718,7 @@
     }
     async function loadCoverage(){
       if(!supabaseClient||!currentProfile)return;
+      byId("wkSummarySection").classList.toggle("hidden",currentProfile.role==="member");if(currentProfile.role!=="member")wkDefaults();
       const box=byId("cvResults");box.innerHTML='<div class="skel" role="status"><span class="sr-only">Loading…</span><i></i><i></i><i></i></div>';
       try{
         const targets=await coverageTargets();
@@ -2747,6 +2752,27 @@
     byId("cvTeam").addEventListener("change",()=>{fillScope("cvTeam","cvMember","cvTeamField").then(()=>loadCoverage());});
     byId("cvMember").addEventListener("change",()=>loadCoverage());
     byId("cvShow").addEventListener("change",renderCoverage);byId("cvSort").addEventListener("change",renderCoverage);
+    // ---- Weekly team summary ----
+    let wkData=null;
+    function wkDefaults(){const t=todayISO();if(!byId("wkTo").value)byId("wkTo").value=t;if(!byId("wkFrom").value){const d=new Date(t+"T00:00:00Z");d.setUTCDate(d.getUTCDate()-6);byId("wkFrom").value=d.toISOString().slice(0,10);}}
+    function renderWeeklySummary(d){
+      const e=escapeHtml,host=byId("wkTable"),m=d&&d.members||[];wkData=d;
+      if(!m.length){host.innerHTML='<div class="admin-empty">No members in your scope.</div>';return;}
+      const n=v=>Number(v)||0,tot={doctor_visits:0,pharmacy_visits:0,doctors_covered:0,samples_used:0,reports_submitted:0,reports_late:0,day_offs:0};
+      m.forEach(r=>Object.keys(tot).forEach(k=>tot[k]+=n(r[k])));
+      const cov=r=>n(r.doctors_in_scope)?Math.round(n(r.doctors_covered)*100/n(r.doctors_in_scope))+"%":"—";
+      host.innerHTML=`<table class="admin-table"><thead><tr><th>Member</th><th>Team</th><th>Doctor visits</th><th>Pharmacy visits</th><th>Doctors covered</th><th>Coverage</th><th>Samples used</th><th>Reports submitted</th><th>Late reports</th><th>Days off</th></tr></thead><tbody>${m.map(r=>`<tr><td>${e(r.name||"Member")}</td><td>${e(r.team||"—")}</td><td>${n(r.doctor_visits)}</td><td>${n(r.pharmacy_visits)}</td><td>${n(r.doctors_covered)} / ${n(r.doctors_in_scope)}</td><td>${cov(r)}</td><td>${n(r.samples_used)}</td><td>${n(r.reports_submitted)}</td><td>${n(r.reports_late)}</td><td>${n(r.day_offs)}</td></tr>`).join("")}<tr><td><strong>Total</strong></td><td></td><td>${tot.doctor_visits}</td><td>${tot.pharmacy_visits}</td><td>${tot.doctors_covered}</td><td></td><td>${tot.samples_used}</td><td>${tot.reports_submitted}</td><td>${tot.reports_late}</td><td>${tot.day_offs}</td></tr></tbody></table>`;
+    }
+    async function loadWeeklySummary(){
+      if(!supabaseClient||!currentProfile||currentProfile.role==="member")return;
+      wkDefaults();const f=byId("wkFrom").value,t=byId("wkTo").value;
+      if(!f||!t||f>t){toast("Choose a valid date range.","error");return;}
+      const b=byId("wkLoadButton");setButtonBusy(b,true,"Loading…");
+      try{const team=byId("cvTeam")&&!byId("cvTeamField").classList.contains("hidden")?(byId("cvTeam").value||null):null;
+        const r=await supabaseClient.rpc("weekly_team_summary",{p_from:f,p_to:t,p_team_id:team});if(r.error)throw r.error;renderWeeklySummary(r.data);}
+      catch(err){byId("wkTable").innerHTML=`<div class="admin-empty">${escapeHtml(err.message)}</div>`;}finally{setButtonBusy(b,false);}
+    }
+    byId("wkLoadButton").addEventListener("click",loadWeeklySummary);
     byId("cvRefreshButton").addEventListener("click",()=>loadCoverage());
     byId("cvCsvButton").addEventListener("click",()=>{
       if(!coverageData.length){toast("Nothing to export yet.","warning");return;}
@@ -2873,7 +2899,7 @@
     I18N_RX.push([/^Add visits \((\d+) so far\)$/,"أضف زيارات ($1 حتى الآن)"],[/^Open tasks \((\d+)\)$/,"مهام مفتوحة ($1)"]);
     Object.assign(I18N_AR,{"show more":"عرض المزيد","daily report submitted":"تم إرسال التقرير اليومي","day-off decision":"قرار الإجازة","day-off request":"طلب إجازة","gift decision":"قرار الهدية","gift awaiting approval":"هدية بانتظار الموافقة","gift request":"طلب هدية","locations changed":"تغيير المواقع","meeting changed":"تغيير الاجتماع","report reminder":"تذكير بالتقرير","task assigned":"مهمة جديدة","task done":"مهمة منجزة","task cancelled":"مهمة ملغاة","update":"تحديث","request a gift":"طلب هدية","create a task":"إنشاء مهمة","person or record":"شخص أو سجل","name, email or record id":"الاسم أو البريد أو معرّف السجل","that record is no longer in your list.":"هذا السجل لم يعد في قائمتك.","clear search":"مسح البحث","export csv":"تصدير CSV","there is nothing to export.":"لا يوجد ما يمكن تصديره.","discard this saved visit?":"تجاهل هذه الزيارة المحفوظة؟","it has not been sent to the server.":"لم تُرسل إلى الخادم بعد.","discard":"تجاهل","change account status?":"تغيير حالة الحساب؟","change status":"تغيير الحالة","optional reason":"سبب اختياري","optional review note":"ملاحظة مراجعة اختيارية","the member will be notified.":"سيتم إشعار العضو.","revoke this authority?":"إلغاء هذه الصلاحية؟","the supervisor loses it immediately.":"يفقدها المشرف فوراً.","approve this doctor?":"الموافقة على هذا الطبيب؟","reject this doctor submission?":"رفض طلب هذا الطبيب؟","submit this daily report?":"إرسال التقرير اليومي؟","deactivate this team?":"تعطيل هذا الفريق؟","activate this team?":"تفعيل هذا الفريق؟","remove this supervisor from the team?":"إزالة هذا المشرف من الفريق؟","reject this registration?":"رفض هذا التسجيل؟","approve this request?":"الموافقة على هذا الطلب؟","reject this request?":"رفض هذا الطلب؟","approve this day off?":"الموافقة على يوم الإجازة هذا؟","reject this day off?":"رفض يوم الإجازة هذا؟","remove your profile photo?":"إزالة صورة ملفك الشخصي؟"});
     I18N_RX.push([/^Showing (\d+) of (\d+)$/,"عرض $1 من $2"]);
-    Object.assign(I18N_AR,{"__j":"","today's team":"فريق اليوم","no members in your scope.":"لا يوجد أعضاء ضمن نطاقك.","could not load today's team.":"تعذّر تحميل فريق اليوم.","day off":"إجازة","not started":"لم يبدأ","in progress":"قيد التنفيذ","reminded":"تم التذكير","remind":"ذكّر","reminder sent.":"تم إرسال التذكير.","this member has already submitted today.":"هذا العضو أرسل تقريره اليوم.","a reminder was sent less than an hour ago.":"أُرسل تذكير منذ أقل من ساعة.","could not send the reminder.":"تعذّر إرسال التذكير.","late":"متأخر","order":"الترتيب","priority (a+ first, longest unvisited)":"الأولوية (A+ أولاً، الأطول بلا زيارة)","days since":"أيام منذ آخر زيارة","never":"أبداً",/*AR-J*/});I18N_RX.push([/^(\d+) of (\d+) submitted$/,"$1 من $2 أرسلوا التقرير"],[/^(\d+) of (\d+) submitted · (\d+) on leave$/,"$1 من $2 أرسلوا التقرير · $3 في إجازة"],/*RX-J*/);
+    Object.assign(I18N_AR,{"__j":"","today's team":"فريق اليوم","no members in your scope.":"لا يوجد أعضاء ضمن نطاقك.","could not load today's team.":"تعذّر تحميل فريق اليوم.","day off":"إجازة","not started":"لم يبدأ","in progress":"قيد التنفيذ","reminded":"تم التذكير","remind":"ذكّر","reminder sent.":"تم إرسال التذكير.","this member has already submitted today.":"هذا العضو أرسل تقريره اليوم.","a reminder was sent less than an hour ago.":"أُرسل تذكير منذ أقل من ساعة.","could not send the reminder.":"تعذّر إرسال التذكير.","late":"متأخر","order":"الترتيب","priority (a+ first, longest unvisited)":"الأولوية (A+ أولاً، الأطول بلا زيارة)","days since":"أيام منذ آخر زيارة","never":"أبداً","weekly team summary":"الملخص الأسبوعي للفريق","visits, coverage, samples used and approved days off for each member. export it as excel or pdf.":"الزيارات والتغطية والعينات المستخدمة وأيام الإجازة المعتمدة لكل عضو. يمكن تصديره كملف إكسل أو PDF.","from":"من","to":"إلى","show summary":"عرض الملخص","no members in your scope.":"لا يوجد أعضاء ضمن نطاقك.","doctors covered":"الأطباء المزارون","samples used":"العينات المستخدمة","reports submitted":"التقارير المرسلة","late reports":"التقارير المتأخرة","days off":"أيام الإجازة","total":"المجموع",/*AR-J*/});I18N_RX.push([/^(\d+) of (\d+) submitted$/,"$1 من $2 أرسلوا التقرير"],[/^(\d+) of (\d+) submitted · (\d+) on leave$/,"$1 من $2 أرسلوا التقرير · $3 في إجازة"],/*RX-J*/);
     const AR_MAP={};Object.keys(I18N_AR).forEach(k=>AR_MAP[k.toLowerCase()]=I18N_AR[k]);
     const i18nOrig=new WeakMap();
     function getLang(){try{return localStorage.getItem("medfield_lang")==="ar"?"ar":"en";}catch(_){return "en";}}
@@ -3213,7 +3239,7 @@
         window.addEventListener("afterprint",done);try{window.print();}catch(_){done();}
       }
     }
-    const EXPORT_TABLES=[{host:"peopleTable",key:"people",name:"people"},{host:"doctorDirectoryTable",key:"doctors",name:"doctors"},{host:"sampleCatalogueTable",key:"catalogue",name:"sample-stock"},{host:"doctorAssignmentsTable",key:"assignments",name:"location-assignments"},{host:"inventoryHistoryTable",name:"inventory-history"},{host:"teamsTable",name:"teams"},{host:"permissionGrantTable",name:"authority-grants"},{host:"memberInventoryTable",name:"my-inventory"},{host:"scheduleHistoryTable",name:"schedule-changes"},{host:"dayOffCalendarTable",name:"days-off"}];
+    const EXPORT_TABLES=[{host:"wkTable",name:"weekly-summary"},{host:"peopleTable",key:"people",name:"people"},{host:"doctorDirectoryTable",key:"doctors",name:"doctors"},{host:"sampleCatalogueTable",key:"catalogue",name:"sample-stock"},{host:"doctorAssignmentsTable",key:"assignments",name:"location-assignments"},{host:"inventoryHistoryTable",name:"inventory-history"},{host:"teamsTable",name:"teams"},{host:"permissionGrantTable",name:"authority-grants"},{host:"memberInventoryTable",name:"my-inventory"},{host:"scheduleHistoryTable",name:"schedule-changes"},{host:"dayOffCalendarTable",name:"days-off"}];
     function setupExportBars(){
       EXPORT_TABLES.forEach(cfg=>{const host=byId(cfg.host);if(!host||host.previousElementSibling?.classList.contains("exportbar"))return;
         host.insertAdjacentHTML("beforebegin",`<div class="exportbar" data-export-for="${cfg.host}"><button type="button" class="action-btn secondary" data-export="csv">Export CSV</button><button type="button" class="action-btn secondary" data-export="xlsx">Export Excel</button><button type="button" class="action-btn secondary" data-export="print">Print / PDF</button></div>`);

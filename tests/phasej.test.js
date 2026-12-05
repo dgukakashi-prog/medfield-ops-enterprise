@@ -40,6 +40,13 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  byId('cvShow').innerHTML='<option value="missed">m</option>';byId('cvSort').value='priority';renderCoverage();
  ok('coverage table: priority order and Days since column',byId('cvResults').querySelectorAll('tbody tr')[0].textContent.startsWith('Amr')&&byId('cvResults').textContent.includes('Days since')&&byId('cvResults').textContent.includes('Never'));
  ok('Arabic: coverage order strings',['Order','Days since','Never'].every(x=>trAr(x)&&trAr(x)!==x));
+ currentProfile={id:'s1',role:'supervisor',status:'active'};
+ renderWeeklySummary({members:[{name:'Amal',team:'T1',doctor_visits:10,pharmacy_visits:2,doctors_covered:5,doctors_in_scope:20,samples_used:7,reports_submitted:5,reports_late:1,day_offs:1},{name:'Bassam',team:'T1',doctor_visits:4,pharmacy_visits:0,doctors_covered:2,doctors_in_scope:0,samples_used:0,reports_submitted:2,reports_late:0,day_offs:0}]});
+ const wkRows=[...byId('wkTable').querySelectorAll('tbody tr')].map(r=>[...r.children].map(c=>c.textContent));
+ ok('weekly summary: rows, coverage percent and no divide by zero',wkRows[0][5]==='25%'&&wkRows[1][5]==='—'&&wkRows[0][4]==='5 / 20');
+ ok('weekly summary: totals row sums the members',wkRows[2][0]==='Total'&&wkRows[2][2]==='14'&&wkRows[2][6]==='7'&&wkRows[2][9]==='1');
+ ok('weekly summary: export bar present with Excel and PDF buttons',!!document.querySelector('[data-export-for="wkTable"] [data-export="xlsx"]')&&!!document.querySelector('[data-export-for="wkTable"] [data-export="print"],[data-export-for="wkTable"] [data-export="pdf"]'));
+ ok('Arabic: weekly summary strings',['Weekly team summary','Show summary','Samples used','Days off'].every(x=>trAr(x)&&trAr(x)!==x));
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
