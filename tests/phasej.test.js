@@ -55,8 +55,8 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('notification labels for the new events',notifTypeLabel('field_status')==='Field status'&&notifTypeLabel('national_holiday')==='National holiday');
  ok('Arabic: my day and holiday strings',["Preparing","In the field","Finished","Report pending","National holiday","National holidays","Add national holiday","Report submitted. Your day is complete."].every(x=>trAr(x)&&trAr(x)!==x));
  currentProfile={id:'s1',role:'supervisor',status:'active'};
- renderTeamToday({target:12,members:[{member_id:'b',name:'Bassam',state:'in_field',doctors:3,pharmacies:0}]});
- ok('team today: progress against the 12 target',byId('teamTodayList').textContent.includes('3 / 12'));
+ renderTeamToday({target:12,members:[{member_id:'b',name:'Bassam',state:'in_field',doctors:3,pharmacies:0,week_done:27,week_target:60,meeting_today:true}]});
+ ok('team today: shows weekly progress out of the target and the meeting-day hint',byId('teamTodayList').textContent.includes('27 / 60')&&byId('teamTodayList').textContent.includes('Meeting day today'));
  let remindArgs=null,rpcCalls=[];
  supabaseClient={rpc:async(n,a)=>{rpcCalls.push(n);if(n==='remind_member_report'){remindArgs=a;return {data:{sent:true},error:null};}if(n==='team_today_status')return {data:{target:12,members:[]},error:null};return {data:null,error:null};}};
  byId('teamTodayList').innerHTML='<button data-remind-member="b">Remind</button>';
@@ -138,6 +138,17 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  renderTeamToday({date:'2026-12-06',target:12,members:[{member_id:'1',name:'A',state:'meeting_done',doctors:0,pharmacies:0},{member_id:'2',name:'B',state:'submitted',doctors:12,pharmacies:0},{member_id:'3',name:'C',state:'not_started',doctors:0,pharmacies:0}]});
  ok('meeting day: supervisor sees Meeting day and it is not counted as pending',/Meeting day/.test(byId('teamTodayList').textContent)&&/1 of 2 submitted/.test(byId('teamTodaySummary').textContent)&&/1 meeting day/.test(byId('teamTodaySummary').textContent));
  ok('meeting day: Arabic strings',['Submit meeting day','Meeting day submitted'].every(x=>trAr(x)&&trAr(x)!==x));
+ // today's plan adapts
+ currentProfile={id:'m1',role:'member',status:'active'};
+ const planState={date:'2026-12-06',block:null,meeting_today:true,meeting_used_week:false,meeting_submitted:false};
+ supabaseClient={rpc:async n=>n==='my_today_state'?{data:planState,error:null}:{data:null,error:null},from:()=>{const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:null}),then:r=>r({count:0,data:[]})};return q;}};
+ await loadTodayPlan();
+ ok('plan: meeting-day option is offered first on a meeting day',/meeting day/i.test(byId('todayPlanList').textContent)&&!!byId('todayPlanList').querySelector('[data-plan-go="meeting"]'));
+ Object.assign(planState,{meeting_submitted:true,meeting_used_week:true});await loadTodayPlan();
+ ok('plan: after submitting, report items are optional',/Meeting day submitted/.test(byId('todayPlanList').textContent)&&/optional/.test(byId('todayPlanList').textContent)&&!byId('todayPlanList').querySelector('[data-plan-go="meeting"]'));
+ Object.assign(planState,{block:'friday',meeting_today:false,meeting_submitted:false});await loadTodayPlan();
+ ok('plan: on Friday nothing is asked of the member',/Friday is the weekly holiday/.test(byId('todayPlanList').textContent)&&!byId('todayPlanList').querySelector('[data-plan-go="visits"]'));
+ ok('wording: this week not this cycle',/this week/.test(document.getElementById('memberWeeklyTargetCard').textContent)&&!/this cycle/.test(document.getElementById('memberWeeklyTargetCard').textContent));
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
