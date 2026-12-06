@@ -123,6 +123,21 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('warm: a failed prefetch can be retried',pageWarm.doctors===0&&warmPage('doctors')===true);
  ok('warm: preload lists are per role',PRELOAD_BY_ROLE.member.length>=2&&PRELOAD_BY_ROLE.supervisor.includes('coverage')&&!PRELOAD_BY_ROLE.member.includes('approvals'));
  ok('warm: a recent prefetch is considered fresh',(()=>{pageWarm={visits:Date.now()};return pageIsWarm('visits')&&!pageIsWarm('doctors');})());
+ // meeting-day status
+ const mdOpts=o=>Object.assign({date:'2026-12-06',block:null,status:null,submitted:false,meeting_today:true,meeting_used_week:false,meeting_submitted:false},o||{});
+ renderMyDay(mdOpts());
+ ok('meeting day: button shows on the meeting day',!byId('myDayMeeting').classList.contains('hidden')&&!byId('myDayMeetingButton').classList.contains('hidden')&&byId('myDayMeetingDone').classList.contains('hidden'));
+ renderMyDay(mdOpts({meeting_today:false}));ok('meeting day: no button on other days',byId('myDayMeeting').classList.contains('hidden'));
+ renderMyDay(mdOpts({meeting_used_week:true}));ok('meeting day: no button once used this week on another day',byId('myDayMeeting').classList.contains('hidden'));
+ renderMyDay(mdOpts({meeting_used_week:true,meeting_submitted:true}));
+ ok('meeting day: submitted shows the tag and a no-report hint',!byId('myDayMeetingDone').classList.contains('hidden')&&byId('myDayMeetingButton').classList.contains('hidden')&&/No report is required/.test(byId('myDayHint').textContent));
+ renderMyDay(mdOpts({block:'friday'}));ok('meeting day: hidden on blocked days',byId('myDayMeeting').classList.contains('hidden'));
+ let rpcSeen=[];supabaseClient={rpc:async(n)=>{rpcSeen.push(n);return {data:mdOpts({meeting_used_week:true,meeting_submitted:true}),error:null};}};
+ renderMyDay(mdOpts());byId('myDayMeetingButton').click();await wait(40);
+ ok('meeting day: clicking calls the submit function and updates the card',rpcSeen.includes('member_submit_meeting_day')&&!byId('myDayMeetingDone').classList.contains('hidden'));
+ renderTeamToday({date:'2026-12-06',target:12,members:[{member_id:'1',name:'A',state:'meeting_done',doctors:0,pharmacies:0},{member_id:'2',name:'B',state:'submitted',doctors:12,pharmacies:0},{member_id:'3',name:'C',state:'not_started',doctors:0,pharmacies:0}]});
+ ok('meeting day: supervisor sees Meeting day and it is not counted as pending',/Meeting day/.test(byId('teamTodayList').textContent)&&/1 of 2 submitted/.test(byId('teamTodaySummary').textContent)&&/1 meeting day/.test(byId('teamTodaySummary').textContent));
+ ok('meeting day: Arabic strings',['Submit meeting day','Meeting day submitted'].every(x=>trAr(x)&&trAr(x)!==x));
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;

@@ -46,9 +46,9 @@ const lastToast=()=>[...document.querySelectorAll('#toastHost .toast span')].at(
  await loadDashboardMeeting();
  ok('member overview shows the next meeting',!byId('dashMeetingSection').classList.contains('hidden')&&byId('dashMeeting').textContent.includes('In 3 days'));
  await loadMemberWeeklyTarget();
- ok('cycle target card',byId('memberWeeklyProgress').textContent==='7 / 48'&&byId('memberWeeklyTargetNote').textContent==='Cycle '+day(-2)+' to '+day(4)+' · Target 48 doctors');
+ ok('cycle target card',byId('memberWeeklyProgress').textContent==='7 / 48'&&byId('memberWeeklyTargetNote').textContent==='Week '+day(-2)+' to '+day(4)+' · Target 48 doctors');
  cycle={start:day(-3),end:day(3),target:60,done:0,has_meeting_day:false};await loadMemberWeeklyTarget();
- ok('cycle target without a meeting day',byId('memberWeeklyTargetNote').textContent.endsWith('Meeting day not set'));
+ ok('weekly target is shown the same with or without a meeting day',byId('memberWeeklyTargetNote').textContent==='Week '+day(-3)+' to '+day(3)+' · Target 60 doctors');
  currentProfile={id:'a1',role:'platform_admin',status:'active'};await loadDashboardMeeting();
  ok('admin overview has no single-team countdown',byId('dashMeetingSection').classList.contains('hidden'));
  orgData.teams=[{id:'t9',name:'New',normal_meeting_day:null}];byId('editTeamSelect').innerHTML='<option value="t9">New</option>';loadEditTeamDetails();
