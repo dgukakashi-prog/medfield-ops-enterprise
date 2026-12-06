@@ -106,6 +106,23 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  document.querySelector('dialog [data-cancel]').click();let cancelled=false;try{await g2;}catch(e){cancelled=/cancelled/.test(e.message);}
  ok('two-step: cancelling signs out and stops sign-in',cancelled&&mfaCalls.includes('signout'));
  ok('two-step panel present; Arabic strings',!!byId('mfaPanel')&&['Two-step sign-in','Verify','Turn on'].every(x=>trAr(x)&&trAr(x)!==x));
+ // speed: warm sections
+ currentProfile={role:'member',status:'active',id:'x'};endingSession=false;
+ let warmCalls=[];const origLoaders={};
+ ['visits','doctors','tasks'].forEach(k=>{origLoaders[k]=PAGE_LOADERS[k];PAGE_LOADERS[k]=()=>{warmCalls.push(k);return Promise.resolve();};});
+ pageWarm={};
+ ok('warm: hovering a visible item loads its section once',warmPage('visits')===true&&warmCalls.join()==='visits');
+ ok('warm: a second hover right after does nothing',warmPage('visits')===false&&warmCalls.length===1);
+ ok('warm: hidden items are never loaded',(()=>{const b=document.querySelector('#navigation button[data-page="doctors"]');b.classList.add('hidden');const r=warmPage('doctors');b.classList.remove('hidden');return r===false;})());
+ ok('warm: nothing loads when signed out',(()=>{const keep=currentProfile;currentProfile=null;const r=warmPage('tasks');currentProfile=keep;return r===false;})());
+ pageWarm={};warmCalls=[];
+ document.querySelector('#navigation button[data-page="tasks"]').dispatchEvent(new window.Event('touchstart',{bubbles:true}));
+ ok('warm: touching a menu item prefetches it',warmCalls.join()==='tasks');
+ PAGE_LOADERS.doctors=()=>{warmCalls.push('doctors');return Promise.reject(new Error('x'));};pageWarm={};warmCalls=[];
+ warmPage('doctors');await wait(20);
+ ok('warm: a failed prefetch can be retried',pageWarm.doctors===0&&warmPage('doctors')===true);
+ ok('warm: preload lists are per role',PRELOAD_BY_ROLE.member.length>=2&&PRELOAD_BY_ROLE.supervisor.includes('coverage')&&!PRELOAD_BY_ROLE.member.includes('approvals'));
+ ok('warm: a recent prefetch is considered fresh',(()=>{pageWarm={visits:Date.now()};return pageIsWarm('visits')&&!pageIsWarm('doctors');})());
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;

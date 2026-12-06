@@ -823,6 +823,7 @@
     }
     function showApp(profile) {
       currentProfile = profile;
+      setTimeout(()=>{try{schedulePreload();}catch(_){}} ,0);
       setupTasksGiftsRoles();if(typeof setupQuickAdd==="function")setupQuickAdd();if(typeof restoreFilters==="function")restoreFilters();
       const suspendedReadOnly = profile.role === "member" && profile.status === "suspended";
       document.querySelector('[data-page="teams"]').classList.toggle("hidden", profile.role !== "platform_admin" || suspendedReadOnly);
@@ -1001,6 +1002,34 @@
     });
 
     document.getElementById("logoutButton").addEventListener("click", () => signOutAndReset());
+    // ---- Speed: warm sections ahead of the click (preload after sign-in, prefetch on hover/touch) ----
+    const PAGE_LOADERS={dayoff:()=>loadDayOffPage(),reports:()=>loadAnalytics(),notifications:()=>loadNotifications(),schedule:()=>loadSchedulePage(),approvals:()=>loadApprovalsPage(),coverage:()=>loadCoverage(),tasks:()=>loadTasksData(),gifts:()=>loadGiftsData(),doctors:()=>loadDoctorsData(),inventory:()=>loadInventoryData(),visits:()=>loadVisitsData(),history:()=>loadAccountHistory()};
+    const PRELOAD_BY_ROLE={member:["visits","doctors","tasks"],supervisor:["visits","coverage","approvals"],platform_admin:["visits","doctors","approvals"]};
+    let pageWarm={};let preloadTimers=[];
+    function pageIsWarm(page,maxAge){const t=pageWarm[page];return !!t&&Date.now()-t<(maxAge||20000);}
+    function warmPage(page){
+      if(!currentProfile||endingSession||currentProfile.status==="suspended")return false;
+      const fn=PAGE_LOADERS[page];if(!fn)return false;
+      const btn=document.querySelector('#navigation button[data-page="'+page+'"]');
+      if(!btn||btn.classList.contains("hidden"))return false;
+      if(pageIsWarm(page,30000))return false;
+      pageWarm[page]=Date.now();
+      try{Promise.resolve(fn()).catch(()=>{pageWarm[page]=0;});}catch(_){pageWarm[page]=0;}
+      return true;
+    }
+    function schedulePreload(){
+      preloadTimers.forEach(clearTimeout);preloadTimers=[];pageWarm={};
+      const conn=navigator.connection;if(conn&&conn.saveData)return;
+      const list=PRELOAD_BY_ROLE[currentProfile&&currentProfile.role]||[];
+      list.forEach((page,i)=>preloadTimers.push(setTimeout(()=>warmPage(page),2000+i*900)));
+    }
+    (function(){
+      const nav=document.getElementById("navigation");if(!nav)return;
+      const hint=event=>{const b=event.target.closest&&event.target.closest("button[data-page]");if(b)warmPage(b.dataset.page);};
+      nav.addEventListener("pointerover",event=>{if(event.pointerType==="touch")return;hint(event);});
+      nav.addEventListener("touchstart",hint,{passive:true});
+      nav.addEventListener("focusin",hint);
+    })();
     document.getElementById("navigation").addEventListener("click", async event => {
       const button = event.target.closest("button[data-page]");
       if (!button) return;
@@ -1008,6 +1037,7 @@
       const labels = {overview:"Overview",teams:"Teams & people",schedule:"Team schedule",profile:"My profile",history:"My history",doctors:"Doctors",coverage:"Coverage",visits:"Visits & reports",dayoff:"Day-off management",inventory:"Inventory",approvals:"Approvals",reports:"Analytics",notifications:"Notifications",audit:"Audit log",tasks:"Tasks",gifts:"Gifts"};
       const page = button.dataset.page;
       if (currentProfile?.status === "suspended" && page !== "history") return;
+      const warmNow = pageIsWarm(page);pageWarm[page]=Date.now();
       const label = labels[page];
       document.getElementById("crumbPage").textContent = label;
       document.getElementById("pageTitle").textContent = label;
@@ -1043,22 +1073,22 @@
       document.getElementById("tasksManagementPage").classList.toggle("hidden", !canOpenTasks);
       document.getElementById("giftsManagementPage").classList.toggle("hidden", !canOpenGifts);
       document.getElementById("modulePage").classList.toggle("hidden", page === "overview" || page === "history" || canManageTeams || canOpenDoctors || canOpenInventory || canOpenVisits || canOpenDayOff || canOpenAnalytics || canOpenNotifications || canOpenSchedule || canOpenProfile || canOpenApprovals || canOpenAudit || canOpenCoverage || canOpenTasks || canOpenGifts);
-      if (canOpenDayOff) loadDayOffPage().catch(err => showDayOffMessage(err.message,"error"));
-      if (canOpenAnalytics) loadAnalytics().catch(err => showAnalyticsMessage(err.message,"error"));
-      if (canOpenNotifications) loadNotifications().catch(err => showNotificationMessage(err.message,"error"));
-      if (canOpenSchedule) loadSchedulePage().catch(err => showScheduleMessage(err.message,"error"));
+      if (canOpenDayOff && !warmNow) loadDayOffPage().catch(err => showDayOffMessage(err.message,"error"));
+      if (canOpenAnalytics && !warmNow) loadAnalytics().catch(err => showAnalyticsMessage(err.message,"error"));
+      if (canOpenNotifications && !warmNow) loadNotifications().catch(err => showNotificationMessage(err.message,"error"));
+      if (canOpenSchedule && !warmNow) loadSchedulePage().catch(err => showScheduleMessage(err.message,"error"));
       if (canOpenProfile) { loadMyProfile().catch(err => showProfileMessage(err.message,"error")); loadProfileOverview().catch(err => console.warn(err)); }
-      if (page === "history") loadAccountHistory().catch(err => showHistoryError(err));
-      if (canOpenApprovals) loadApprovalsPage().catch(err => showApprovalsMessage(err.message,"error"));
+      if (page === "history" && !warmNow) loadAccountHistory().catch(err => showHistoryError(err));
+      if (canOpenApprovals && !warmNow) loadApprovalsPage().catch(err => showApprovalsMessage(err.message,"error"));
       if (canOpenAudit) loadAuditLog(0).catch(err => showAuditMessage(err.message,"error"));
-      if (canOpenCoverage) loadCoverage().catch(err => toast(err.message,"error"));
-      if (canOpenTasks) loadTasksData().catch(err => toast(err.message,"error"));
-      if (canOpenGifts) loadGiftsData().catch(err => toast(err.message,"error"));
+      if (canOpenCoverage && !warmNow) loadCoverage().catch(err => toast(err.message,"error"));
+      if (canOpenTasks && !warmNow) loadTasksData().catch(err => toast(err.message,"error"));
+      if (canOpenGifts && !warmNow) loadGiftsData().catch(err => toast(err.message,"error"));
       document.getElementById("moduleHeading").textContent = label;
       if (page === "teams" && currentProfile?.role === "platform_admin") { await loadOrganizationData(); }
-      if (page === "doctors") { await loadDoctorsData(); }
-      if (page === "inventory") { await loadInventoryData(); }
-      if (page === "visits") { await loadVisitsData(); }
+      if (page === "doctors" && !warmNow) { await loadDoctorsData(); }
+      if (page === "inventory" && !warmNow) { await loadInventoryData(); }
+      if (page === "visits" && !warmNow) { await loadVisitsData(); }
       if (page === "overview") loadDashboardData().catch(err => console.warn("Dashboard refresh failed:",err));
     });
 
