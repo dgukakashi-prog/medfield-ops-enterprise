@@ -149,6 +149,8 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  Object.assign(planState,{block:'friday',meeting_today:false,meeting_submitted:false});await loadTodayPlan();
  ok('plan: on Friday nothing is asked of the member',/Friday is the weekly holiday/.test(byId('todayPlanList').textContent)&&!byId('todayPlanList').querySelector('[data-plan-go="visits"]'));
  ok('wording: this week not this cycle',/this week/.test(document.getElementById('memberWeeklyTargetCard').textContent)&&!/this cycle/.test(document.getElementById('memberWeeklyTargetCard').textContent));
+ renderTeamToday({target:12,members:[{member_id:'c',name:'Cara',state:'in_field',doctors:1,pharmacies:0,meeting_day:true,meeting_today:true,week_done:2,week_target:60}]});
+ ok('team today: a member who submitted the meeting day is not told "meeting day today"',byId('teamTodayList').textContent.includes('Meeting day')&&!byId('teamTodayList').textContent.includes('Meeting day today'));
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
