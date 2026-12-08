@@ -182,9 +182,9 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  currentProfile={id:'m1',role:'member',status:'active'};byId('visitReportDate').value='2026-11-20';
  showVisitsMessage('Older visit dates require supervisor approval','error');
  const lt=[...document.querySelectorAll('#toastHost .toast')].pop();
- ok('late entry: the error becomes a warning with two actions',!!lt&&lt.classList.contains('warning')&&lt.querySelectorAll('button.action-btn').length===2&&/Request late entry/.test(lt.textContent)&&/Open the late-entry form/.test(lt.textContent));
+ ok('late entry: the error becomes a warning with two actions',!!lt&&lt.classList.contains('warning')&&lt.querySelectorAll('.toast-actions button').length===2&&/Request late entry/.test(lt.textContent)&&/Open the late-entry form/.test(lt.textContent));
  let rpcArgs=null;supabaseClient={from:()=>qb(),rpc:async(n,a)=>{if(n==='member_request_late_entry')rpcArgs=a;return {data:null,error:null};}};
- lt.querySelector('button.action-btn').click();await wait(60);
+ lt.querySelector('.toast-actions button').click();await wait(60);
  const ld=document.querySelector('dialog');ok('late entry: Request opens a reason dialog right here',!!ld&&ld.querySelector('[data-note]'));
  if(ld){ld.querySelector('[data-note]').value='Was in the clinic all day';ld.querySelector('[data-ok]').click();await wait(80);}
  ok('late entry: sending submits the request for that date',!!rpcArgs&&rpcArgs.p_requested_date==='2026-11-20'&&rpcArgs.p_reason==='Was in the clinic all day');
@@ -193,7 +193,7 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  currentProfile={id:'m1',role:'member',status:'active'};
  showVisitsMessage('Supervisor approval is required before entering this date','error');
  const lt2=[...document.querySelectorAll('#toastHost .toast')].pop();
- ok('late entry: the real "Supervisor approval is required" message also gets the buttons',!!lt2&&lt2.querySelectorAll('button.action-btn').length===2);
+ ok('late entry: the real "Supervisor approval is required" message also gets the buttons',!!lt2&&lt2.querySelectorAll('.toast-actions button').length===2);
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
