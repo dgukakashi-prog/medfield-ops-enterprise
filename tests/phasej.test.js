@@ -151,6 +151,15 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('wording: this week not this cycle',/this week/.test(document.getElementById('memberWeeklyTargetCard').textContent)&&!/this cycle/.test(document.getElementById('memberWeeklyTargetCard').textContent));
  renderTeamToday({target:12,members:[{member_id:'c',name:'Cara',state:'in_field',doctors:1,pharmacies:0,meeting_day:true,meeting_today:true,week_done:2,week_target:60}]});
  ok('team today: a member who submitted the meeting day is not told "meeting day today"',byId('teamTodayList').textContent.includes('Meeting day')&&!byId('teamTodayList').textContent.includes('Meeting day today'));
+ // keep the location after a visit is saved
+ currentProfile={id:'m1',role:'member',status:'active'};
+ visitData.locations=[{id:'l1',name:'Clinic A'},{id:'l2',name:'Clinic B'}];visitData.doctors=visitData.doctors||[];
+ byId('visitLocation').innerHTML='<option value="">Select location</option><option value="l1">Clinic A</option><option value="l2">Clinic B</option>';
+ byId('visitLocation').value='l2';byId('visitNotes').value='some note';
+ resetVisitFormKeepLocation();
+ ok('visit form: location stays selected after a save',byId('visitLocation').value==='l2'&&byId('visitNotes').value==='');
+ byId('visitLocation').value='';resetVisitFormKeepLocation();
+ ok('visit form: nothing is forced when no location was chosen',byId('visitLocation').value==='');
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;

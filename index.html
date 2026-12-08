@@ -1868,12 +1868,17 @@
     byId("visitType").addEventListener("change",()=>{const doctor=byId("visitType").value==="doctor";byId("visitDoctorField").classList.toggle("hidden",!doctor);byId("visitPharmacyField").classList.toggle("hidden",doctor);byId("visitDoctor").required=doctor;byId("visitLocation").required=doctor&&currentProfile?.role==="member";byId("visitPharmacy").required=!doctor;byId("visitSpecialty").disabled=!doctor;byId("visitLocationField").classList.toggle("hidden",!doctor);byId("visitSpecialtyField").classList.toggle("hidden",!doctor);if(!doctor){byId("visitLocation").value="";byId("visitSpecialty").value="";}fillVisitDoctors();});
     byId("visitDoctor").addEventListener("change",()=>{const opt=byId("visitDoctor").selectedOptions[0];byId("visitSpecialty").value=opt?.dataset.specialty||"";});
     byId("openVisitReportButton").addEventListener("click",()=>openOrLoadVisitReport(true));
+    function resetVisitFormKeepLocation(){
+      const loc=byId("visitLocation").value,form=byId("visitEntryForm");
+      form.reset();byId("visitType").dispatchEvent(new Event("change"));
+      if(loc&&[...byId("visitLocation").options].some(o=>o.value===loc)){byId("visitLocation").value=loc;byId("visitLocation").dispatchEvent(new Event("change"));}
+    }
     byId("visitEntryForm").addEventListener("submit",async e=>{
       e.preventDefault();if(!navigator.onLine||!visitData.report){queueVisitFromForm();return;}if(visitData.report.status!=="open")return;const button=byId("addVisitButton");setButtonBusy(button,true,"Saving…");
       try{const product=byId("visitSampleProduct").value,qty=Number(byId("visitSampleQuantity").value);if(product&&(!Number.isInteger(qty)||qty<=0))throw new Error("Enter a valid positive sample quantity.");if(!product&&byId("visitSampleQuantity").value)throw new Error("Select a sample product or clear the quantity.");
         {const av=product?sampleAvailable(product):null;if(av!==null&&qty>av)throw new Error(`Only ${av} available in your inventory for this sample.`);}
         const {error}=await supabaseClient.rpc("member_add_visit",{p_client_id:(window.__visitCid=crypto.randomUUID()),p_daily_report_id:visitData.report.id,p_visit_type:byId("visitType").value,p_doctor_id:byId("visitType").value==="doctor"?byId("visitDoctor").value:null,p_doctor_name:null,p_specialty:byId("visitType").value==="doctor"?(byId("visitSpecialty").value.trim()||null):null,p_pharmacy_name:byId("visitType").value==="pharmacy"?byId("visitPharmacy").value.trim():null,p_location_id:byId("visitType").value==="doctor"?(byId("visitLocation").value||null):null,p_notes:byId("visitNotes").value.trim()||null,p_samples:product?[{product_id:product,quantity:qty}]:[]});if(error)throw error;
-        byId("visitEntryForm").reset();byId("visitType").dispatchEvent(new Event("change"));await openOrLoadVisitReport(false);await applyMemberStock();loadMemberWeeklyTarget();showVisitsMessage("Visit saved. Any distributed samples were deducted from your inventory.");
+        resetVisitFormKeepLocation();await openOrLoadVisitReport(false);await applyMemberStock();loadMemberWeeklyTarget();showVisitsMessage("Visit saved. Any distributed samples were deducted from your inventory.");
       }catch(err){if(isNetworkError(err)){const has=byId("visitType").value==="doctor"?byId("visitDoctor").value:byId("visitPharmacy").value.trim();if(has)queueVisitFromForm(window.__visitCid);else showVisitsMessage("Connection lost while refreshing. Your visit was saved; reload the report when online.","warning");}else showVisitsMessage(err.message,"error");}finally{setButtonBusy(button,false);}
     });
     byId("submitVisitReportButton").addEventListener("click",async()=>{if(!visitData.report)return;const button=byId("submitVisitReportButton");if(!await askConfirm("Submit this daily report?","You will not be able to add more visits after submission.","Submit"))return;setButtonBusy(button,true,"Submitting…");try{const {data,error}=await supabaseClient.rpc("member_submit_daily_report",{p_daily_report_id:visitData.report.id});if(error)throw error;await openOrLoadVisitReport(false);const alerts=data?.alerts||[];showVisitsMessage(alerts.length?`Report submitted. Supervisor alert: ${alerts.join("; ")}`:"Daily report submitted successfully.",alerts.length?"warning":"success");}catch(err){showVisitsMessage(err.message,"error");}finally{setButtonBusy(button,false);}});
@@ -3261,7 +3266,7 @@
       const doc=visitData.doctors.find(d=>d.id===doctorId);
       q.push({cid:cid||crypto.randomUUID(),date,type,doctorId,label:type==="doctor"?(doc?.full_name||"Doctor"):pharm,specialty:type==="doctor"?(byId("visitSpecialty").value.trim()||doc?.specialty||null):null,pharmacy:pharm,locationId:type==="doctor"?(byId("visitLocation").value||null):null,notes:byId("visitNotes").value.trim()||null,sample:product?{product_id:product,quantity:qty}:null,savedAt:Date.now(),fatal:false,error:null});
       try{saveQueue(q);}catch(err){return bad(err.message);}
-      byId("visitEntryForm").reset();byId("visitType").dispatchEvent(new Event("change"));renderOfflineQueue();
+      resetVisitFormKeepLocation();renderOfflineQueue();
       showVisitsMessage(navigator.onLine?"Weak connection: visit saved on this device and will sync automatically.":"Offline: visit saved on this device and will sync automatically when you are back online.","warning");
     }
     let syncing=false;
