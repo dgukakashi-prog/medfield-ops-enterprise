@@ -160,6 +160,36 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('visit form: location stays selected after a save',byId('visitLocation').value==='l2'&&byId('visitNotes').value==='');
  byId('visitLocation').value='';resetVisitFormKeepLocation();
  ok('visit form: nothing is forced when no location was chosen',byId('visitLocation').value==='');
+ // notification center: unread by default, categories, paging
+ currentProfile={id:'u1',role:'supervisor',status:'active'};
+ const calls=[];const mkRows=n=>Array.from({length:n},(_,i)=>({id:'n'+i,event_type:'field_status',title:'T'+i,body:'B',related_record_id:null,created_at:'2026-12-08T04:00:00Z',read_at:null}));
+ let totalRows=40;
+ const qb=()=>{const q={_c:[],select(c,o){this._c.push(['select',o&&o.head]);return this;},eq(){return this;},is(a,b){calls.push('is:'+a);return this;},not(a,b,c){calls.push('not:'+a);return this;},in(a,v){calls.push('in:'+a+':'+v.length);return this;},or(x){calls.push('or:'+x);return this;},order(){return this;},limit(){return this;},range(a,b){calls.push('range:'+a+'-'+b);return this;},then(r){return r({data:mkRows(Math.min(15,totalRows)),count:totalRows,error:null});}};return q;};
+ supabaseClient={from:()=>qb(),rpc:async()=>({data:null,error:null})};
+ ok('notifications: default view is unread only',byId('notificationFilter').value==='unread');
+ notifPage=0;await loadNotifications();
+ ok('notifications: loads 15 at a time, unread only by default',calls.includes('range:0-14')&&calls.includes('is:read_at'));
+ ok('notifications: pager shows the range and enables Next',byId('notificationPageInfo').textContent==='1–15 of 40'&&byId('notificationNext').disabled===false&&byId('notificationPrev').disabled===true);
+ calls.length=0;byId('notificationNext').click();await wait(40);
+ ok('notifications: Next asks for the following 15',calls.includes('range:15-29')&&byId('notificationPrev').disabled===false);
+ calls.length=0;byId('notificationCategory').value='tasks';byId('notificationCategory').dispatchEvent(new window.Event('change'));await wait(40);
+ ok('notifications: a type filter restarts on page one and filters by type',calls.includes('range:0-14')&&calls.includes('in:event_type:3'));
+ calls.length=0;byId('notificationFilter').value='all';byId('notificationCategory').value='';byId('notificationSearch').value='Hani, (x)';byId('notificationFilter').dispatchEvent(new window.Event('change'));await wait(40);
+ ok('notifications: All shows read ones too and search text is made safe',calls.filter(c=>c==='is:read_at').length===1&&calls.some(c=>c.startsWith('or:title.ilike.%Hani')&&c.split(',').length===2&&c.indexOf('(')<0));
+ currentProfile={id:'m1',role:'member',status:'active'};byId('notificationSearch').value='';await loadNotifications();
+ ok('notifications: members do not get the member search box',byId('notificationSearch').classList.contains('hidden'));
+ // late-entry prompt instead of a stuck red error
+ currentProfile={id:'m1',role:'member',status:'active'};byId('visitReportDate').value='2026-11-20';
+ showVisitsMessage('Older visit dates require supervisor approval','error');
+ const lt=[...document.querySelectorAll('#toastHost .toast')].pop();
+ ok('late entry: the error becomes a warning with two actions',!!lt&&lt.classList.contains('warning')&&lt.querySelectorAll('button.action-btn').length===2&&/Request late entry/.test(lt.textContent)&&/Open the late-entry form/.test(lt.textContent));
+ let rpcArgs=null;supabaseClient={from:()=>qb(),rpc:async(n,a)=>{if(n==='member_request_late_entry')rpcArgs=a;return {data:null,error:null};}};
+ lt.querySelector('button.action-btn').click();await wait(60);
+ const ld=document.querySelector('dialog');ok('late entry: Request opens a reason dialog right here',!!ld&&ld.querySelector('[data-note]'));
+ if(ld){ld.querySelector('[data-note]').value='Was in the clinic all day';ld.querySelector('[data-ok]').click();await wait(80);}
+ ok('late entry: sending submits the request for that date',!!rpcArgs&&rpcArgs.p_requested_date==='2026-11-20'&&rpcArgs.p_reason==='Was in the clinic all day');
+ toast('Something failed','error');const et=[...document.querySelectorAll('#toastHost .toast')].pop();ok('toast: plain errors still show',et&&et.classList.contains('error'));
+ ok('late entry: Arabic strings',['Request late entry','Open the late-entry form','Previous','Next'].every(x=>trAr(x)&&trAr(x)!==x));
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
