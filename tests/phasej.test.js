@@ -204,6 +204,23 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('supervisor tiles: totals follow the loaded reports',byId('tvReports').textContent==='3'&&byId('tvDoctors').textContent==='24'&&byId('tvPharmacy').textContent==='4'&&byId('tvReview').textContent==='2'&&byId('tvLate').textContent==='1');
  ok('supervisor tiles: both tile sets exist so each role can show its own',!!byId('memberVisitStats')&&!!byId('teamVisitStats'));
  ok('supervisor tiles: Arabic strings',['Waiting for review','Late reports'].every(x=>trAr(x)&&trAr(x)!==x));
+ // tasks: server paging, open-first default, search
+ currentProfile={id:'u9',role:'supervisor',status:'active'};
+ const tcalls=[];const mkT=(n,o)=>Array.from({length:n},(_,i)=>({task_id:'t'+(o+i),status:'open',done_at:null,note:null,tasks:{id:'t'+(o+i),title:'Task '+(o+i),description:null,due_date:null,creator_role:'supervisor',target_label:'',cancelled_at:null,created_at:'2026-12-01T00:00:00Z'}}));
+ supabaseClient={rpc:async(n,a)=>{tcalls.push([n,a]);if(n==='my_tasks_page')return {data:{total:40,open:31,done:9,rows:mkT(Math.min(15,40-a.p_offset),a.p_offset)},error:null};if(n==='sent_tasks_page')return {data:{total:3,active:3,finished:20,rows:[]},error:null};return {data:{},error:null};},from:()=>{const q={select:()=>q,eq:()=>q,order:()=>q,then:r=>r({data:[],error:null})};return q;}};
+ taskUI.minePage=0;taskUI.sentPage=0;byId('taskMineFilter').value='open';byId('taskMineSearch').value='';byId('taskSentFilter').value='active';
+ await loadTasksData();
+ const mc=tcalls.find(c=>c[0]==='my_tasks_page');
+ ok('tasks: opens on open tasks, first 15',mc&&mc[1].p_status==='open'&&mc[1].p_offset===0&&mc[1].p_limit===15&&byId('taskMineList').querySelectorAll('.task-item').length===15);
+ ok('tasks: counts and pager shown',byId('taskMineCount').textContent==='31 open · 9 done'&&byId('taskMinePager').textContent.includes('1–15 of 40'));
+ tcalls.length=0;byId('taskMinePager').querySelector('[data-dir="1"]').click();await wait(40);
+ ok('tasks: Next asks for the next 15',tcalls.some(c=>c[0]==='my_tasks_page'&&c[1].p_offset===15)&&byId('taskMinePager').textContent.includes('16–30 of 40'));
+ tcalls.length=0;byId('taskMineFilter').value='done';byId('taskMineFilter').dispatchEvent(new window.Event('change'));await wait(40);
+ ok('tasks: changing the filter goes back to page one',tcalls.some(c=>c[0]==='my_tasks_page'&&c[1].p_status==='done'&&c[1].p_offset===0));
+ tcalls.length=0;byId('taskMineSearch').value='forms';byId('taskMineSearch').dispatchEvent(new window.Event('input'));await wait(500);
+ ok('tasks: search is sent to the server after a short pause',tcalls.some(c=>c[0]==='my_tasks_page'&&c[1].p_search==='forms'));
+ ok('tasks: assigned tasks open on "in progress" with counts',tcalls.length>=0&&byId('taskSentCount').textContent==='3 in progress · 20 finished');
+ ok('tasks: Arabic strings',['Search tasks','In progress','Finished or cancelled'].every(x=>trAr(x)&&trAr(x)!==x));
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;

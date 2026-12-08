@@ -20,6 +20,14 @@ const dclick=async sel=>{dlg().querySelector(sel).click();await wait(40);};
  const from=t=>{let rows=tables[t]||[];const q=new Proxy({},{get:(_,k)=>k==='then'?res=>res({data:rows,error:null,count:rows.length}):(k==='eq'?(c,v)=>{rows=rows.filter(r=>!(c in r)||r[c]===v);return q;}:()=>q)});return {select:()=>q};};
  supabaseClient={from,auth:{getSession:async()=>({data:{session:null}}),onAuthStateChange:()=>{}},rpc:async(n,a)=>{calls.push([n,a]);if(fail&&n===fail.name)return {data:null,error:{message:fail.msg}};
    if(n==='doctor_scope_locations')return {data:[{id:'l1',name:'Clinic A'},{id:'l2',name:'Clinic B'}],error:null};
+   if(n==='my_tasks_page'){const all=(tables.task_assignees||[]).filter(r=>r.tasks&&!r.tasks.cancelled_at);const q=(a.p_search||'').toLowerCase();const m=all.filter(r=>!q||r.tasks.title.toLowerCase().includes(q));
+     const sel=m.filter(r=>a.p_status==='all'||r.status===a.p_status);sel.sort((x,y)=>(x.status===y.status?0:x.status==='open'?-1:1)||String(x.tasks.due_date||'9999').localeCompare(String(y.tasks.due_date||'9999')));
+     return {data:{total:sel.length,open:m.filter(r=>r.status==='open').length,done:m.filter(r=>r.status==='done').length,rows:sel.slice(a.p_offset,a.p_offset+a.p_limit)},error:null};}
+   if(n==='sent_tasks_page'){const prof=id=>((tables.profiles||[]).find(p=>p.id===id)||{}).full_name||null;const q=(a.p_search||'').toLowerCase();
+     const fin=x=>!!x.cancelled_at||((x.task_assignees||[]).length>0&&(x.task_assignees||[]).every(s=>s.status==='done'));
+     const m=(tables.tasks||[]).filter(x=>!q||x.title.toLowerCase().includes(q));const sel=m.filter(x=>a.p_filter==='all'||(a.p_filter==='active'?!fin(x):fin(x)));
+     const dec=x=>({...x,created_by_name:prof(x.created_by),task_assignees:(x.task_assignees||[]).map(s=>({...s,name:prof(s.user_id)}))});
+     return {data:{total:sel.length,active:m.filter(x=>!fin(x)).length,finished:m.filter(fin).length,rows:sel.slice(a.p_offset,a.p_offset+a.p_limit).map(dec)},error:null};}
    return {data:rpcData[n]||{},error:null};}};
  // ================= TASKS: member =================
  currentProfile={id:'m1',role:'member',status:'active'};setupTasksGiftsRoles();
@@ -33,10 +41,10 @@ const dclick=async sel=>{dlg().querySelector(sel).click();await wait(40);};
  ok('member: overdue task is flagged',items[0].querySelector('.status-tag.suspended')&&items[0].textContent.includes('Overdue'));
  ok('member: who assigned it is shown',items[0].textContent.includes('From the administrator')&&items[1].textContent.includes('From your supervisor'));
  ok('member: task text is escaped',!byId('taskMineList').querySelector('b')&&items[0].textContent.includes('<b>x</b>'));
- byId('taskMineFilter').value='done';fire(byId('taskMineFilter'));
+ byId('taskMineFilter').value='done';fire(byId('taskMineFilter'));await wait(30);
  ok('member: Done filter shows finished task with the note',byId('taskMineList').textContent.includes('Finished')&&byId('taskMineList').textContent.includes('all good')&&byId('taskMineList').querySelector('[data-task-reopen]'));
- byId('taskMineFilter').value='all';fire(byId('taskMineFilter'));ok('member: All shows all three',byId('taskMineList').querySelectorAll('.task-item').length===3);
- byId('taskMineFilter').value='open';fire(byId('taskMineFilter'));
+ byId('taskMineFilter').value='all';fire(byId('taskMineFilter'));await wait(30);ok('member: All shows all three',byId('taskMineList').querySelectorAll('.task-item').length===3);
+ byId('taskMineFilter').value='open';fire(byId('taskMineFilter'));await wait(30);
  ok('member: no assign or assigned-tasks sections',byId('taskAssignCard').classList.contains('hidden')&&byId('taskSentCard').classList.contains('hidden'));
  // complete with a note
  calls.length=0;byId('taskMineList').querySelector('[data-task-done="t1"]').click();await wait(20);
@@ -47,10 +55,10 @@ const dclick=async sel=>{dlg().querySelector(sel).click();await wait(40);};
  ok('done: dialog closed',!dlg());
  calls.length=0;byId('taskMineList').querySelector('[data-task-done="t2"]').click();await wait(20);await dclick('[data-cancel]');
  ok('done: cancelling the dialog sends nothing',!calls.some(c=>c[0]==='set_task_done')&&!dlg());
- byId('taskMineFilter').value='done';fire(byId('taskMineFilter'));calls.length=0;
+ byId('taskMineFilter').value='done';fire(byId('taskMineFilter'));await wait(30);calls.length=0;
  byId('taskMineList').querySelector('[data-task-reopen]').click();await wait(40);
  ok('reopen: sends done=false',calls.some(c=>c[0]==='set_task_done'&&c[1].p_done===false));
- fail={name:'set_task_done',msg:'This task is no longer available'};byId('taskMineFilter').value='open';fire(byId('taskMineFilter'));byId('taskMineList').querySelector('[data-task-done]').click();await wait(20);await dclick('[data-ok]');
+ fail={name:'set_task_done',msg:'This task is no longer available'};byId('taskMineFilter').value='open';fire(byId('taskMineFilter'));await wait(30);byId('taskMineList').querySelector('[data-task-done]').click();await wait(20);await dclick('[data-ok]');
  ok('done: server refusal shown',lastToast()==='This task is no longer available');fail=null;
  // ================= TASKS: admin =================
  currentProfile={id:'a1',role:'platform_admin',status:'active'};setupTasksGiftsRoles();
@@ -61,6 +69,7 @@ const dclick=async sel=>{dlg().querySelector(sel).click();await wait(40);};
  ok('admin: assign and assigned-tasks sections available',!byId('taskAssignCard').classList.contains('hidden')&&!byId('taskSentCard').classList.contains('hidden'));
  ok('admin: audience and team pickers shown, member picker hidden',!byId('taskAudienceField').classList.contains('hidden')&&!byId('taskAdminTargets').classList.contains('hidden')&&byId('taskSupTargets').classList.contains('hidden'));
  ok('admin: team checkboxes list every team',byId('taskTeamBoxes').querySelectorAll('input').length===2);
+ byId('taskSentFilter').value='all';fire(byId('taskSentFilter'));await wait(30);
  const sent=[...byId('taskSentList').querySelectorAll('.task-item')];
  ok('admin: sees every task with creator name and progress',sent.length===2&&sent[0].textContent.includes('Sara Sup')&&sent[0].textContent.includes('1 of 2 done'));
  ok('admin: progress bar is half full',sent[0].querySelector('.stage8-fill').style.width==='50%');
