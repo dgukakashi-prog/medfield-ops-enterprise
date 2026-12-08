@@ -194,6 +194,7 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  showVisitsMessage('Supervisor approval is required before entering this date','error');
  const lt2=[...document.querySelectorAll('#toastHost .toast')].pop();
  ok('late entry: the real "Supervisor approval is required" message also gets the buttons',!!lt2&&lt2.querySelectorAll('.toast-actions button').length===2);
+ ok('labels: daily pace and weekly wording, no fixed daily 12',document.body.textContent.includes('Daily pace')&&!document.body.textContent.includes('Doctor target / day')&&!document.body.textContent.includes('12-doctor target')&&!!document.querySelector('[aria-label="Weekly progress"],[aria-label="Weekly progress"]')||document.body.innerHTML.includes('Weekly progress'));
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
