@@ -195,6 +195,15 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  const lt2=[...document.querySelectorAll('#toastHost .toast')].pop();
  ok('late entry: the real "Supervisor approval is required" message also gets the buttons',!!lt2&&lt2.querySelectorAll('.toast-actions button').length===2);
  ok('labels: daily pace and weekly wording, no fixed daily 12',document.body.textContent.includes('Daily pace')&&!document.body.textContent.includes('Doctor target / day')&&!document.body.textContent.includes('12-doctor target')&&!!document.querySelector('[aria-label="Weekly progress"],[aria-label="Weekly progress"]')||document.body.innerHTML.includes('Weekly progress'));
+ // supervisor sees team figures instead of the member's own tiles
+ currentProfile={id:'s1',role:'supervisor',status:'active'};
+ visitData.reports=[];
+ const sup=[{id:'1',visit_date:'2026-12-08',member_name:'A',status:'under_review',is_late:false,doctors:2,pharmacies:1},{id:'2',visit_date:'2026-12-07',member_name:'B',status:'submitted',is_late:true,doctors:10,pharmacies:0},{id:'3',visit_date:'2026-12-06',member_name:'C',status:'reviewed',is_late:false,doctors:12,pharmacies:3}];
+ supabaseClient={from:()=>{const q={select:()=>q,eq:()=>q,order:()=>q,then:r=>r({data:[],error:null})};return q;},rpc:async n=>n==='recent_reports'?{data:sup,error:null}:n==='team_cycle'?{data:{start:'2026-12-05',end:'2026-12-10',has_meeting_day:true},error:null}:{data:[],error:null}};
+ byId('visitsPMode').value='today';await loadSupervisorReports(false);
+ ok('supervisor tiles: totals follow the loaded reports',byId('tvReports').textContent==='3'&&byId('tvDoctors').textContent==='24'&&byId('tvPharmacy').textContent==='4'&&byId('tvReview').textContent==='2'&&byId('tvLate').textContent==='1');
+ ok('supervisor tiles: both tile sets exist so each role can show its own',!!byId('memberVisitStats')&&!!byId('teamVisitStats'));
+ ok('supervisor tiles: Arabic strings',['Waiting for review','Late reports'].every(x=>trAr(x)&&trAr(x)!==x));
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
