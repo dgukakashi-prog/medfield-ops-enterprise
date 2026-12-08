@@ -190,6 +190,10 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('late entry: sending submits the request for that date',!!rpcArgs&&rpcArgs.p_requested_date==='2026-11-20'&&rpcArgs.p_reason==='Was in the clinic all day');
  toast('Something failed','error');const et=[...document.querySelectorAll('#toastHost .toast')].pop();ok('toast: plain errors still show',et&&et.classList.contains('error'));
  ok('late entry: Arabic strings',['Request late entry','Open the late-entry form','Previous','Next'].every(x=>trAr(x)&&trAr(x)!==x));
+ currentProfile={id:'m1',role:'member',status:'active'};
+ showVisitsMessage('Supervisor approval is required before entering this date','error');
+ const lt2=[...document.querySelectorAll('#toastHost .toast')].pop();
+ ok('late entry: the real "Supervisor approval is required" message also gets the buttons',!!lt2&&lt2.querySelectorAll('button.action-btn').length===2);
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;

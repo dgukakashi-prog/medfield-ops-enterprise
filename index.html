@@ -1731,7 +1731,7 @@
     const todayISO=()=>new Intl.DateTimeFormat("en-CA",{timeZone:DAMASCUS_TZ}).format(new Date());
     const shiftISO=(iso,days)=>{const d=new Date(iso+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);};
     function showVisitsMessage(message,type="success"){
-      if(type==="error"&&currentProfile?.role==="member"&&/older visit dates require supervisor approval|older than yesterday/i.test(String(message))){lateEntryPrompt();return;}
+      if(type==="error"&&currentProfile?.role==="member"&&/supervisor approval|older than yesterday/i.test(String(message))){lateEntryPrompt();return;}
       toast(message,type);
     }
     function lateEntryPrompt(){
