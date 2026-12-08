@@ -22,6 +22,7 @@ const fire=(el,t='change')=>el.dispatchEvent(new Event(t,{bubbles:true}));
   if(fail&&n===fail.name)return {data:null,error:{message:fail.msg}};
   if(n==='analytics_summary')return {data:{doctor_visits:5,pharmacy_visits:1,reports_total:2,reports_submitted:1,reports_target:0,daily:[],members:[]},error:null};
   if(n==='recent_reports')return {data:[rep('r1','Mem <One>','2026-11-30','submitted'),rep('r2','Mem Two','2026-11-29','open')],error:null};
+  if(n==='reports_page'){const rs=[rep('r1','Mem <One>','2026-11-30','submitted'),rep('r2','Mem Two','2026-11-29','open')];return {data:{total:2,reports:2,doctors:0,pharmacies:0,review:1,late:0,rows:rs},error:null};}
   if(n==='report_detail')return {data:detail,error:null};
   if(n==='team_cycle')return {data:{start:'2026-11-29',end:'2026-12-05',has_meeting_day:true},error:null};
   if(n==='period_activity')return {data:{reports:[rep('r1','Mem One','2026-11-30','submitted')],visits_total:600,visits:[{date:'2026-11-30',member_name:'Mem One',type:'doctor',name:'Dr A',specialty:'x',location:'L',notes:'n'}],leave:[{date:'2026-11-28',member_name:'Mem One',kind:'Day off · paid',status:'pending',doctors:null}]},error:null};
@@ -64,12 +65,12 @@ const fire=(el,t='change')=>el.dispatchEvent(new Event(t,{bubbles:true}));
  // ---- supervisor visits list ----
  calls.length=0;scopeData.uid=null;
  await loadSupervisorReports(false);
- ok('visits: default is the work cycle of each team',calls.filter(x=>x[0]==='team_cycle').length===2&&calls.filter(x=>x[0]==='recent_reports').every(x=>x[1].p_from==='2026-11-29'&&x[1].p_to==='2026-12-05'));
- ok('visits: range text per team (escaped), doctors and pharmacy columns',byId('svRange').textContent.includes('Team <1>: 2026-11-29 → 2026-12-05')&&byId('supervisorReportsTable').textContent.includes('Pharmacy'));
+ ok('visits: default is the work cycle of each team',calls.filter(x=>x[0]==='team_cycle').length===1&&calls.filter(x=>x[0]==='reports_page').every(x=>x[1].p_from==='2026-11-29'&&x[1].p_to==='2026-12-05'));
+ ok('visits: range text, doctors and pharmacy columns',byId('svRange').textContent.includes('2026-11-29 → 2026-12-05')&&byId('supervisorReportsTable').textContent.includes('Pharmacy'));
  byId('svMember').value='m2';calls.length=0;await loadSupervisorReports(false);
- ok('visits: one member uses only that member team',calls.filter(x=>x[0]==='team_cycle').length===1&&calls.find(x=>x[0]==='team_cycle')[1].p_team_id==='t2'&&calls.find(x=>x[0]==='recent_reports')[1].p_member_id==='m2');
+ ok('visits: one member uses only that member team',calls.filter(x=>x[0]==='team_cycle').length===1&&calls.find(x=>x[0]==='team_cycle')[1].p_team_id==='t2'&&calls.find(x=>x[0]==='reports_page')[1].p_member_id==='m2');
  byId('svMember').value='';byId('visitsPMode').value='range';byId('visitsPFrom').value='2026-11-01';byId('visitsPTo').value='2026-11-15';calls.length=0;await loadSupervisorReports(false);
- ok('visits: two dates replace the cycle',!calls.some(x=>x[0]==='team_cycle')&&calls.find(x=>x[0]==='recent_reports')[1].p_from==='2026-11-01');
+ ok('visits: two dates replace the cycle',!calls.some(x=>x[0]==='team_cycle')&&calls.find(x=>x[0]==='reports_page')[1].p_from==='2026-11-01');
  // ---- history ----
  byId('historyPMode').value='today';calls.length=0;
  currentProfile={id:'s1',role:'supervisor',status:'active',full_name:'S'};scopeData.uid=null;

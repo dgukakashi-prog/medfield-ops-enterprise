@@ -520,7 +520,10 @@
               <div class="doctor-toolbar"><div><h2>Team daily reports</h2><p class="hint" style="margin:4px 0 0">Review submitted reports for members within your supervision scope.</p></div><button class="action-btn secondary" type="button" id="refreshVisitReportsButton">Refresh</button></div>
               <div class="doctor-form" style="margin-top:12px"><div id="svTeamField" class="hidden"><label for="svTeam">Team</label><select id="svTeam"></select></div><div><label for="svMember">Member</label><select id="svMember"></select></div><div id="visitsPeriod"></div></div>
               <p class="hint" id="svRange"></p>
+              <div class="listbar"><select id="svFilter" class="inline-select" aria-label="Show"><option value="all">All reports</option><option value="review">Needs review</option><option value="late">Late</option></select><input id="svSearch" type="search" placeholder="Search by member or code" aria-label="Search by member or code" maxlength="60"></div>
+              <div class="fine" id="svCount" role="status" style="margin:8px 0"></div>
               <div id="supervisorReportsTable" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading reports…</span><i></i><i></i><i></i></div></div>
+              <div id="svPager" class="pager hidden"></div>
               <div class="doctor-form" style="margin-top:14px"><div class="wide"><label for="supervisorReviewNote">Review note (optional)</label><textarea id="supervisorReviewNote" maxlength="1000" placeholder="Feedback for the member"></textarea></div></div>
               <div id="selectedReportVisits" class="admin-table-wrap" style="margin-top:14px"><div class="admin-empty">Open a report with the View button.</div></div>
               <div class="sectionhead" style="margin-top:22px"><h2>Pending attendance & late-entry approvals</h2><button class="action-btn secondary" type="button" id="refreshExceptionQueueButton">Refresh</button></div>
@@ -779,17 +782,23 @@
               </form>
             </section>
             <section class="doctor-card hidden" id="giftMineCard" data-sub="mine">
-              <div class="doctor-toolbar"><div><h2>My requests</h2><p class="hint" style="margin:4px 0 0">Follow each request from your supervisor to the administrator.</p></div></div>
+              <div class="doctor-toolbar"><div><h2>My requests</h2><p class="hint" style="margin:4px 0 0">Follow each request from your supervisor to the administrator.</p></div>
+                <select id="giftMineFilter" class="inline-select" aria-label="Show"><option value="waiting">Awaiting decision</option><option value="finished">Decided</option><option value="all">All</option></select></div>
+              <div class="fine" id="giftMineCount" role="status" style="margin:2px 0 8px"></div>
               <div id="giftMineList"><div class="skel" role="status"><span class="sr-only">Loading requests…</span><i></i><i></i><i></i></div></div>
+              <div id="giftMinePager" class="pager hidden"></div>
             </section>
             <section class="doctor-card hidden" id="giftReviewCard" data-sub="review">
               <div class="doctor-toolbar"><div><h2>Requests to review</h2><p class="hint" style="margin:4px 0 0" id="giftReviewHint">Requests waiting for your decision.</p></div></div>
               <div id="giftReviewList"><div class="skel" role="status"><span class="sr-only">Loading requests…</span><i></i><i></i><i></i></div></div>
+              <div id="giftReviewPager" class="pager hidden"></div>
             </section>
             <section class="doctor-card hidden" id="giftAllCard" data-sub="all">
-              <div class="doctor-toolbar"><div><h2>All requests</h2><p class="hint" style="margin:4px 0 0">The latest 200 requests in your scope.</p></div>
+              <div class="doctor-toolbar"><div><h2>All requests</h2><p class="hint" style="margin:4px 0 0">Newest first, 15 per page.</p></div>
                 <select id="giftAllFilter" class="inline-select" aria-label="Show"><option value="all">All</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select></div>
+              <div class="fine" id="giftAllCount" role="status" style="margin:2px 0 8px"></div>
               <div id="giftAllTable" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading requests…</span><i></i><i></i><i></i></div></div>
+              <div id="giftAllPager" class="pager hidden"></div>
             </section>
           </div>
         </div>
@@ -1881,38 +1890,52 @@
         renderVisitRows();if(showMessage)showVisitsMessage("Daily report loaded.");
       }catch(err){visitData.report=null;visitData.visits=[];byId("visitEntryForm").classList.add("hidden");byId("submitVisitReportButton").disabled=true;byId("visitReportStatus").textContent=err.message;renderVisitRows();if(showMessage)showVisitsMessage(err.message,"error");}
     }
+    // ---- Shared paging helpers (15 per page, server-side) ----
+    const PG_SIZE=15,pgHandlers={};
+    function pgRender(hostId,key,total,page,onPage){
+      const host=byId(hostId);pgHandlers[key]=onPage;
+      if(!host)return;
+      if(total<=PG_SIZE){host.classList.add("hidden");host.innerHTML="";return;}
+      const pages=Math.ceil(total/PG_SIZE),from=page*PG_SIZE+1,to=Math.min(total,(page+1)*PG_SIZE);
+      host.classList.remove("hidden");
+      host.innerHTML=`<button type="button" class="action-btn secondary" data-pg="${key}" data-dir="-1"${page<=0?" disabled":""}>Previous</button><span class="fine" role="status"><bdi dir="ltr">${from}–${to} of ${total}</bdi></span><button type="button" class="action-btn secondary" data-pg="${key}" data-dir="1"${page>=pages-1?" disabled":""}>Next</button>`;
+    }
+    document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("button[data-pg]");if(!b||b.disabled)return;const h=pgHandlers[b.dataset.pg];if(h)h(Number(b.dataset.dir));});
+    const debounce=(fn,ms)=>{let t;return (...a)=>{clearTimeout(t);t=setTimeout(()=>fn(...a),ms);};};
+    const svUI={page:0};
     async function loadSupervisorReports(withQueue){
       const box=byId("supervisorReportsTable");box.innerHTML='<div class="skel" role="status"><span class="sr-only">Loading reports…</span><i></i><i></i><i></i></div>';
-      let rows=[];
+      let rows=[],d={};
       try{
         await fillScope("svTeam","svMember","svTeamField");
         const sd=await loadScopeLists(),member=byId("svMember").value||null,team=byId("svTeam").value||null,mode=byId("visitsPMode").value;
+        let from,to;
         if(mode==="cycle"){
           let teams=team?sd.teams.filter(t=>t.id===team):sd.teams;
           if(member){const t=sd.mta.find(r=>r.member_id===member)?.team_id;teams=sd.teams.filter(x=>x.id===t);}
-          const lists=await Promise.all(teams.map(async t=>{
-            const c=await supabaseClient.rpc("team_cycle",{p_team_id:t.id});if(c.error)throw c.error;
-            const r=await supabaseClient.rpc("recent_reports",{p_from:c.data.start,p_to:c.data.end,p_member_id:member,p_team_id:member?null:t.id,p_limit:300});if(r.error)throw r.error;
-            return {t,c:c.data,rows:Array.isArray(r.data)?r.data:[]};}));
-          rows=lists.flatMap(x=>x.rows);
-          byId("svRange").textContent=lists.map(x=>`${x.t.name}: ${x.c.start} → ${x.c.end}`).join("  ·  ");
-        }else{
-          const p=readPeriod("visits");
-          const r=await supabaseClient.rpc("recent_reports",{p_from:p.from,p_to:p.to,p_member_id:member,p_team_id:member?null:team,p_limit:300});if(r.error)throw r.error;
-          rows=Array.isArray(r.data)?r.data:[];byId("svRange").textContent=`${p.from} → ${p.to}`;
-        }
+          const t0=teams[0]||sd.teams[0];
+          if(!t0){box.innerHTML='<div class="admin-empty">No daily reports in this period.</div>';return;}
+          const c=await supabaseClient.rpc("team_cycle",{p_team_id:t0.id});if(c.error)throw c.error;
+          from=c.data.start;to=c.data.end;
+        }else{const p=readPeriod("visits");from=p.from;to=p.to;}
+        byId("svRange").textContent=`${from} → ${to}`;
+        const r=await supabaseClient.rpc("reports_page",{p_from:from,p_to:to,p_member_id:member,p_team_id:member?null:team,p_filter:byId("svFilter").value||"all",p_search:byId("svSearch").value.trim(),p_offset:svUI.page*PG_SIZE,p_limit:PG_SIZE});if(r.error)throw r.error;
+        d=r.data||{};rows=Array.isArray(d.rows)?d.rows:[];
+        if(!rows.length&&svUI.page>0){svUI.page=Math.max(0,Math.ceil(Number(d.total||0)/PG_SIZE)-1);return loadSupervisorReports(withQueue);}
       }catch(err){box.innerHTML=`<div class="admin-empty">${escapeHtml(err.message)}</div>`;return;}
-      {const more=rows.length>=300?"+":"",sum=k=>rows.reduce((t,r)=>t+Number(r[k]||0),0);
-       byId("tvReports").textContent=rows.length+more;byId("tvDoctors").textContent=sum("doctors")+more;byId("tvPharmacy").textContent=sum("pharmacies")+more;
-       byId("tvReview").textContent=rows.filter(r=>["submitted","under_review"].includes(r.status)).length+more;byId("tvLate").textContent=rows.filter(r=>r.is_late).length+more;}
-      rows.sort((a,b)=>b.visit_date.localeCompare(a.visit_date)||String(a.member_name).localeCompare(String(b.member_name)));
+      byId("tvReports").textContent=Number(d.reports||0);byId("tvDoctors").textContent=Number(d.doctors||0);byId("tvPharmacy").textContent=Number(d.pharmacies||0);
+      byId("tvReview").textContent=Number(d.review||0);byId("tvLate").textContent=Number(d.late||0);
+      byId("svCount").textContent=Number(d.total||0)?`${Number(d.total)} ${Number(d.total)===1?"report":"reports"}`:"";
+      pgRender("svPager","svreports",Number(d.total||0),svUI.page,dir=>{svUI.page=Math.max(0,svUI.page+dir);loadSupervisorReports(false);});
       visitData.reports=rows;
       if(withQueue!==false)await loadSupervisorExceptionQueue();
       const html=rows.map(r=>{const canReview=["submitted","under_review"].includes(r.status);return `<tr><td><bdi dir="ltr">${escapeHtml(r.visit_date)}</bdi></td><td>${escapeHtml(r.member_name||"Member")}</td><td>${escapeHtml(r.member_code||"—")}</td><td>${Number(r.doctors)}</td><td>${Number(r.pharmacies)}</td><td>${statusTag(r.status)}${r.is_late?' <span class="status-tag pending">Late</span>':''}</td><td>${r.submitted_at?new Date(r.submitted_at).toLocaleString():"—"}</td><td><button class="action-btn secondary" data-open-report="${escapeHtml(r.id)}">View</button> ${canReview?`<button class="action-btn" data-review-report="${escapeHtml(r.id)}">Mark reviewed</button>`:""}</td></tr>`;}).join("");
-      box.innerHTML=html?`<table class="admin-table"><thead><tr><th>Date</th><th>Member</th><th>Code</th><th>Doctors</th><th>Pharmacy</th><th>Status</th><th>Submitted</th><th>Action</th></tr></thead><tbody>${html}</tbody></table>`:'<div class="admin-empty">No daily reports in this period.</div>';
+      box.innerHTML=html?`<table class="admin-table"><thead><tr><th>Date</th><th>Member</th><th>Code</th><th>Doctors</th><th>Pharmacy</th><th>Status</th><th>Submitted</th><th>Action</th></tr></thead><tbody>${html}</tbody></table>`:`<div class="admin-empty">${byId("svSearch").value.trim()||byId("svFilter").value!=="all"?"No reports match.":"No daily reports in this period."}</div>`;
     }
-    byId("svTeam").addEventListener("change",()=>{fillScope("svTeam","svMember","svTeamField").then(()=>loadSupervisorReports(false));});
-    byId("svMember").addEventListener("change",()=>loadSupervisorReports(false));
+    byId("svTeam").addEventListener("change",()=>{svUI.page=0;fillScope("svTeam","svMember","svTeamField").then(()=>loadSupervisorReports(false));});
+    byId("svMember").addEventListener("change",()=>{svUI.page=0;loadSupervisorReports(false);});
+    byId("svFilter").addEventListener("change",()=>{svUI.page=0;loadSupervisorReports(false);});
+    byId("svSearch").addEventListener("input",debounce(()=>{svUI.page=0;loadSupervisorReports(false);},350));
     byId("visitType").addEventListener("change",()=>{const doctor=byId("visitType").value==="doctor";byId("visitDoctorField").classList.toggle("hidden",!doctor);byId("visitPharmacyField").classList.toggle("hidden",doctor);byId("visitDoctor").required=doctor;byId("visitLocation").required=doctor&&currentProfile?.role==="member";byId("visitPharmacy").required=!doctor;byId("visitSpecialty").disabled=!doctor;byId("visitLocationField").classList.toggle("hidden",!doctor);byId("visitSpecialtyField").classList.toggle("hidden",!doctor);if(!doctor){byId("visitLocation").value="";byId("visitSpecialty").value="";}fillVisitDoctors();});
     byId("visitDoctor").addEventListener("change",()=>{const opt=byId("visitDoctor").selectedOptions[0];byId("visitSpecialty").value=opt?.dataset.specialty||"";});
     byId("openVisitReportButton").addEventListener("click",()=>openOrLoadVisitReport(true));
@@ -1974,18 +1997,6 @@
     function showDayOffMessage(message,type="success"){toast(message,type);}
     function localTimezone(){return DAMASCUS_TZ;}
     function todayLocal(){return todayISO();}
-    // ---- Shared paging helpers (15 per page, server-side) ----
-    const PG_SIZE=15,pgHandlers={};
-    function pgRender(hostId,key,total,page,onPage){
-      const host=byId(hostId);pgHandlers[key]=onPage;
-      if(!host)return;
-      if(total<=PG_SIZE){host.classList.add("hidden");host.innerHTML="";return;}
-      const pages=Math.ceil(total/PG_SIZE),from=page*PG_SIZE+1,to=Math.min(total,(page+1)*PG_SIZE);
-      host.classList.remove("hidden");
-      host.innerHTML=`<button type="button" class="action-btn secondary" data-pg="${key}" data-dir="-1"${page<=0?" disabled":""}>Previous</button><span class="fine" role="status"><bdi dir="ltr">${from}–${to} of ${total}</bdi></span><button type="button" class="action-btn secondary" data-pg="${key}" data-dir="1"${page>=pages-1?" disabled":""}>Next</button>`;
-    }
-    document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("button[data-pg]");if(!b||b.disabled)return;const h=pgHandlers[b.dataset.pg];if(h)h(Number(b.dataset.dir));});
-    const debounce=(fn,ms)=>{let t;return (...a)=>{clearTimeout(t);t=setTimeout(()=>fn(...a),ms);};};
     const dayOffUI={qPage:0,cPage:0};
     async function loadDayOffPage(){
       const role=currentProfile?.role,isMember=role==="member",isSupervisor=role==="supervisor",isAdmin=role==="platform_admin";
@@ -2152,12 +2163,21 @@
       if(!rows.length)return `<div class="admin-empty">${escapeHtml(empty)}</div>`;
       return `<table class="admin-table"><thead><tr>${headers.map(h=>`<th>${escapeHtml(h)}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table>`;
     }
+    const histState={};
+    function histPaged(hostId,headers,rows,empty,extra){
+      const st=histState[hostId]=histState[hostId]||{page:0};
+      const draw=()=>{const max=Math.max(0,Math.ceil(rows.length/PG_SIZE)-1);if(st.page>max)st.page=max;
+        byId(hostId).innerHTML=historyTable(headers,rows.slice(st.page*PG_SIZE,(st.page+1)*PG_SIZE),empty)+(extra||"")+`<div id="${hostId}Pager" class="pager hidden"></div>`;
+        pgRender(hostId+"Pager",hostId,rows.length,st.page,d=>{st.page=Math.max(0,st.page+d);draw();});};
+      draw();
+    }
     async function loadAccountHistory(){
       if(!supabaseClient||!currentProfile)return;
       const role=currentProfile.role,isMember=role==="member",id=currentProfile.id;
       byId("historyAccountPanel").classList.toggle("hidden",!isMember);byId("historyInventoryPanel").classList.toggle("hidden",!isMember);
       byId("hsMemberField").classList.toggle("hidden",isMember);if(isMember)byId("hsTeamField").classList.add("hidden");
       let period;try{period=readPeriod("history");}catch(err){toast(err.message,"error");return;}
+      Object.keys(histState).forEach(k=>delete histState[k]);
       ["historyVisitsTable","historyReportsTable","historyAttendanceTable"].forEach(k=>byId(k).innerHTML='<div class="skel" role="status"><span class="sr-only">Loading…</span><i></i><i></i><i></i></div>');
       if(!isMember)await fillScope("hsTeam","hsMember","hsTeamField");
       const member=isMember?null:(byId("hsMember").value||null),team=isMember||member?null:(byId("hsTeam").value||null);
@@ -2174,14 +2194,14 @@
       const act=value(0);if(act.error)throw act.error;const a=act.data||{};
       const visits=a.visits||[],reports=a.reports||[],leave=a.leave||[],e=escapeHtml;
       const vh=isMember?["Date","Type","Name","Specialty","Location","Notes"]:["Date","Member","Type","Name","Specialty","Location","Notes"];
-      byId("historyVisitsTable").innerHTML=historyTable(vh,visits.map(v=>`<tr><td><bdi dir="ltr">${e(v.date)}</bdi></td>${isMember?"":`<td>${e(v.member_name||"")}</td>`}<td>${e(v.type)}</td><td>${e(v.name||"—")}</td><td>${e(v.specialty||"—")}</td><td>${e(v.location||"—")}</td><td>${e(v.notes||"—")}</td></tr>`),"No visits recorded in this period.")+(Number(a.visits_total)>visits.length?`<p class="hint">Showing the latest ${visits.length} of ${Number(a.visits_total)} visits. Choose a shorter period to see the rest.</p>`:"");
-      byId("historyReportsTable").innerHTML=historyTable(isMember?["Date","Status","Doctors","Pharmacy","Submitted","Action"]:["Date","Member","Status","Doctors","Pharmacy","Submitted","Action"],reports.map(r=>`<tr><td><bdi dir="ltr">${e(r.visit_date)}</bdi></td>${isMember?"":`<td>${e(r.member_name||"")}</td>`}<td>${statusTag(r.status)}${r.is_late?' <span class="status-tag pending">Late</span>':""}</td><td>${Number(r.doctors)}</td><td>${Number(r.pharmacies)}</td><td>${r.submitted_at?e(new Date(r.submitted_at).toLocaleString()):"—"}</td><td><button type="button" class="action-btn secondary" data-open-report="${e(r.id)}">Open</button></td></tr>`),"No daily reports in this period.");
-      byId("historyAttendanceTable").innerHTML=historyTable(isMember?["Date","Record","Status","Doctors"]:["Date","Member","Record","Status","Doctors"],leave.map(x=>`<tr><td><bdi dir="ltr">${e(x.date)}</bdi></td>${isMember?"":`<td>${e(x.member_name||"")}</td>`}<td>${e(String(x.kind||"").replaceAll("_"," "))}</td><td>${e(x.status)}</td><td>${Number(x.doctors||0)||"—"}</td></tr>`),"No attendance or day-off records in this period.");
+      histPaged("historyVisitsTable",vh,visits.map(v=>`<tr><td><bdi dir="ltr">${e(v.date)}</bdi></td>${isMember?"":`<td>${e(v.member_name||"")}</td>`}<td>${e(v.type)}</td><td>${e(v.name||"—")}</td><td>${e(v.specialty||"—")}</td><td>${e(v.location||"—")}</td><td>${e(v.notes||"—")}</td></tr>`),"No visits recorded in this period.",(Number(a.visits_total)>visits.length?`<p class="hint">Showing the latest ${visits.length} of ${Number(a.visits_total)} visits. Choose a shorter period to see the rest.</p>`:""));
+      histPaged("historyReportsTable",isMember?["Date","Status","Doctors","Pharmacy","Submitted","Action"]:["Date","Member","Status","Doctors","Pharmacy","Submitted","Action"],reports.map(r=>`<tr><td><bdi dir="ltr">${e(r.visit_date)}</bdi></td>${isMember?"":`<td>${e(r.member_name||"")}</td>`}<td>${statusTag(r.status)}${r.is_late?' <span class="status-tag pending">Late</span>':""}</td><td>${Number(r.doctors)}</td><td>${Number(r.pharmacies)}</td><td>${r.submitted_at?e(new Date(r.submitted_at).toLocaleString()):"—"}</td><td><button type="button" class="action-btn secondary" data-open-report="${e(r.id)}">Open</button></td></tr>`),"No daily reports in this period.");
+      histPaged("historyAttendanceTable",isMember?["Date","Record","Status","Doctors"]:["Date","Member","Record","Status","Doctors"],leave.map(x=>`<tr><td><bdi dir="ltr">${e(x.date)}</bdi></td>${isMember?"":`<td>${e(x.member_name||"")}</td>`}<td>${e(String(x.kind||"").replaceAll("_"," "))}</td><td>${e(x.status)}</td><td>${Number(x.doctors||0)||"—"}</td></tr>`),"No attendance or day-off records in this period.");
       if(isMember){
         const audit=value(1);if(audit.error)throw audit.error;
-        byId("historyAuditTable").innerHTML=historyTable(["Date","Activity","Area"],(audit.data||[]).map(x=>`<tr><td>${e(new Date(x.created_at).toLocaleString())}</td><td>${e(String(x.action||"Activity").replaceAll("_"," "))}</td><td>${e(x.table_name||"Account")}</td></tr>`),"No account activity has been recorded yet.");
+        histPaged("historyAuditTable",["Date","Activity","Area"],(audit.data||[]).map(x=>`<tr><td>${e(new Date(x.created_at).toLocaleString())}</td><td>${e(String(x.action||"Activity").replaceAll("_"," "))}</td><td>${e(x.table_name||"Account")}</td></tr>`),"No account activity has been recorded yet.");
         const [ledger,products]=value(2),names=new Map(products.map(p=>[p.id,p.name]));
-        byId("historyInventoryTable").innerHTML=historyTable(["Date","Sample","Quantity change"],ledger.map(x=>`<tr><td>${e(new Date(x.created_at).toLocaleString())}</td><td>${e(names.get(x.product_id)||"Sample")}</td><td>${Number(x.quantity_delta)>0?"+":""}${Number(x.quantity_delta)}</td></tr>`),"No sample inventory movements recorded.");
+        histPaged("historyInventoryTable",["Date","Sample","Quantity change"],ledger.map(x=>`<tr><td>${e(new Date(x.created_at).toLocaleString())}</td><td>${e(names.get(x.product_id)||"Sample")}</td><td>${Number(x.quantity_delta)>0?"+":""}${Number(x.quantity_delta)}</td></tr>`),"No sample inventory movements recorded.");
       }
     }
     byId("hsTeam").addEventListener("change",()=>loadAccountHistory().catch(showHistoryError));
@@ -2434,7 +2454,7 @@
       return {mode,from:t,to:t};
     }
     mountPeriod("dash",false,"today",()=>loadDashboardData().catch(err=>toast(err.message,"error")));
-    mountPeriod("visits",true,"cycle",()=>loadSupervisorReports(false));
+    mountPeriod("visits",true,"cycle",()=>{svUI.page=0;loadSupervisorReports(false);});
     mountPeriod("history",false,"today",()=>loadAccountHistory().catch(showHistoryError));
     // ---- Teams and members visible to a supervisor or admin (loaded once per signed-in user) ----
     const scopeData={uid:null,teams:[],members:[],mta:[],supervisors:[]};
@@ -2852,31 +2872,47 @@
       el.innerHTML=!loc?'<option value="">Select a location first</option>':docs.length?'<option value="">Select a doctor</option>'+docs.map(d=>`<option value="${escapeHtml(d.id)}">${escapeHtml(d.full_name)}${d.specialty?" · "+escapeHtml(d.specialty):""}</option>`).join(""):'<option value="">No doctors at this location</option>';
     }
     byId("giftLocation").addEventListener("change",fillGiftDoctors);
+    const giftUI={minePage:0,reviewPage:0,allPage:0},GIFT_PENDING=["pending_supervisor","pending_admin"];
+    function giftRange(q,page,asc){return q.order("created_at",{ascending:!!asc}).range(page*PG_SIZE,page*PG_SIZE+PG_SIZE-1);}
+    function giftFilter(q,f){
+      if(f==="waiting"||f==="pending")return q.in("status",GIFT_PENDING);
+      if(f==="finished")return q.not("status","in","("+GIFT_PENDING.join(",")+")");
+      if(f==="approved"||f==="rejected")return q.eq("status",f);
+      return q;
+    }
+    async function giftPage(key,build,asc){
+      const r=await giftRange(build(supabaseClient.from("gift_requests").select(GIFT_SELECT,{count:"exact"})),giftUI[key+"Page"],asc);if(r.error)throw r.error;
+      const total=Number(r.count||0);
+      if(!(r.data||[]).length&&giftUI[key+"Page"]>0){giftUI[key+"Page"]=Math.max(0,Math.ceil(total/PG_SIZE)-1);return giftPage(key,build,asc);}
+      giftData[key]=r.data||[];giftData[key+"Total"]=total;
+    }
     async function loadGiftsData(){
       if(!supabaseClient||!currentProfile)return;
       const role=currentProfile.role,staff=role!=="member";
       try{
         if(!staff){
-          const [mine]=await Promise.all([supabaseClient.from("gift_requests").select(GIFT_SELECT).order("created_at",{ascending:false}).limit(100),loadGiftFormData()]);
-          if(mine.error)throw mine.error;giftData.mine=mine.data||[];
+          await Promise.all([giftPage("mine",q=>giftFilter(q,byId("giftMineFilter").value||"waiting")),loadGiftFormData()]);
         }else{
           const pending=role==="platform_admin"?"pending_admin":"pending_supervisor";
-          const [all,review]=await Promise.all([supabaseClient.from("gift_requests").select(GIFT_SELECT).order("created_at",{ascending:false}).limit(200),supabaseClient.from("gift_requests").select(GIFT_SELECT).eq("status",pending).order("created_at",{ascending:true}).limit(200)]);
-          if(all.error)throw all.error;if(review.error)throw review.error;
-          giftData.all=all.data||[];giftData.review=review.data||[];
+          await Promise.all([giftPage("all",q=>giftFilter(q,byId("giftAllFilter").value||"all")),giftPage("review",q=>q.eq("status",pending),true)]);
         }
         giftData.loaded=true;renderGiftsSection();refreshNavBadges();
       }catch(err){giftData.loaded=false;toast("Could not load gift requests: "+err.message,"error");}
     }
+    const reloadGiftList=key=>giftPage(key,key==="mine"?q=>giftFilter(q,byId("giftMineFilter").value||"waiting"):key==="all"?q=>giftFilter(q,byId("giftAllFilter").value||"all"):q=>q.eq("status",currentProfile.role==="platform_admin"?"pending_admin":"pending_supervisor"),key==="review").then(renderGiftsSection).catch(err=>toast("Could not load gift requests: "+err.message,"error"));
     function renderGiftsSection(){
       if(!giftData.loaded)return;const staff=currentProfile.role!=="member";
-      if(!staff){byId("giftMineList").innerHTML=giftData.mine.length?giftData.mine.map(r=>giftCard(r,false,(r.status==="pending_supervisor"||r.status==="pending_admin")?`<div class="admin-actions"><button type="button" class="action-btn secondary" data-gift-cancel="${escapeHtml(r.id)}">Cancel request</button></div>`:"")).join(""):emptyAction("You have not requested any gifts yet.","Request a gift","sub:gifts/request/giftLocation");return;}
+      if(!staff){const mf=byId("giftMineFilter").value||"waiting";byId("giftMineCount").textContent=giftData.mineTotal?`${giftData.mineTotal} ${giftData.mineTotal===1?"request":"requests"}`:"";pgRender("giftMinePager","giftmine",giftData.mineTotal,giftUI.minePage,d=>{giftUI.minePage=Math.max(0,giftUI.minePage+d);reloadGiftList("mine");});byId("giftMineList").innerHTML=giftData.mine.length?giftData.mine.map(r=>giftCard(r,false,(r.status==="pending_supervisor"||r.status==="pending_admin")?`<div class="admin-actions"><button type="button" class="action-btn secondary" data-gift-cancel="${escapeHtml(r.id)}">Cancel request</button></div>`:"")).join(""):(mf==="all"?emptyAction("You have not requested any gifts yet.","Request a gift","sub:gifts/request/giftLocation"):`<div class="admin-empty">${mf==="waiting"?"No requests are awaiting a decision. Choose Decided or All to see earlier ones.":"No decided requests yet."}</div>`);return;}
       const admin=currentProfile.role==="platform_admin";
+      pgRender("giftReviewPager","giftreview",giftData.reviewTotal,giftUI.reviewPage,d=>{giftUI.reviewPage=Math.max(0,giftUI.reviewPage+d);reloadGiftList("review");});
+      pgRender("giftAllPager","giftall",giftData.allTotal,giftUI.allPage,d=>{giftUI.allPage=Math.max(0,giftUI.allPage+d);reloadGiftList("all");});
+      byId("giftAllCount").textContent=giftData.allTotal?`${giftData.allTotal} ${giftData.allTotal===1?"request":"requests"}`:"";
       byId("giftReviewList").innerHTML=giftData.review.length?giftData.review.map(r=>giftCard(r,true,`<div class="admin-actions"><button type="button" class="action-btn" data-gift-approve="${escapeHtml(r.id)}">${admin?"Approve":"Approve and send to administrator"}</button><button type="button" class="action-btn danger" data-gift-reject="${escapeHtml(r.id)}">Reject</button></div>`)).join(""):'<div class="admin-empty">Nothing is waiting for your decision.</div>';
-      const f=byId("giftAllFilter").value,rows=giftData.all.filter(r=>f==="all"||(f==="pending"&&r.status.startsWith("pending"))||r.status===f);
+      const rows=giftData.all;
       byId("giftAllTable").innerHTML=rows.length?`<table class="admin-table"><thead><tr><th>Date</th><th>Member</th><th>Doctor</th><th>Location</th><th>Gift</th><th>Price</th><th>Buyer</th><th>Status</th></tr></thead><tbody>${rows.map(r=>{const [cls,label]=giftStatus(r);return `<tr data-record="${escapeHtml(r.id)}"><td>${dayTag(r.created_at)}</td><td>${escapeHtml(r.member?.full_name||"Member")}</td><td>${escapeHtml(r.doctor?.full_name||"")}</td><td>${escapeHtml(r.location?.name||"")}</td><td>${escapeHtml(r.description)}</td><td><bdi dir="ltr">${fmtMoney(r.estimated_price)}</bdi></td><td>${r.purchaser==="office"?"Office":"Member"}</td><td><span class="status-tag ${cls}">${label}</span></td></tr>`;}).join("")}</tbody></table>`:'<div class="admin-empty">No requests match.</div>';
     }
-    byId("giftAllFilter").addEventListener("change",renderGiftsSection);
+    byId("giftAllFilter").addEventListener("change",()=>{giftUI.allPage=0;reloadGiftList("all");});
+    byId("giftMineFilter").addEventListener("change",()=>{giftUI.minePage=0;reloadGiftList("mine");});
     byId("giftForm").addEventListener("submit",async e=>{
       e.preventDefault();const btn=byId("giftSubmit"),price=Number(byId("giftPrice").value);
       if(!byId("giftLocation").value||!byId("giftDoctor").value){toast("Choose a location and a doctor.","error");return;}
@@ -3305,7 +3341,7 @@
     I18N_RX.push([/^Add visits \((\d+) so far\)$/,"أضف زيارات ($1 حتى الآن)"],[/^Open tasks \((\d+)\)$/,"مهام مفتوحة ($1)"]);
     Object.assign(I18N_AR,{"show more":"عرض المزيد","daily report submitted":"تم إرسال التقرير اليومي","day-off decision":"قرار الإجازة","day-off request":"طلب إجازة","gift decision":"قرار الهدية","gift awaiting approval":"هدية بانتظار الموافقة","gift request":"طلب هدية","locations changed":"تغيير المواقع","meeting changed":"تغيير الاجتماع","report reminder":"تذكير بالتقرير","task assigned":"مهمة جديدة","task done":"مهمة منجزة","task cancelled":"مهمة ملغاة","update":"تحديث","request a gift":"طلب هدية","create a task":"إنشاء مهمة","person or record":"شخص أو سجل","name, email or record id":"الاسم أو البريد أو معرّف السجل","that record is no longer in your list.":"هذا السجل لم يعد في قائمتك.","clear search":"مسح البحث","export csv":"تصدير CSV","there is nothing to export.":"لا يوجد ما يمكن تصديره.","discard this saved visit?":"تجاهل هذه الزيارة المحفوظة؟","it has not been sent to the server.":"لم تُرسل إلى الخادم بعد.","discard":"تجاهل","change account status?":"تغيير حالة الحساب؟","change status":"تغيير الحالة","optional reason":"سبب اختياري","optional review note":"ملاحظة مراجعة اختيارية","the member will be notified.":"سيتم إشعار العضو.","revoke this authority?":"إلغاء هذه الصلاحية؟","the supervisor loses it immediately.":"يفقدها المشرف فوراً.","approve this doctor?":"الموافقة على هذا الطبيب؟","reject this doctor submission?":"رفض طلب هذا الطبيب؟","submit this daily report?":"إرسال التقرير اليومي؟","deactivate this team?":"تعطيل هذا الفريق؟","activate this team?":"تفعيل هذا الفريق؟","remove this supervisor from the team?":"إزالة هذا المشرف من الفريق؟","reject this registration?":"رفض هذا التسجيل؟","approve this request?":"الموافقة على هذا الطلب؟","reject this request?":"رفض هذا الطلب؟","approve this day off?":"الموافقة على يوم الإجازة هذا؟","reject this day off?":"رفض يوم الإجازة هذا؟","remove your profile photo?":"إزالة صورة ملفك الشخصي؟"});
     I18N_RX.push([/^Showing (\d+) of (\d+)$/,"عرض $1 من $2"]);
-    Object.assign(I18N_AR,{"__j":"","today's team":"فريق اليوم","no members in your scope.":"لا يوجد أعضاء ضمن نطاقك.","could not load today's team.":"تعذّر تحميل فريق اليوم.","day off":"إجازة","not started":"لم يبدأ","in progress":"قيد التنفيذ","reminded":"تم التذكير","remind":"ذكّر","reminder sent.":"تم إرسال التذكير.","this member has already submitted today.":"هذا العضو أرسل تقريره اليوم.","a reminder was sent less than an hour ago.":"أُرسل تذكير منذ أقل من ساعة.","could not send the reminder.":"تعذّر إرسال التذكير.","late":"متأخر","order":"الترتيب","priority (a+ first, longest unvisited)":"الأولوية (A+ أولاً، الأطول بلا زيارة)","days since":"أيام منذ آخر زيارة","never":"أبداً","weekly team summary":"الملخص الأسبوعي للفريق","visits, coverage, samples used and approved days off for each member. export it as excel or pdf.":"الزيارات والتغطية والعينات المستخدمة وأيام الإجازة المعتمدة لكل عضو. يمكن تصديره كملف إكسل أو PDF.","from":"من","to":"إلى","show summary":"عرض الملخص","no members in your scope.":"لا يوجد أعضاء ضمن نطاقك.","doctors covered":"الأطباء المزارون","samples used":"العينات المستخدمة","reports submitted":"التقارير المرسلة","late reports":"التقارير المتأخرة","days off":"أيام الإجازة","total":"المجموع","notification channels":"قنوات الإشعارات","get new notifications outside the app too. both options are free.":"احصل على الإشعارات الجديدة خارج التطبيق أيضاً. كلا الخيارين مجاني.","phone or browser alerts":"تنبيهات الهاتف أو المتصفح","turn on alerts":"تشغيل التنبيهات","turn off alerts":"إيقاف التنبيهات","alerts are on for this device.":"التنبيهات مفعّلة على هذا الجهاز.","alerts are off for this device.":"التنبيهات متوقفة على هذا الجهاز.","alerts are blocked for this site in your browser settings.":"التنبيهات محظورة لهذا الموقع في إعدادات المتصفح.","this browser does not support alerts. on iphone, add the app to your home screen first.":"هذا المتصفح لا يدعم التنبيهات. على الآيفون أضف التطبيق إلى الشاشة الرئيسية أولاً.","telegram":"تيليغرام","link telegram":"ربط تيليغرام","unlink telegram":"فك ربط تيليغرام","unlink telegram?":"فك ربط تيليغرام؟","you will stop receiving notifications in telegram.":"ستتوقف عن استلام الإشعارات في تيليغرام.","telegram is linked.":"تيليغرام مربوط.","not linked.":"غير مربوط.","telegram is not set up yet. ask the platform administrator.":"لم يتم إعداد تيليغرام بعد. اسأل مدير المنصة.","press start in telegram, then come back here.":"اضغط Start في تيليغرام ثم عد إلى هنا.","alerts turned on for this device.":"تم تشغيل التنبيهات على هذا الجهاز.","alerts turned off for this device.":"تم إيقاف التنبيهات على هذا الجهاز.","telegram unlinked.":"تم فك ربط تيليغرام.","permission was not given.":"لم يتم منح الإذن.","two-step sign-in":"تسجيل الدخول بخطوتين","enter the 6-digit code from your authenticator app.":"أدخل الرمز المكوّن من 6 أرقام من تطبيق المصادقة.","code":"الرمز","verify":"تحقق","enter the 6-digit code.":"أدخل الرمز المكوّن من 6 أرقام.","that code is not correct. try again.":"الرمز غير صحيح. حاول مرة أخرى.","two-step sign-in was cancelled.":"تم إلغاء تسجيل الدخول بخطوتين.","two-step sign-in is on.":"تسجيل الدخول بخطوتين مفعّل.","two-step sign-in is off. turn it on to protect this account with a code from your phone.":"تسجيل الدخول بخطوتين متوقف. فعّله لحماية هذا الحساب برمز من هاتفك.","two-step sign-in is off.":"تسجيل الدخول بخطوتين متوقف.","set up two-step sign-in":"إعداد تسجيل الدخول بخطوتين","scan this code with an authenticator app (google authenticator, microsoft authenticator, authy), then enter the 6-digit code it shows.":"امسح هذا الرمز بتطبيق مصادقة (Google Authenticator أو Microsoft Authenticator أو Authy) ثم أدخل الرمز المكوّن من 6 أرقام الذي يعرضه.","turn on":"تشغيل","turn off two-step sign-in?":"إيقاف تسجيل الدخول بخطوتين؟","your account will be protected by your password only.":"سيكون حسابك محمياً بكلمة المرور فقط.","turn off":"إيقاف","adds a 6-digit code from your phone when you sign in. recommended for supervisors and administrators.":"يضيف رمزاً من 6 أرقام من هاتفك عند تسجيل الدخول. موصى به للمشرفين والمديرين.","my day":"يومي","choose today's status":"اختر حالة اليوم","preparing":"قيد التحضير","getting ready to leave":"أستعد للخروج","in the field":"في الميدان","arrived at the location":"وصلت إلى الموقع","finished":"انتهيت","done for today":"أنهيت عمل اليوم","submit today's report":"أرسل تقرير اليوم","report pending":"التقرير قيد الإرسال","not started":"لم يبدأ","day off":"إجازة","national holiday":"عطلة وطنية","weekly holiday":"العطلة الأسبوعية","team meeting":"اجتماع الفريق","submitted":"تم الإرسال","friday is the weekly holiday. nothing to report today.":"الجمعة هي العطلة الأسبوعية. لا شيء لتقديمه اليوم.","national holiday. no status or report is needed today.":"عطلة وطنية. لا حاجة لاختيار حالة أو تقديم تقرير اليوم.","you are on a day off today. no status or report is needed.":"أنت في إجازة اليوم. لا حاجة لاختيار حالة أو تقديم تقرير.","today is your team meeting day. no field status is needed.":"اليوم هو يوم اجتماع فريقك. لا حاجة لاختيار حالة ميدانية.","report submitted. your day is complete.":"تم إرسال التقرير. اكتمل يومك.","report pending. submit your daily report to complete your day.":"التقرير قيد الإرسال. أرسل تقريرك اليومي لإكمال يومك.","tap finished when you have completed today's visits.":"اضغط «انتهيت» عند إكمال زيارات اليوم.","tap in the field when you arrive at your first location.":"اضغط «في الميدان» عند وصولك إلى أول موقع.","tap preparing when you start getting ready for the field.":"اضغط «قيد التحضير» عندما تبدأ الاستعداد للميدان.","marked as finished. please submit your report.":"تم تسجيل الانتهاء. يرجى إرسال تقريرك.","status updated.":"تم تحديث الحالة.","could not update your status.":"تعذّر تحديث حالتك.","all teams":"كل الفرق","no reports are expected today.":"لا يُنتظر تقارير اليوم.","friday is the weekly holiday. no reports are expected today.":"الجمعة هي العطلة الأسبوعية. لا يُنتظر تقارير اليوم.","national holidays":"العطل الوطنية","on a national holiday members do not choose a status or enter a report, and each working day removed from the visit target is worth 12 doctor visits. fridays and team meeting days are already excluded.":"في العطلة الوطنية لا يختار الأعضاء حالة ولا يدخلون تقريراً، ويُخفَّض هدف الزيارات بمقدار 12 زيارة طبيب عن كل يوم عمل. أيام الجمعة وأيام اجتماع الفريق مستثناة أصلاً.","holiday name *":"اسم العطلة *","for example eid al-fitr":"مثلاً عيد الفطر","first day *":"اليوم الأول *","last day *":"اليوم الأخير *","add national holiday":"إضافة عطلة وطنية","add this national holiday?":"إضافة هذه العطلة الوطنية؟","members and supervisors will be notified. no report is needed on these days and the visit target is reduced by 12 for each working day.":"سيتم إشعار الأعضاء والمشرفين. لا حاجة لتقارير في هذه الأيام ويُخفَّض هدف الزيارات بمقدار 12 عن كل يوم عمل.","add holiday":"إضافة العطلة","national holiday added.":"تمت إضافة العطلة الوطنية.","national holiday deleted.":"تم حذف العطلة الوطنية.","delete this national holiday?":"حذف هذه العطلة الوطنية؟","targets and reminders go back to normal for these days.":"تعود الأهداف والتذكيرات إلى وضعها الطبيعي في هذه الأيام.","no national holidays are set.":"لا توجد عطل وطنية محددة.","holiday":"العطلة","first day":"اليوم الأول","last day":"اليوم الأخير","days":"الأيام","past":"منتهية","now":"جارية","field status":"الحالة الميدانية","submit meeting day":"تسجيل يوم الاجتماع","meeting day submitted":"تم تسجيل يوم الاجتماع","meeting day submitted. no report is required today. if you do visits, you can still submit a report.":"تم تسجيل يوم الاجتماع. لا يلزم تقرير اليوم، ويمكنك إرسال تقرير إن قمت بزيارات.","meeting day submitted.":"تم تسجيل يوم الاجتماع.","meeting day":"يوم الاجتماع","could not submit the meeting day.":"تعذّر تسجيل يوم الاجتماع.","doctor visits this week":"زيارات الأطباء هذا الأسبوع","current week":"الأسبوع الحالي","this week":"هذا الأسبوع","doctors today":"أطباء اليوم","meeting day today":"اجتماع اليوم","submit your meeting day (once a week), or do your field day":"سجّل يوم الاجتماع (مرة أسبوعياً) أو نفّذ يومك الميداني","meeting day submitted":"تم تسجيل يوم الاجتماع","add visits (optional)":"أضف زيارات (اختياري)","submit the daily report (optional)":"أرسل التقرير اليومي (اختياري)","friday is the weekly holiday. nothing planned today.":"الجمعة عطلة أسبوعية. لا شيء مخطط اليوم.","national holiday. nothing planned today.":"عطلة وطنية. لا شيء مخطط اليوم.","you are on a day off today. nothing planned.":"أنت في إجازة اليوم. لا شيء مخطط.","request late entry":"طلب إدخال متأخر","open the late-entry form":"فتح نموذج الإدخال المتأخر","this date is older than yesterday, so your supervisor must approve it before you can enter visits.":"هذا التاريخ أقدم من الأمس، لذلك يجب أن يوافق مشرفك قبل أن تتمكن من إدخال الزيارات.","request a late entry":"طلب إدخال متأخر","send request":"إرسال الطلب","choose the date in the late-entry form first.":"اختر التاريخ في نموذج الإدخال المتأخر أولاً.","could not send the request.":"تعذّر إرسال الطلب.","type":"النوع","all types":"كل الأنواع","reports & field status":"التقارير والحالة الميدانية","requests & approvals":"الطلبات والموافقات","meetings & schedule":"الاجتماعات والجدول","other":"أخرى","search by member or text":"ابحث بالعضو أو النص","previous":"السابق","next":"التالي","daily pace":"الوتيرة اليومية","weekly progress":"التقدم الأسبوعي","record doctor and pharmacy visits. pharmacy visits are additional and do not count toward the weekly doctor target.":"سجّل زيارات الأطباء والصيدليات. زيارات الصيدليات إضافية ولا تُحتسب ضمن هدف الأطباء الأسبوعي.","reports":"التقارير","waiting for review":"بانتظار المراجعة","late reports":"تقارير متأخرة","search tasks":"ابحث في المهام","in progress":"قيد التنفيذ","finished or cancelled":"منتهية أو ملغاة","no tasks match your search.":"لا توجد مهام مطابقة لبحثك.","no tasks match.":"لا توجد مهام مطابقة.","upcoming":"القادمة","search day-off records":"ابحث في سجلات الإجازات","no records match your search.":"لا توجد سجلات مطابقة لبحثك.","no upcoming day-off records. choose past or all to see earlier ones.":"لا توجد إجازات قادمة. اختر «منتهية» أو «الكل» لعرض السابقة.","choose past or all":"اختر منتهية أو الكل",/*AR-J*/});I18N_RX.push([/^(\d+) of (\d+) submitted$/,"$1 من $2 أرسلوا التقرير"],[/^(\d+) of (\d+) submitted · (\d+) on leave$/,"$1 من $2 أرسلوا التقرير · $3 في إجازة"],[/^Week (\d{4}-\d{2}-\d{2}) to (\d{4}-\d{2}-\d{2})$/,"الأسبوع $1 إلى $2"],[/^(\d+) meeting day$/,"$1 يوم اجتماع"],[/^Add visits, optional \((\d+) so far\)$/,"أضف زيارات، اختياري ($1 حتى الآن)"],[/^(\d+)–(\d+) of (\d+)$/,"$1–$2 من $3"],[/^(\d+) open · (\d+) done$/,"$1 مفتوحة · $2 منجزة"],[/^(\d+) in progress · (\d+) finished$/,"$1 قيد التنفيذ · $2 منتهية"],[/^(\d+) records?$/,"$1 سجل"],/*RX-J*/);
+    Object.assign(I18N_AR,{"__j":"","today's team":"فريق اليوم","no members in your scope.":"لا يوجد أعضاء ضمن نطاقك.","could not load today's team.":"تعذّر تحميل فريق اليوم.","day off":"إجازة","not started":"لم يبدأ","in progress":"قيد التنفيذ","reminded":"تم التذكير","remind":"ذكّر","reminder sent.":"تم إرسال التذكير.","this member has already submitted today.":"هذا العضو أرسل تقريره اليوم.","a reminder was sent less than an hour ago.":"أُرسل تذكير منذ أقل من ساعة.","could not send the reminder.":"تعذّر إرسال التذكير.","late":"متأخر","order":"الترتيب","priority (a+ first, longest unvisited)":"الأولوية (A+ أولاً، الأطول بلا زيارة)","days since":"أيام منذ آخر زيارة","never":"أبداً","weekly team summary":"الملخص الأسبوعي للفريق","visits, coverage, samples used and approved days off for each member. export it as excel or pdf.":"الزيارات والتغطية والعينات المستخدمة وأيام الإجازة المعتمدة لكل عضو. يمكن تصديره كملف إكسل أو PDF.","from":"من","to":"إلى","show summary":"عرض الملخص","no members in your scope.":"لا يوجد أعضاء ضمن نطاقك.","doctors covered":"الأطباء المزارون","samples used":"العينات المستخدمة","reports submitted":"التقارير المرسلة","late reports":"التقارير المتأخرة","days off":"أيام الإجازة","total":"المجموع","notification channels":"قنوات الإشعارات","get new notifications outside the app too. both options are free.":"احصل على الإشعارات الجديدة خارج التطبيق أيضاً. كلا الخيارين مجاني.","phone or browser alerts":"تنبيهات الهاتف أو المتصفح","turn on alerts":"تشغيل التنبيهات","turn off alerts":"إيقاف التنبيهات","alerts are on for this device.":"التنبيهات مفعّلة على هذا الجهاز.","alerts are off for this device.":"التنبيهات متوقفة على هذا الجهاز.","alerts are blocked for this site in your browser settings.":"التنبيهات محظورة لهذا الموقع في إعدادات المتصفح.","this browser does not support alerts. on iphone, add the app to your home screen first.":"هذا المتصفح لا يدعم التنبيهات. على الآيفون أضف التطبيق إلى الشاشة الرئيسية أولاً.","telegram":"تيليغرام","link telegram":"ربط تيليغرام","unlink telegram":"فك ربط تيليغرام","unlink telegram?":"فك ربط تيليغرام؟","you will stop receiving notifications in telegram.":"ستتوقف عن استلام الإشعارات في تيليغرام.","telegram is linked.":"تيليغرام مربوط.","not linked.":"غير مربوط.","telegram is not set up yet. ask the platform administrator.":"لم يتم إعداد تيليغرام بعد. اسأل مدير المنصة.","press start in telegram, then come back here.":"اضغط Start في تيليغرام ثم عد إلى هنا.","alerts turned on for this device.":"تم تشغيل التنبيهات على هذا الجهاز.","alerts turned off for this device.":"تم إيقاف التنبيهات على هذا الجهاز.","telegram unlinked.":"تم فك ربط تيليغرام.","permission was not given.":"لم يتم منح الإذن.","two-step sign-in":"تسجيل الدخول بخطوتين","enter the 6-digit code from your authenticator app.":"أدخل الرمز المكوّن من 6 أرقام من تطبيق المصادقة.","code":"الرمز","verify":"تحقق","enter the 6-digit code.":"أدخل الرمز المكوّن من 6 أرقام.","that code is not correct. try again.":"الرمز غير صحيح. حاول مرة أخرى.","two-step sign-in was cancelled.":"تم إلغاء تسجيل الدخول بخطوتين.","two-step sign-in is on.":"تسجيل الدخول بخطوتين مفعّل.","two-step sign-in is off. turn it on to protect this account with a code from your phone.":"تسجيل الدخول بخطوتين متوقف. فعّله لحماية هذا الحساب برمز من هاتفك.","two-step sign-in is off.":"تسجيل الدخول بخطوتين متوقف.","set up two-step sign-in":"إعداد تسجيل الدخول بخطوتين","scan this code with an authenticator app (google authenticator, microsoft authenticator, authy), then enter the 6-digit code it shows.":"امسح هذا الرمز بتطبيق مصادقة (Google Authenticator أو Microsoft Authenticator أو Authy) ثم أدخل الرمز المكوّن من 6 أرقام الذي يعرضه.","turn on":"تشغيل","turn off two-step sign-in?":"إيقاف تسجيل الدخول بخطوتين؟","your account will be protected by your password only.":"سيكون حسابك محمياً بكلمة المرور فقط.","turn off":"إيقاف","adds a 6-digit code from your phone when you sign in. recommended for supervisors and administrators.":"يضيف رمزاً من 6 أرقام من هاتفك عند تسجيل الدخول. موصى به للمشرفين والمديرين.","my day":"يومي","choose today's status":"اختر حالة اليوم","preparing":"قيد التحضير","getting ready to leave":"أستعد للخروج","in the field":"في الميدان","arrived at the location":"وصلت إلى الموقع","finished":"انتهيت","done for today":"أنهيت عمل اليوم","submit today's report":"أرسل تقرير اليوم","report pending":"التقرير قيد الإرسال","not started":"لم يبدأ","day off":"إجازة","national holiday":"عطلة وطنية","weekly holiday":"العطلة الأسبوعية","team meeting":"اجتماع الفريق","submitted":"تم الإرسال","friday is the weekly holiday. nothing to report today.":"الجمعة هي العطلة الأسبوعية. لا شيء لتقديمه اليوم.","national holiday. no status or report is needed today.":"عطلة وطنية. لا حاجة لاختيار حالة أو تقديم تقرير اليوم.","you are on a day off today. no status or report is needed.":"أنت في إجازة اليوم. لا حاجة لاختيار حالة أو تقديم تقرير.","today is your team meeting day. no field status is needed.":"اليوم هو يوم اجتماع فريقك. لا حاجة لاختيار حالة ميدانية.","report submitted. your day is complete.":"تم إرسال التقرير. اكتمل يومك.","report pending. submit your daily report to complete your day.":"التقرير قيد الإرسال. أرسل تقريرك اليومي لإكمال يومك.","tap finished when you have completed today's visits.":"اضغط «انتهيت» عند إكمال زيارات اليوم.","tap in the field when you arrive at your first location.":"اضغط «في الميدان» عند وصولك إلى أول موقع.","tap preparing when you start getting ready for the field.":"اضغط «قيد التحضير» عندما تبدأ الاستعداد للميدان.","marked as finished. please submit your report.":"تم تسجيل الانتهاء. يرجى إرسال تقريرك.","status updated.":"تم تحديث الحالة.","could not update your status.":"تعذّر تحديث حالتك.","all teams":"كل الفرق","no reports are expected today.":"لا يُنتظر تقارير اليوم.","friday is the weekly holiday. no reports are expected today.":"الجمعة هي العطلة الأسبوعية. لا يُنتظر تقارير اليوم.","national holidays":"العطل الوطنية","on a national holiday members do not choose a status or enter a report, and each working day removed from the visit target is worth 12 doctor visits. fridays and team meeting days are already excluded.":"في العطلة الوطنية لا يختار الأعضاء حالة ولا يدخلون تقريراً، ويُخفَّض هدف الزيارات بمقدار 12 زيارة طبيب عن كل يوم عمل. أيام الجمعة وأيام اجتماع الفريق مستثناة أصلاً.","holiday name *":"اسم العطلة *","for example eid al-fitr":"مثلاً عيد الفطر","first day *":"اليوم الأول *","last day *":"اليوم الأخير *","add national holiday":"إضافة عطلة وطنية","add this national holiday?":"إضافة هذه العطلة الوطنية؟","members and supervisors will be notified. no report is needed on these days and the visit target is reduced by 12 for each working day.":"سيتم إشعار الأعضاء والمشرفين. لا حاجة لتقارير في هذه الأيام ويُخفَّض هدف الزيارات بمقدار 12 عن كل يوم عمل.","add holiday":"إضافة العطلة","national holiday added.":"تمت إضافة العطلة الوطنية.","national holiday deleted.":"تم حذف العطلة الوطنية.","delete this national holiday?":"حذف هذه العطلة الوطنية؟","targets and reminders go back to normal for these days.":"تعود الأهداف والتذكيرات إلى وضعها الطبيعي في هذه الأيام.","no national holidays are set.":"لا توجد عطل وطنية محددة.","holiday":"العطلة","first day":"اليوم الأول","last day":"اليوم الأخير","days":"الأيام","past":"منتهية","now":"جارية","field status":"الحالة الميدانية","submit meeting day":"تسجيل يوم الاجتماع","meeting day submitted":"تم تسجيل يوم الاجتماع","meeting day submitted. no report is required today. if you do visits, you can still submit a report.":"تم تسجيل يوم الاجتماع. لا يلزم تقرير اليوم، ويمكنك إرسال تقرير إن قمت بزيارات.","meeting day submitted.":"تم تسجيل يوم الاجتماع.","meeting day":"يوم الاجتماع","could not submit the meeting day.":"تعذّر تسجيل يوم الاجتماع.","doctor visits this week":"زيارات الأطباء هذا الأسبوع","current week":"الأسبوع الحالي","this week":"هذا الأسبوع","doctors today":"أطباء اليوم","meeting day today":"اجتماع اليوم","submit your meeting day (once a week), or do your field day":"سجّل يوم الاجتماع (مرة أسبوعياً) أو نفّذ يومك الميداني","meeting day submitted":"تم تسجيل يوم الاجتماع","add visits (optional)":"أضف زيارات (اختياري)","submit the daily report (optional)":"أرسل التقرير اليومي (اختياري)","friday is the weekly holiday. nothing planned today.":"الجمعة عطلة أسبوعية. لا شيء مخطط اليوم.","national holiday. nothing planned today.":"عطلة وطنية. لا شيء مخطط اليوم.","you are on a day off today. nothing planned.":"أنت في إجازة اليوم. لا شيء مخطط.","request late entry":"طلب إدخال متأخر","open the late-entry form":"فتح نموذج الإدخال المتأخر","this date is older than yesterday, so your supervisor must approve it before you can enter visits.":"هذا التاريخ أقدم من الأمس، لذلك يجب أن يوافق مشرفك قبل أن تتمكن من إدخال الزيارات.","request a late entry":"طلب إدخال متأخر","send request":"إرسال الطلب","choose the date in the late-entry form first.":"اختر التاريخ في نموذج الإدخال المتأخر أولاً.","could not send the request.":"تعذّر إرسال الطلب.","type":"النوع","all types":"كل الأنواع","reports & field status":"التقارير والحالة الميدانية","requests & approvals":"الطلبات والموافقات","meetings & schedule":"الاجتماعات والجدول","other":"أخرى","search by member or text":"ابحث بالعضو أو النص","previous":"السابق","next":"التالي","daily pace":"الوتيرة اليومية","weekly progress":"التقدم الأسبوعي","record doctor and pharmacy visits. pharmacy visits are additional and do not count toward the weekly doctor target.":"سجّل زيارات الأطباء والصيدليات. زيارات الصيدليات إضافية ولا تُحتسب ضمن هدف الأطباء الأسبوعي.","reports":"التقارير","waiting for review":"بانتظار المراجعة","late reports":"تقارير متأخرة","search tasks":"ابحث في المهام","in progress":"قيد التنفيذ","finished or cancelled":"منتهية أو ملغاة","no tasks match your search.":"لا توجد مهام مطابقة لبحثك.","no tasks match.":"لا توجد مهام مطابقة.","upcoming":"القادمة","search day-off records":"ابحث في سجلات الإجازات","no records match your search.":"لا توجد سجلات مطابقة لبحثك.","no upcoming day-off records. choose past or all to see earlier ones.":"لا توجد إجازات قادمة. اختر «منتهية» أو «الكل» لعرض السابقة.","choose past or all":"اختر منتهية أو الكل","awaiting decision":"بانتظار القرار","decided":"تم البت فيها","no requests are awaiting a decision. choose decided or all to see earlier ones.":"لا توجد طلبات بانتظار القرار. اختر «تم البت فيها» أو «الكل» لعرض السابقة.","no decided requests yet.":"لا توجد طلبات تم البت فيها بعد.","newest first, 15 per page.":"الأحدث أولاً، 15 في الصفحة.","all reports":"كل التقارير","needs review":"بحاجة للمراجعة","search by member or code":"ابحث بالعضو أو الرمز","no reports match.":"لا توجد تقارير مطابقة.",/*AR-J*/});I18N_RX.push([/^(\d+) of (\d+) submitted$/,"$1 من $2 أرسلوا التقرير"],[/^(\d+) of (\d+) submitted · (\d+) on leave$/,"$1 من $2 أرسلوا التقرير · $3 في إجازة"],[/^Week (\d{4}-\d{2}-\d{2}) to (\d{4}-\d{2}-\d{2})$/,"الأسبوع $1 إلى $2"],[/^(\d+) meeting day$/,"$1 يوم اجتماع"],[/^Add visits, optional \((\d+) so far\)$/,"أضف زيارات، اختياري ($1 حتى الآن)"],[/^(\d+)–(\d+) of (\d+)$/,"$1–$2 من $3"],[/^(\d+) open · (\d+) done$/,"$1 مفتوحة · $2 منجزة"],[/^(\d+) in progress · (\d+) finished$/,"$1 قيد التنفيذ · $2 منتهية"],[/^(\d+) records?$/,"$1 سجل"],[/^(\\d+) requests?$/,"$1 طلب"],[/^(\\d+) reports?$/,"$1 تقرير"],/*RX-J*/);
     const AR_MAP={};Object.keys(I18N_AR).forEach(k=>AR_MAP[k.toLowerCase()]=I18N_AR[k]);
     const i18nOrig=new WeakMap();
     function getLang(){try{return localStorage.getItem("medfield_lang")==="ar"?"ar":"en";}catch(_){return "en";}}
@@ -3608,7 +3644,7 @@
       else if(kind==="sub"){const [pg,key,field]=arg.split("/");subState[pg]=key;showSub(pg,key);const el=field&&byId(field);if(el){el.scrollIntoView({block:"center"});el.focus();}}
       else if(kind==="page"){document.querySelector(`#navigation [data-page="${arg}"]`)?.click();}
     });
-    const FILTER_IDS=["notificationFilter","taskMineFilter","giftAllFilter","auditAction","auditTable"];
+    const FILTER_IDS=["notificationFilter","taskMineFilter","giftAllFilter","giftMineFilter","auditAction","auditTable"];
     const filterStoreKey=id=>`medfield_filter_${id}_${currentProfile?.id}`;
     function restoreFilters(){
       if(!currentProfile)return;
@@ -3623,11 +3659,25 @@
       const keep=rows[0].map((_,i)=>i===0||rows.slice(1).some(r=>(r[i]||"")!==""));
       return rows.map(r=>r.filter((_,i)=>keep[i]));
     }
-    function exportTable(cfg,fmt){
+    // Day-off records are paged on the server, so an export asks for every page.
+    async function fetchAllDayOff(){
+      const loc=x=>getLang()==="ar"?trAr(x):x,when=byId("dayOffWhen").value||"upcoming",q=byId("dayOffSearch").value.trim();
+      const out=[["Date","Member","Type","Status","Reason","Review note"].map(loc)];
+      for(let off=0;;off+=50){
+        const r=await supabaseClient.rpc("day_off_page",{p_kind:"calendar",p_when:when,p_search:q,p_offset:off,p_limit:50});if(r.error)throw r.error;
+        const rows=r.data?.rows||[];rows.forEach(x=>out.push([x.request_date,x.member_name,x.leave_type,x.status,x.reason,x.review_note||""]));
+        if(!rows.length||off+50>=Number(r.data?.total||0))break;
+      }
+      return out.length>1?out:null;
+    }
+    async function exportTable(cfg,fmt){
       const host=byId(cfg.host);if(!host)return;
       const prevLimit=cfg.key?listLimits[cfg.key]:null;
       if(cfg.key&&listRender[cfg.key]){listLimits[cfg.key]=1e9;listRender[cfg.key]();}
-      const m=tableMatrix(host);
+      let m;
+      if(cfg.fetchAll){try{m=await cfg.fetchAll();}catch(err){toast(err.message,"error");return;}
+        if(fmt==="print"&&m){host.innerHTML=`<table class="admin-table"><thead><tr>${m[0].map(h=>`<th>${escapeHtml(h)}</th>`).join("")}</tr></thead><tbody>${m.slice(1).map(r=>`<tr>${r.map(v=>`<td>${escapeHtml(v)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;}}
+      else m=tableMatrix(host);
       if(cfg.key&&listRender[cfg.key]){listLimits[cfg.key]=prevLimit||PAGE_STEP;listRender[cfg.key]();}
       if(!m){toast("There is nothing to export.","error");return;}
       const base=`medfield-${cfg.name}-${todayISO()}`;
@@ -3641,11 +3691,11 @@
       }else{
         if(cfg.key&&listRender[cfg.key]){listLimits[cfg.key]=1e9;listRender[cfg.key]();}
         document.body.classList.add("print-one");host.classList.add("print-target");
-        const done=()=>{document.body.classList.remove("print-one");host.classList.remove("print-target");window.removeEventListener("afterprint",done);if(cfg.key&&listRender[cfg.key]){listLimits[cfg.key]=prevLimit||PAGE_STEP;listRender[cfg.key]();}};
+        const done=()=>{document.body.classList.remove("print-one");host.classList.remove("print-target");if(cfg.fetchAll)loadDayOffCalendar(currentProfile?.role==="member").catch(()=>{});window.removeEventListener("afterprint",done);if(cfg.key&&listRender[cfg.key]){listLimits[cfg.key]=prevLimit||PAGE_STEP;listRender[cfg.key]();}};
         window.addEventListener("afterprint",done);try{window.print();}catch(_){done();}
       }
     }
-    const EXPORT_TABLES=[{host:"wkTable",name:"weekly-summary"},{host:"peopleTable",key:"people",name:"people"},{host:"doctorDirectoryTable",key:"doctors",name:"doctors"},{host:"sampleCatalogueTable",key:"catalogue",name:"sample-stock"},{host:"doctorAssignmentsTable",key:"assignments",name:"location-assignments"},{host:"inventoryHistoryTable",name:"inventory-history"},{host:"teamsTable",name:"teams"},{host:"permissionGrantTable",name:"authority-grants"},{host:"memberInventoryTable",name:"my-inventory"},{host:"scheduleHistoryTable",name:"schedule-changes"},{host:"dayOffCalendarTable",name:"days-off"}];
+    const EXPORT_TABLES=[{host:"wkTable",name:"weekly-summary"},{host:"peopleTable",key:"people",name:"people"},{host:"doctorDirectoryTable",key:"doctors",name:"doctors"},{host:"sampleCatalogueTable",key:"catalogue",name:"sample-stock"},{host:"doctorAssignmentsTable",key:"assignments",name:"location-assignments"},{host:"inventoryHistoryTable",name:"inventory-history"},{host:"teamsTable",name:"teams"},{host:"permissionGrantTable",name:"authority-grants"},{host:"memberInventoryTable",name:"my-inventory"},{host:"scheduleHistoryTable",name:"schedule-changes"},{host:"dayOffCalendarTable",name:"days-off",fetchAll:fetchAllDayOff}];
     function setupExportBars(){
       EXPORT_TABLES.forEach(cfg=>{const host=byId(cfg.host);if(!host||host.previousElementSibling?.classList.contains("exportbar"))return;
         host.insertAdjacentHTML("beforebegin",`<div class="exportbar" data-export-for="${cfg.host}"><button type="button" class="action-btn secondary" data-export="csv">Export CSV</button><button type="button" class="action-btn secondary" data-export="xlsx">Export Excel</button><button type="button" class="action-btn secondary" data-export="print">Print / PDF</button></div>`);

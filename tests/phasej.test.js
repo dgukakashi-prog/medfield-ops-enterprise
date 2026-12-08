@@ -199,7 +199,7 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  currentProfile={id:'s1',role:'supervisor',status:'active'};
  visitData.reports=[];
  const sup=[{id:'1',visit_date:'2026-12-08',member_name:'A',status:'under_review',is_late:false,doctors:2,pharmacies:1},{id:'2',visit_date:'2026-12-07',member_name:'B',status:'submitted',is_late:true,doctors:10,pharmacies:0},{id:'3',visit_date:'2026-12-06',member_name:'C',status:'reviewed',is_late:false,doctors:12,pharmacies:3}];
- supabaseClient={from:()=>{const q={select:()=>q,eq:()=>q,order:()=>q,then:r=>r({data:[],error:null})};return q;},rpc:async n=>n==='recent_reports'?{data:sup,error:null}:n==='team_cycle'?{data:{start:'2026-12-05',end:'2026-12-10',has_meeting_day:true},error:null}:{data:[],error:null}};
+ supabaseClient={from:()=>{const q={select:()=>q,eq:()=>q,order:()=>q,then:r=>r({data:[],error:null})};return q;},rpc:async n=>n==='reports_page'?{data:{total:3,reports:3,doctors:24,pharmacies:4,review:2,late:1,rows:sup},error:null}:n==='team_cycle'?{data:{start:'2026-12-05',end:'2026-12-10',has_meeting_day:true},error:null}:{data:[],error:null}};
  byId('visitsPMode').value='today';await loadSupervisorReports(false);
  ok('supervisor tiles: totals follow the loaded reports',byId('tvReports').textContent==='3'&&byId('tvDoctors').textContent==='24'&&byId('tvPharmacy').textContent==='4'&&byId('tvReview').textContent==='2'&&byId('tvLate').textContent==='1');
  ok('supervisor tiles: both tile sets exist so each role can show its own',!!byId('memberVisitStats')&&!!byId('teamVisitStats'));
@@ -236,6 +236,41 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('day-off: changing the filter goes back to page one',dcalls.some(c=>c[1].p_when==='past'&&c[1].p_offset===0));
  dcalls.length=0;byId('dayOffSearch').value='ali';byId('dayOffSearch').dispatchEvent(new window.Event('input'));await wait(500);
  ok('day-off: search is sent to the server',dcalls.some(c=>c[1].p_search==='ali'));
+ // gifts: paged lists, waiting first for members
+ currentProfile={id:'m1',role:'member',status:'active'};setupTasksGiftsRoles();
+ const gcalls=[];const mkG=(n,o)=>Array.from({length:n},(_,i)=>({id:'gg'+(o+i),member_id:'m1',status:'approved',description:'Gift '+(o+i),estimated_price:10,purchaser:'member',created_at:'2026-11-10T10:00:00Z',doctor:{full_name:'D'},location:{name:'L'},member:{full_name:'M'}}));
+ const gq=(label)=>{const q={};['select','order','eq','in','not'].forEach(k=>q[k]=(...a)=>{gcalls.push([k,a]);return q;});q.range=(a,b)=>{gcalls.push(['range',[a,b]]);return q;};q.then=r=>r({data:mkG(Math.min(15,40-(gcalls.filter(c=>c[0]==='range').slice(-1)[0]?.[1][0]||0)),(gcalls.filter(c=>c[0]==='range').slice(-1)[0]?.[1][0]||0)),error:null,count:40});return q;};
+ const keep=supabaseClient;
+ supabaseClient={rpc:async()=>({data:[],error:null}),from:(t)=>{if(t==='gift_requests')return gq();const e={};['select','order','eq','in','not','range','limit'].forEach(k=>e[k]=()=>e);e.then=r=>r({data:[],error:null,count:0});return e;},auth:keep.auth};
+ byId('giftMineFilter').value='waiting';giftUI.minePage=0;
+ await loadGiftsData();await wait(30);
+ ok('gifts: member list opens on requests awaiting a decision',gcalls.some(c=>c[0]==='in'&&c[1][1].includes('pending_supervisor'))&&gcalls.some(c=>c[0]==='range'&&c[1][0]===0&&c[1][1]===14));
+ ok('gifts: count and pager shown',byId('giftMineCount').textContent==='40 requests'&&byId('giftMinePager').textContent.includes('1–15 of 40'));
+ gcalls.length=0;byId('giftMinePager').querySelector('[data-dir="1"]').click();await wait(40);
+ ok('gifts: Next asks for the next 15',gcalls.some(c=>c[0]==='range'&&c[1][0]===15&&c[1][1]===29));
+ gcalls.length=0;byId('giftMineFilter').value='finished';byId('giftMineFilter').dispatchEvent(new window.Event('change'));await wait(40);
+ ok('gifts: Decided uses the opposite filter and goes back to page one',gcalls.some(c=>c[0]==='not')&&gcalls.some(c=>c[0]==='range'&&c[1][0]===0));
+ supabaseClient=keep;
+ // supervisor reports: server paging, filter and search
+ currentProfile={id:'s1',role:'supervisor',status:'active'};
+ const rcalls=[];const mkR=(n,o)=>Array.from({length:n},(_,i)=>({id:'r'+(o+i),visit_date:'2026-12-08',member_name:'M'+(o+i),member_code:'C',status:'submitted',is_late:false,doctors:1,pharmacies:0,submitted_at:null}));
+ supabaseClient={from:()=>{const q={select:()=>q,eq:()=>q,order:()=>q,then:r=>r({data:[],error:null})};return q;},rpc:async(n,a)=>{rcalls.push([n,a]);if(n==='reports_page')return {data:{total:40,reports:40,doctors:40,pharmacies:0,review:40,late:0,rows:mkR(Math.min(15,40-a.p_offset),a.p_offset)},error:null};if(n==='team_cycle')return {data:{start:'2026-12-05',end:'2026-12-10'},error:null};return {data:[],error:null};}};
+ svUI.page=0;byId('visitsPMode').value='today';byId('svFilter').value='all';byId('svSearch').value='';
+ await loadSupervisorReports(false);
+ ok('reports: first 15 rows, real totals in the tiles (no "+")',byId('supervisorReportsTable').querySelectorAll('tbody tr').length===15&&byId('tvReports').textContent==='40'&&byId('svCount').textContent==='40 reports');
+ ok('reports: pager shown',byId('svPager').textContent.includes('1–15 of 40'));
+ rcalls.length=0;byId('svPager').querySelector('[data-dir="1"]').click();await wait(60);
+ ok('reports: Next asks for offset 15',rcalls.some(c=>c[0]==='reports_page'&&c[1].p_offset===15));
+ rcalls.length=0;byId('svFilter').value='late';byId('svFilter').dispatchEvent(new window.Event('change'));await wait(60);
+ ok('reports: filter goes back to page one',rcalls.some(c=>c[0]==='reports_page'&&c[1].p_filter==='late'&&c[1].p_offset===0));
+ rcalls.length=0;byId('svSearch').value='ali';byId('svSearch').dispatchEvent(new window.Event('input'));await wait(500);
+ ok('reports: search is sent to the server',rcalls.some(c=>c[0]==='reports_page'&&c[1].p_search==='ali'));
+ // day-off export fetches every page, not just the one on screen
+ currentProfile={id:'s1',role:'supervisor',status:'active'};
+ const ecalls=[];supabaseClient={rpc:async(n,a)=>{ecalls.push([n,a]);const rows=Array.from({length:Math.min(50,120-a.p_offset)},(_,i)=>({request_date:'2026-12-20',member_name:'M'+(a.p_offset+i),leave_type:'paid',status:'approved',reason:'r',review_note:null}));return {data:{total:120,rows},error:null};}};
+ byId('dayOffWhen').value='all';byId('dayOffSearch').value='';
+ const em=await fetchAllDayOff();
+ ok('day-off export: all 120 records plus the header row',em.length===121&&ecalls.length===3&&ecalls.every(c=>c[1].p_limit===50)&&em[0][0]==='Date');
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
