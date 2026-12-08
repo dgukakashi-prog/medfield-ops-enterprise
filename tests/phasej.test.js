@@ -221,6 +221,21 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('tasks: search is sent to the server after a short pause',tcalls.some(c=>c[0]==='my_tasks_page'&&c[1].p_search==='forms'));
  ok('tasks: assigned tasks open on "in progress" with counts',tcalls.length>=0&&byId('taskSentCount').textContent==='3 in progress · 20 finished');
  ok('tasks: Arabic strings',['Search tasks','In progress','Finished or cancelled'].every(x=>trAr(x)&&trAr(x)!==x));
+ // day-off: server paging and filters
+ currentProfile={id:'u9',role:'supervisor',status:'active'};
+ const dcalls=[];const mkD=(n,o)=>Array.from({length:n},(_,i)=>({id:'d'+(o+i),member_id:'m1',member_name:'Member '+(o+i),request_date:'2026-12-20',leave_type:'paid',reason:'r',status:'approved',created_at:'2026-12-01T00:00:00Z',review_note:null}));
+ supabaseClient={rpc:async(n,a)=>{dcalls.push([n,a]);if(n==='day_off_page'){if(a.p_kind==='pending')return {data:{total:2,pending:2,rows:mkD(2,0).map(x=>({...x,status:'pending'}))},error:null};return {data:{total:33,pending:2,rows:mkD(Math.min(15,33-a.p_offset),a.p_offset)},error:null};}return {data:{},error:null};},from:()=>{const q={select:()=>q,eq:()=>q,order:()=>q,then:r=>r({data:[],error:null})};return q;}};
+ dayOffUI.qPage=0;dayOffUI.cPage=0;byId('dayOffWhen').value='upcoming';byId('dayOffSearch').value='';
+ await loadDayOffPage();
+ ok('day-off: calendar opens on upcoming, first 15',dcalls.some(c=>c[1].p_kind==='calendar'&&c[1].p_when==='upcoming'&&c[1].p_offset===0&&c[1].p_limit===15)&&byId('dayOffCalendarTable').querySelectorAll('tbody tr').length===15);
+ ok('day-off: count and pager shown',byId('dayOffCount').textContent==='33 records'&&byId('dayOffCalPager').textContent.includes('1–15 of 33'));
+ ok('day-off: pending queue lists requests without a pager for 2',byId('supervisorDayOffQueue').querySelectorAll('[data-dayoff-decision="approve"]').length===2&&byId('dayOffQueuePager').classList.contains('hidden'));
+ dcalls.length=0;byId('dayOffCalPager').querySelector('[data-dir="1"]').click();await wait(40);
+ ok('day-off: Next asks for offset 15',dcalls.some(c=>c[1].p_kind==='calendar'&&c[1].p_offset===15));
+ dcalls.length=0;byId('dayOffWhen').value='past';byId('dayOffWhen').dispatchEvent(new window.Event('change'));await wait(40);
+ ok('day-off: changing the filter goes back to page one',dcalls.some(c=>c[1].p_when==='past'&&c[1].p_offset===0));
+ dcalls.length=0;byId('dayOffSearch').value='ali';byId('dayOffSearch').dispatchEvent(new window.Event('input'));await wait(500);
+ ok('day-off: search is sent to the server',dcalls.some(c=>c[1].p_search==='ali'));
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
