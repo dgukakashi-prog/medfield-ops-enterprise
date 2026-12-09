@@ -463,6 +463,25 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('accounts: sends the team and members to the account service',invoked&&invoked[0]==='admin-create-members'&&invoked[1].body.team_id==='t1'&&invoked[1].body.members.length===2);
  ok('accounts: shows the temporary password and the failure reason',byId('bulkMemberResult').textContent.includes('AbCd-EfGh-JkLm')&&byId('bulkMemberResult').textContent.includes('already been registered'));
  ok('accounts: only failed lines stay in the box to retry',byId('bulkMemberLines').value==='Mariam Haider, mariam@medfield.org');
+ // accounts: supervisors too; people list team filter
+ byId('bulkMemberRole').value='supervisor';byId('bulkMemberRole').dispatchEvent(new window.Event('change'));
+ ok('accounts: supervisor role makes the team optional',byId('bulkMemberTeamLabel').textContent==='Team (optional)');
+ byId('bulkMemberTeam').innerHTML='<option value="">Select active team</option>';byId('bulkMemberTeam').value='';
+ byId('bulkMemberLines').value='New Supervisor, sup2@medfield.org';invoked=null;
+ byId('bulkMemberForm').dispatchEvent(new window.Event('submit',{cancelable:true}));await wait(20);document.querySelector('dialog [data-ok]').click();await wait(60);
+ ok('accounts: a supervisor is created without a team',invoked&&invoked[1].body.role==='supervisor'&&invoked[1].body.team_id===null);
+ byId('bulkMemberRole').value='member';byId('bulkMemberRole').dispatchEvent(new window.Event('change'));
+ orgData.teams=[{id:'t1',name:'Team 1',is_active:true},{id:'t2',name:'Team 2',is_active:true}];
+ orgData.profiles=[{id:'p1',full_name:'Kamal',email:'k@x',role:'member',status:'active'},{id:'p2',full_name:'Hani',email:'h@x',role:'supervisor',status:'active'},{id:'p3',full_name:'Admin',email:'a@x',role:'platform_admin',status:'active'},{id:'p4',full_name:'Sara',email:'s@x',role:'member',status:'active'}];
+ orgData.memberAssignments=[{member_id:'p1',team_id:'t1'},{member_id:'p4',team_id:'t2'}];orgData.supervisorAssignments=[{supervisor_id:'p2',team_id:'t1',is_active:true}];
+ byId('peopleTeamFilter').innerHTML='<option value="">All teams</option><option value="t1">Team 1</option><option value="t2">Team 2</option><option value="none">No team</option>';
+ byId('peopleSearch').value='';byId('peopleTeamFilter').value='t1';renderPeopleTable();
+ const ptxt=()=>byId('peopleTable').textContent;
+ ok('people: Team 1 shows its members and supervisor only',ptxt().includes('Kamal')&&ptxt().includes('Hani')&&!ptxt().includes('Sara')&&!ptxt().includes('Admin'));
+ byId('peopleTeamFilter').value='none';renderPeopleTable();
+ ok('people: No team shows people without a team',ptxt().includes('Admin')&&!ptxt().includes('Kamal'));
+ byId('peopleTeamFilter').value='';renderPeopleTable();
+ ok('people: All teams shows everyone',['Kamal','Hani','Admin','Sara'].every(n=>ptxt().includes(n)));
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
