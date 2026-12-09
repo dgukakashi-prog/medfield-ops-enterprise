@@ -1416,7 +1416,7 @@
       const pending=doctorData.doctors.filter(d=>d.status==="pending");
       byId("doctorStatActive").textContent=active.length;
       byId("doctorStatPending").textContent=pending.length;
-      byId("doctorStatLocations").textContent=doctorData.locations.filter(l=>l.is_active).length;
+      byId("doctorStatLocations").textContent=isAdmin?doctorData.locations.filter(l=>l.is_active).length:role==="supervisor"?new Set((doctorData.supLocs||[]).filter(x=>x.supervisor_id===currentProfile.id).map(x=>x.location_id)).size:new Set(doctorData.doctorLocations.map(x=>x.location_id)).size;
       byId("doctorStatAssignments").textContent=doctorData.assignments.filter(a=>!a.removed_at).length;
       byId("doctorCreateCard").classList.toggle("hidden",!canManage);
       byId("doctorAssignCard").classList.toggle("hidden",!canManage);
