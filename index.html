@@ -1929,7 +1929,7 @@
       pgRender("svPager","svreports",Number(d.total||0),svUI.page,dir=>{svUI.page=Math.max(0,svUI.page+dir);loadSupervisorReports(false);});
       visitData.reports=rows;
       if(withQueue!==false)await loadSupervisorExceptionQueue();
-      const html=rows.map(r=>{const canReview=["submitted","under_review"].includes(r.status);return `<tr><td><bdi dir="ltr">${escapeHtml(r.visit_date)}</bdi></td><td>${escapeHtml(r.member_name||"Member")}</td><td>${escapeHtml(r.member_code||"—")}</td><td>${Number(r.doctors)}</td><td>${Number(r.pharmacies)}</td><td>${statusTag(r.status)}${r.is_late?' <span class="status-tag pending">Late</span>':''}</td><td>${r.submitted_at?new Date(r.submitted_at).toLocaleString():"—"}</td><td><button class="action-btn secondary" data-open-report="${escapeHtml(r.id)}">View</button> ${canReview?`<button class="action-btn" data-review-report="${escapeHtml(r.id)}">Mark reviewed</button>`:""}</td></tr>`;}).join("");
+      const html=rows.map(r=>{const canReview=r.status==="submitted";return `<tr><td><bdi dir="ltr">${escapeHtml(r.visit_date)}</bdi></td><td>${escapeHtml(r.member_name||"Member")}</td><td>${escapeHtml(r.member_code||"—")}</td><td>${Number(r.doctors)}</td><td>${Number(r.pharmacies)}</td><td>${statusTag(r.status)}${r.is_late?' <span class="status-tag pending">Late</span>':''}</td><td>${r.submitted_at?new Date(r.submitted_at).toLocaleString():"—"}</td><td><button class="action-btn secondary" data-open-report="${escapeHtml(r.id)}">View</button> ${canReview?`<button class="action-btn" data-review-report="${escapeHtml(r.id)}">Mark reviewed</button>`:""}</td></tr>`;}).join("");
       box.innerHTML=html?`<table class="admin-table"><thead><tr><th>Date</th><th>Member</th><th>Code</th><th>Doctors</th><th>Pharmacy</th><th>Status</th><th>Submitted</th><th>Action</th></tr></thead><tbody>${html}</tbody></table>`:`<div class="admin-empty">${byId("svSearch").value.trim()||byId("svFilter").value!=="all"?"No reports match.":"No daily reports in this period."}</div>`;
     }
     byId("svTeam").addEventListener("change",()=>{svUI.page=0;fillScope("svTeam","svMember","svTeamField").then(()=>loadSupervisorReports(false));});
@@ -2492,7 +2492,7 @@
     function renderReportViewer(){
       const d=rvCurrent,r=d.report,visits=d.visits||[],e=escapeHtml,credit=Number(r.credited_doctor_visits||0);
       const doc=visits.filter(v=>v.type==="doctor").length+credit,ph=visits.filter(v=>v.type==="pharmacy").length;
-      const canReview=currentProfile.role!=="member"&&["submitted","under_review"].includes(r.status);
+      const canReview=currentProfile.role!=="member"&&r.status==="submitted";
       byId("rvBody").innerHTML=`<p><strong>${e(d.member?.name||"Member")}</strong>${d.member?.code?" · "+e(d.member.code):""} · <bdi dir="ltr">${e(r.visit_date)}</bdi> ${statusTag(r.status)}${r.is_late?' <span class="status-tag pending">Late</span>':""}</p>
         <div class="stage8-grid"><div class="stage8-stat"><small>Doctor visits</small><strong>${doc}</strong>${credit?`<span>Includes ${credit} credited</span>`:""}</div><div class="stage8-stat"><small>Pharmacy visits</small><strong>${ph}</strong></div></div>
         ${r.review_note?`<div class="admin-note" style="margin-top:12px"><strong>Review note:</strong> ${e(r.review_note)}</div>`:""}
@@ -2509,7 +2509,7 @@
     });
     document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!byId("reportViewer").classList.contains("hidden"))closeReportViewer();});
     document.addEventListener("click",e=>{const b=e.target.closest("[data-open-report]");if(b)openReportViewer(b.dataset.openReport);});
-    function statusTag(st){return `<span class="status-tag ${st==='submitted'||st==='under_review'||st==='corrected'||st==='reviewed'?'active':st==='open'?'pending':''}">${escapeHtml(String(st||"").replaceAll('_',' '))}</span>`;}
+    function statusTag(st){return `<span class="status-tag ${st==='submitted'||st==='under_review'||st==='corrected'||st==='reviewed'?'active':st==='open'?'pending':''}">${escapeHtml(st==="under_review"?"reviewed":String(st||"").replaceAll('_',' '))}</span>`;}
     function renderDashboardReports(rows){
       const showMember=currentProfile?.role!=="member";
       byId("dashboardRecentReports").innerHTML=rows.length?`<table class="admin-table"><thead><tr><th>Date</th>${showMember?"<th>Member</th>":""}<th>Doctors</th><th>Pharmacy</th><th>Status</th><th>Action</th></tr></thead><tbody>${rows.map(r=>`<tr><td><bdi dir="ltr">${escapeHtml(r.visit_date)}</bdi></td>${showMember?`<td>${escapeHtml(r.member_name||'Member')}</td>`:""}<td>${Number(r.doctors)}</td><td>${Number(r.pharmacies)}</td><td>${statusTag(r.status)}${r.is_late?' <span class="status-tag pending">Late</span>':''}</td><td><button type="button" class="action-btn secondary" data-open-report="${escapeHtml(r.id)}">Open</button></td></tr>`).join('')}</tbody></table>`:'<div class="admin-empty">No daily reports in this period.</div>';

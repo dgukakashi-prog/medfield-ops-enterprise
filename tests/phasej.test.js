@@ -271,6 +271,13 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  byId('dayOffWhen').value='all';byId('dayOffSearch').value='';
  const em=await fetchAllDayOff();
  ok('day-off export: all 120 records plus the header row',em.length===121&&ecalls.length===3&&ecalls.every(c=>c[1].p_limit===50)&&em[0][0]==='Date');
+ // mark reviewed: button only while a report is still waiting
+ currentProfile={id:'s1',role:'supervisor',status:'active'};
+ supabaseClient={from:()=>{const q={select:()=>q,eq:()=>q,order:()=>q,then:r=>r({data:[],error:null})};return q;},rpc:async n=>n==='reports_page'?{data:{total:2,reports:2,doctors:3,pharmacies:0,review:1,late:0,rows:[{id:'a',visit_date:'2026-12-08',member_name:'A',status:'submitted',is_late:false,doctors:2,pharmacies:0},{id:'b',visit_date:'2026-12-07',member_name:'B',status:'under_review',is_late:false,doctors:1,pharmacies:0}]},error:null}:n==='team_cycle'?{data:{start:'2026-12-05',end:'2026-12-10'},error:null}:{data:[],error:null}};
+ byId('visitsPMode').value='today';svUI.page=0;byId('svFilter').value='all';byId('svSearch').value='';
+ await loadSupervisorReports(false);
+ ok('reports: only the waiting report has Mark reviewed',byId('supervisorReportsTable').querySelectorAll('[data-review-report]').length===1&&byId('supervisorReportsTable').querySelector('[data-review-report]').dataset.reviewReport==='a');
+ ok('reports: a reviewed report reads "reviewed"',byId('supervisorReportsTable').textContent.includes('reviewed')&&byId('tvReview').textContent==='1');
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
