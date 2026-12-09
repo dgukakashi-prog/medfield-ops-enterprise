@@ -313,6 +313,18 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  const [ba,br]=row.querySelectorAll('button');ba.disabled=true;br.click();
  ok('decision buttons: the neighbour is blocked while one is saving',hits===0);
  ba.disabled=false;br.click();ok('decision buttons: works again when idle',hits===1);row.remove();
+ // offline entries that the server refuses now tell the member (and offer a late-entry request)
+ currentProfile={id:'m1',role:'member',status:'active'};
+ saveQueue([{cid:'c1',date:'2026-11-01',type:'doctor',doctorId:'d1',label:'Dr',specialty:'',locationId:'l1',notes:'',savedAt:1}]);
+ supabaseClient={rpc:async n=>n==='member_open_approved_late_report'?{data:null,error:{message:'Supervisor approval is required before entering this date'}}:{data:[],error:null},from:()=>{const q={};['select','eq','order','limit','in','is','not','range','or'].forEach(k=>q[k]=()=>q);q.then=r=>r({data:[],error:null,count:0});return q;}};
+ Object.defineProperty(navigator,'onLine',{value:true,configurable:true});
+ document.querySelectorAll('.toast').forEach(t=>t.remove());
+ await syncOfflineQueue(true);await wait(30);
+ ok('offline sync: a refused entry shows the late-entry prompt for its own date',[...document.querySelectorAll('.toast-actions button')].some(b=>/late entry/i.test(b.textContent)));
+ document.querySelectorAll('.toast').forEach(t=>t.remove());
+ await syncOfflineQueue(true);await wait(30);
+ ok('offline sync: it does not nag again for the same entry',!document.querySelector('.toast-actions'));
+ saveQueue([]);
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
