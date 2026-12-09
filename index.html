@@ -2112,7 +2112,7 @@
         const counts=`<span class="fine"><span>${its.length} planned</span>${Number(d.visited_total)?` · <span>${Number(d.visited_total)} visited</span>`:""}</span>`;
         const empty=!its.length?`<div class="fine" style="padding:6px 0">${d.blocked?"No visits planned on this day.":d.editable?"Nothing planned yet.":"No plan for this day."}</div>`:"";
         return `<div class="plan-day${d.today?" today":""}${d.blocked?" off":""}"><h3><bdi>${planDay(d.date)}</bdi><span style="display:flex;gap:4px;flex-wrap:wrap">${tags}</span></h3>
-          <div class="meta" style="font-size:12px;color:var(--muted)">${areas.length?`<bdi>${areas.map(escapeHtml).join(" · ")}</bdi>`:""}</div>${counts}${list}${empty}
+          ${areas.length?`<div class="meta" style="font-size:12px;color:var(--muted)"><bdi>${areas.map(escapeHtml).join(" · ")}</bdi></div>`:""}${counts}${list}${empty}
           ${d.editable?`<button type="button" class="action-btn secondary" style="margin-top:auto" data-plan-add="${d.date}">+ Add doctors</button>`:""}</div>`;
       };
       byId(hostId).innerHTML=head+`<div class="plan-days">${w.days.map(card).join("")}</div>`;
@@ -2125,7 +2125,7 @@
       if(!areas.length){toast(st.memberId?"This member has no areas assigned yet.":"No areas are assigned to you yet. Ask your supervisor to assign your locations.","warning");return false;}
       const weekPlanned=w.days.reduce((n,d)=>n+(d.items||[]).length,0);
       const chosen=new Map();let rows=[],area=dayAreas[0]||areas[0].id;const cache={};
-      return openDialog(`<div class="doctor-form" style="grid-template-columns:1fr;width:min(680px,92vw)"><h2 style="margin:0;font-size:17px"><span>Add doctors</span> · <bdi>${planDay(date)}</bdi></h2>
+      return openDialog(`<div class="doctor-form" style="grid-template-columns:1fr;min-width:0"><h2 style="margin:0;font-size:17px"><span>Add doctors</span> · <bdi>${planDay(date)}</bdi></h2>
         <p class="hint" style="margin:0">${dayAreas.length>=2?"This day already has two areas.":"Up to two areas per day."}</p>
         <div class="listbar"><select data-area class="inline-select" aria-label="Area">${areas.map(a=>`<option value="${escapeHtml(a.id)}"${a.id===area?" selected":""}>${escapeHtml(a.name)}</option>`).join("")}</select>
           <select data-cls class="inline-select" aria-label="Class"><option value="">All classes</option><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="X">X</option></select>
@@ -2136,6 +2136,7 @@
         <p class="hidden" data-err style="margin:0;color:var(--badfg)"></p>
         <div class="admin-actions" style="justify-content:space-between;align-items:center;flex-wrap:wrap"><span class="fine" data-count></span><span><button type="button" class="action-btn" data-ok disabled>Add to plan</button> <button type="button" class="action-btn secondary" data-cancel>Cancel</button></span></div></div>`,
         (dlg,fin)=>{
+          dlg.style.maxWidth="720px";dlg.style.width="94%";
           const $=q=>dlg.querySelector(q),err=t=>{$("[data-err]").textContent=t;$("[data-err]").classList.toggle("hidden",!t);};
           const count=()=>{$("[data-count]").textContent=`${chosen.size} selected · day total ${(day.items||[]).length+chosen.size} · week ${weekPlanned+chosen.size} of ${w.target||60}`;$("[data-ok]").disabled=!chosen.size;};
           const draw=()=>{
