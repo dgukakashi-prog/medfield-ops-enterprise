@@ -289,6 +289,21 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('inventory history: Next asks for the next 15',icalls.some(c=>c[0]==='range'&&c[1][0]===15));
  icalls.length=0;byId('invHistType').value='stock_receive';byId('invHistType').dispatchEvent(new window.Event('change'));await wait(40);
  ok('inventory history: type filter goes to the server, page one',icalls.some(c=>c[0]==='eq'&&c[1][1]==='stock_receive')&&icalls.some(c=>c[0]==='range'&&c[1][0]===0));
+ // notifications open the right place and widest filters (audit M2)
+ currentProfile={id:'m1',role:'member',status:'active'};
+ supabaseClient={from:()=>{const q={};['select','update','eq','is','not','in','or','order','range','limit'].forEach(k=>q[k]=()=>q);q.then=r=>r({data:[],error:null,count:0});return q;},rpc:async()=>({data:[],error:null})};
+ const clicked=[];const realClick=HTMLElement.prototype.click;
+ document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>clicked.push(b.dataset.page)));
+ const openN=async(type,rid)=>{stage8Data.notifications=[{id:'n1',event_type:type,related_record_id:rid,read_at:'2026-12-01T00:00:00Z'}];clicked.length=0;const b=document.createElement('button');b.dataset.openNotification='n1';byId('notificationsList').appendChild(b);b.click();await wait(30);b.remove();};
+ byId('giftMineFilter').value='waiting';await openN('gift_decision','g1');
+ ok('notification: a gift decision shows My requests with every status',clicked.includes('gifts')&&byId('giftMineFilter').value==='all');
+ byId('taskSentFilter').value='active';await openN('task_done','t1');
+ ok('notification: a finished task shows with every status',clicked.includes('tasks')&&byId('taskSentFilter').value==='all');
+ await openN('doctor_approved','d1');ok('notification: doctor events go to Doctors',clicked.includes('doctors'));
+ await openN('member_registration_pending','r1');ok('notification: registration events go to Approvals',clicked.includes('approvals'));
+ await openN('pending_reminder','x');ok('notification: pending reminder goes to Day-off',clicked.includes('dayoff'));
+ ok('notification: new types have Arabic labels',['Daily report alert','Late entry decision','Doctor approved','Account activated'].every(x=>trAr(x)&&trAr(x)!==x));
+ ok('report status sentences read right in Arabic',trAr('This report was reviewed and is read-only.')!=='This report was reviewed and is read-only.');
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
