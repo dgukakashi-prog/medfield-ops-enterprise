@@ -325,6 +325,7 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  await syncOfflineQueue(true);await wait(30);
  ok('offline sync: it does not nag again for the same entry',!document.querySelector('.toast-actions'));
  saveQueue([]);
+ ok('gift cancellation has a label, a gifts category and Arabic',notifTypeLabel('gift_cancelled')==='Gift request cancelled'&&NOTIF_CATS.gifts.includes('gift_cancelled')&&trAr('Gift request cancelled')!=='Gift request cancelled');
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
