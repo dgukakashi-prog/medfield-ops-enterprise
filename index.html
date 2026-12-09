@@ -1709,20 +1709,28 @@
         renderInventoryData();await loadInventoryHistory();
       }catch(err){showInventoryMessage(`Could not load inventory: ${err.message}`,"error");}
     }
+    // A stock movement keeps the same idempotency key until it succeeds, so a retry after a timeout cannot record it twice.
+    const IDEM={};
+    function idemKey(name,payload){const sig=JSON.stringify(payload);if(!IDEM[name]||IDEM[name].sig!==sig)IDEM[name]={sig,key:crypto.randomUUID()};return IDEM[name].key;}
+    const idemDone=name=>{delete IDEM[name];};
+    // While one Approve/Reject button is working, its neighbour in the same row cannot be pressed.
+    document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("button");if(!b||!b.parentElement)return;
+      if(![...b.attributes].some(a=>/^data-(?:[a-z]+-)*(decision|approve|reject)/i.test(a.name)))return;
+      if([...b.parentElement.querySelectorAll("button")].some(x=>x!==b&&x.disabled)){e.stopPropagation();e.preventDefault();}},true);
     byId("memberCollectionForm").addEventListener("submit",async e=>{
       e.preventDefault();if(currentProfile.role!=="member")return;
       const button=byId("collectButton");setButtonBusy(button,true,"Collecting…");
-      try{const {error}=await supabaseClient.rpc("member_collect_samples",{p_product_id:byId("collectProduct").value,p_quantity:Number(byId("collectQuantity").value),p_idempotency_key:crypto.randomUUID()});if(error)throw error;byId("memberCollectionForm").reset();await loadInventoryData();showInventoryMessage("Samples collected successfully. Your inventory has been updated.");}
+      try{const {error}=await supabaseClient.rpc("member_collect_samples",{p_product_id:byId("collectProduct").value,p_quantity:Number(byId("collectQuantity").value),p_idempotency_key:idemKey("collect",[byId("collectProduct").value,byId("collectQuantity").value])});if(error)throw error;idemDone("collect");byId("memberCollectionForm").reset();await loadInventoryData();showInventoryMessage("Samples collected successfully. Your inventory has been updated.");}
       catch(err){showInventoryMessage(err.message,"error");}finally{setButtonBusy(button,false);}
     });
     byId("stockReceiveForm").addEventListener("submit",async e=>{
       e.preventDefault();if(currentProfile.role!=="platform_admin")return;const button=e.submitter;setButtonBusy(button,true);
-      try{const {error}=await supabaseClient.rpc("admin_receive_sample_stock",{p_product_id:byId("receiveProduct").value,p_quantity:Number(byId("receiveQuantity").value),p_reason:byId("receiveReason").value.trim()||null,p_idempotency_key:crypto.randomUUID()});if(error)throw error;byId("stockReceiveForm").reset();await loadInventoryData();showInventoryMessage("Central stock received successfully.");}
+      try{const {error}=await supabaseClient.rpc("admin_receive_sample_stock",{p_product_id:byId("receiveProduct").value,p_quantity:Number(byId("receiveQuantity").value),p_reason:byId("receiveReason").value.trim()||null,p_idempotency_key:idemKey("receive",[byId("receiveProduct").value,byId("receiveQuantity").value,byId("receiveReason").value.trim()])});if(error)throw error;idemDone("receive");byId("stockReceiveForm").reset();await loadInventoryData();showInventoryMessage("Central stock received successfully.");}
       catch(err){showInventoryMessage(err.message,"error");}finally{setButtonBusy(button,false);}
     });
     byId("stockAdjustForm").addEventListener("submit",async e=>{
       e.preventDefault();if(currentProfile.role!=="platform_admin")return;const button=e.submitter;setButtonBusy(button,true);
-      try{const {error}=await supabaseClient.rpc("admin_adjust_sample_stock",{p_product_id:byId("adjustProduct").value,p_delta:Number(byId("adjustDelta").value),p_reason:byId("adjustReason").value.trim(),p_idempotency_key:crypto.randomUUID()});if(error)throw error;byId("stockAdjustForm").reset();await loadInventoryData();showInventoryMessage("Central stock adjustment saved.");}
+      try{const {error}=await supabaseClient.rpc("admin_adjust_sample_stock",{p_product_id:byId("adjustProduct").value,p_delta:Number(byId("adjustDelta").value),p_reason:byId("adjustReason").value.trim(),p_idempotency_key:idemKey("adjust",[byId("adjustProduct").value,byId("adjustDelta").value,byId("adjustReason").value.trim()])});if(error)throw error;idemDone("adjust");byId("stockAdjustForm").reset();await loadInventoryData();showInventoryMessage("Central stock adjustment saved.");}
       catch(err){showInventoryMessage(err.message,"error");}finally{setButtonBusy(button,false);}
     });
     byId("sampleProductForm").addEventListener("submit",async e=>{

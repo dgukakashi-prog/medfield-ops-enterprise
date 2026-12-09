@@ -304,6 +304,15 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  await openN('pending_reminder','x');ok('notification: pending reminder goes to Day-off',clicked.includes('dayoff'));
  ok('notification: new types have Arabic labels',['Daily report alert','Late entry decision','Doctor approved','Account activated'].every(x=>trAr(x)&&trAr(x)!==x));
  ok('report status sentences read right in Arabic',trAr('This report was reviewed and is read-only.')!=='This report was reviewed and is read-only.');
+ // idempotency keys survive a retry but not a changed payload; sibling decision buttons are locked
+ const k1=idemKey('t',[1,2]),k2=idemKey('t',[1,2]),k3=idemKey('t',[1,3]);
+ ok('idempotency: same key on retry, new key when the payload changes',k1===k2&&k3!==k1);
+ idemDone('t');ok('idempotency: a new key after success',idemKey('t',[1,3])!==k3);
+ const row=document.createElement('td');row.innerHTML='<button data-dayoff-decision="approve">A</button><button data-dayoff-decision="reject">R</button>';document.body.appendChild(row);
+ let hits=0;row.addEventListener('click',()=>hits++);
+ const [ba,br]=row.querySelectorAll('button');ba.disabled=true;br.click();
+ ok('decision buttons: the neighbour is blocked while one is saving',hits===0);
+ ba.disabled=false;br.click();ok('decision buttons: works again when idle',hits===1);row.remove();
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
