@@ -82,7 +82,7 @@ const ImgInstances=[];window.Image=function(){const i=document.createElement('im
  ok('excel: members sheet has numeric totals',XLSX.utils.sheet_to_json(wbOut.Sheets.Members,{header:1})[1][3]===13);
  ok('excel: LTR workbook in English',!(wbOut.Workbook&&wbOut.Workbook.Views));
  localStorage.setItem('medfield_lang','ar');await exportAnalyticsExcel();ok('excel: right-to-left workbook in Arabic',wbOut.Workbook.Views[0].RTL===true);localStorage.setItem('medfield_lang','en');
- const saved=window.XLSX;window.XLSX=undefined;await exportAnalyticsExcel();ok('excel: friendly error if library failed to load',lastToast().includes('spreadsheet library'));window.XLSX=saved;
+ const saved=window.XLSX;window.XLSX=undefined;window.__xlsxTimeout=20;await exportAnalyticsExcel();ok('excel: friendly error if library failed to load',lastToast().includes('spreadsheet library'));window.XLSX=saved;
  // ---------- print / PDF report
  await printAnalyticsReport();let h=window.__lastReportHtml;
  ok('print: report has KPIs, rate and escaped member names',h.includes('dir="ltr"')&&h.includes('>100%<')&&h.includes('Test &lt;b&gt;')&&!h.includes('Test <b>'));

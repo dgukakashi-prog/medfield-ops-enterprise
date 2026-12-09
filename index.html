@@ -14,7 +14,6 @@
   <meta name="mobile-web-app-capable" content="yes">
   <title>Medfield Ops Enterprise</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@e965/xlsx@0.20.3/dist/xlsx.full.min.js"></script>
   <style>
     :root{--navy:#10243a;--navy2:#18344f;--teal:#0f8b83;--bg:#f3f6fa;--card:#fff;--ink:#172b40;--muted:#5a6b80;--line:#e4eaf0;--shadow:0 12px 34px rgba(16,36,58,.08);--field:#fff;--bd:#d9e2ea;--bd2:#e4edf2;--okbd:#c9ebdd;--badbg:#fff0ef;--badbd:#ffd8d4;--badfg:#a52b23;--okbg:#e8f7f1;--okfg:#08734f;--warnbg:#fff6df;--warnbd:#f3dfa8;--warnfg:#946200;--neutbg:#edf2f6;--neutbd:#dce5ed;--neutfg:#34495e;--neutfg2:#566678;--soft:#526477;--faint:#5f6f84;--rowline:#edf1f5;--thbg:#f8fafc;--emptybg:#fbfcfe;--notebg:#f2f7fb;--notebd:#dce9f2;--strong:#243c53;--infobg:#e9f4fb;--infofg:#1d6496;--tealbg:#e6f5f2;--tealfg:#08756f;--unreadbg:#f0faf8;--unreadbd:#bce6dc;--tealbtn:#0f8b83}
 
@@ -1546,7 +1545,7 @@
       const file=byId("locationImportFile").files[0];if(!file)return;
       const button=byId("locationImportButton"),out=byId("locationImportResult");setButtonBusy(button,true,"Reading file…");out.classList.add("hidden");pendingLocationImport=[];
       try{
-        if(!window.XLSX)throw new Error("The spreadsheet reader did not load. Check your internet connection and try again.");
+        await ensureXLSX();if(!window.XLSX)throw new Error("The spreadsheet reader did not load. Check your internet connection and try again.");
         const wb=XLSX.read(await file.arrayBuffer(),{type:"array"});const sheet=wb.Sheets[wb.SheetNames[0]];
         const raw=XLSX.utils.sheet_to_json(sheet,{header:1,defval:"",raw:false});if(!raw.length)throw new Error("The selected file contains no data rows.");
         const norm=v=>String(v??"").trim().toLowerCase().replace(/[ _-]+/g,"");
@@ -1586,7 +1585,7 @@
       const button=byId("doctorImportButton");setButtonBusy(button,true,"Reading and importing…");
       const resultBox=byId("doctorImportResult");resultBox.classList.add("hidden");resultBox.textContent="";
       try{
-        if(!window.XLSX)throw new Error("The spreadsheet reader did not load. Check your internet connection and try again.");
+        await ensureXLSX();if(!window.XLSX)throw new Error("The spreadsheet reader did not load. Check your internet connection and try again.");
         const buffer=await file.arrayBuffer();
         const workbook=XLSX.read(buffer,{type:"array"});
         const sheet=workbook.Sheets[workbook.SheetNames[0]];
@@ -1625,6 +1624,18 @@
 
 
     // Stage 4 — Sample catalogue and inventory
+    // The spreadsheet library (about 900 KB) is loaded only when someone imports or exports Excel.
+    let xlsxLoading=null;
+    function ensureXLSX(){
+      if(window.XLSX)return Promise.resolve(true);
+      if(xlsxLoading)return xlsxLoading;
+      xlsxLoading=new Promise(res=>{
+        const done=ok=>{clearTimeout(t);if(!ok)xlsxLoading=null;res(!!window.XLSX);};
+        const t=setTimeout(()=>done(false),window.__xlsxTimeout||20000);
+        const sc=document.createElement("script");sc.src="https://cdn.jsdelivr.net/npm/@e965/xlsx@0.20.3/dist/xlsx.full.min.js";sc.async=true;
+        sc.onload=()=>done(true);sc.onerror=()=>done(false);document.head.appendChild(sc);});
+      return xlsxLoading;
+    }
     let inventoryData = {products:[], central:[], ledger:[], transactions:[]};
     let pendingSampleImportNames = [];
     function showInventoryMessage(message,type="success"){toast(message,type);}
@@ -1695,6 +1706,14 @@
         drawInventoryHistory();
       }
     }
+    // One shared copy of the people list (names, codes, roles), reused for 60 seconds by every screen.
+    let peopleCache={at:0,uid:null,p:null};
+    function peopleIndex(){
+      const fresh=peopleCache.p&&peopleCache.uid===currentProfile?.id&&Date.now()-peopleCache.at<60000;
+      if(fresh)return peopleCache.p;
+      const p=fetchAllStage8Rows(()=>supabaseClient.from("profiles").select("id,full_name,member_code,role,status").order("id")).catch(e=>{peopleCache.p=null;throw e;});
+      peopleCache={at:Date.now(),uid:currentProfile?.id,p};return p;
+    }
     async function loadInventoryData(){
       if(!supabaseClient||!currentProfile)return;
       try{
@@ -1704,7 +1723,7 @@
           fetchAllStage8Rows(()=>supabaseClient.from("member_inventory_ledger").select("member_id,product_id,quantity_delta,transaction_id,created_at").order("created_at").order("id")),
           Promise.resolve([])
         ]);
-        let people=[];if(currentProfile.role!=="member"){people=await fetchAllStage8Rows(()=>supabaseClient.from("profiles").select("id,full_name").order("id"));}
+        let people=[];if(currentProfile.role!=="member"){people=await peopleIndex();}
         inventoryData={products:productsRows||[],central:centralRows||[],ledger:(ledgerRows||[]).filter(x=>x.member_id===currentProfile.id),transactions:transactions||[],people:new Map(people.map(p=>[p.id,p.full_name]))};
         renderInventoryData();await loadInventoryHistory();
       }catch(err){showInventoryMessage(`Could not load inventory: ${err.message}`,"error");}
@@ -1742,7 +1761,7 @@
       e.preventDefault();if(currentProfile.role!=="platform_admin")return;const file=byId("sampleImportFile").files[0];if(!file)return;
       const button=byId("sampleImportButton"),out=byId("sampleImportResult");setButtonBusy(button,true,"Reading file…");out.classList.add("hidden");pendingSampleImportNames=[];
       try{
-        if(!window.XLSX)throw new Error("Spreadsheet reader did not load.");
+        await ensureXLSX();if(!window.XLSX)throw new Error("Spreadsheet reader did not load.");
         const wb=XLSX.read(await file.arrayBuffer(),{type:"array"});
         const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:""});
         if(!rows.length)throw new Error("The selected file is empty.");
@@ -1904,18 +1923,24 @@
         else await loadSupervisorReports();
       }catch(err){if(isMember&&isNetworkError(err)&&loadVisitsOffline())return;showVisitsMessage(`Could not load visits module: ${err.message}`,"error");}
     }
+    async function ensureVisitReport(date){
+      if(visitData.report?.id)return visitData.report.id;
+      const isOlder=date<shiftISO(todayISO(),-1);
+      const {data,error}=await supabaseClient.rpc(isOlder?"member_open_approved_late_report":"member_open_daily_report",{p_visit_date:date});if(error)throw error;
+      if(visitData.report)visitData.report.id=data;
+      return data;
+    }
     async function openOrLoadVisitReport(showMessage=true){
       if(currentProfile?.role!=="member")return;
       const date=byId("visitReportDate").value;if(!date)return;
       byId("visitDateLabel").textContent=date;byId("visitReportStatus").textContent="Loading daily report…";
       try{
-        const isOlder=date<shiftISO(todayISO(),-1);const {data,error}=await supabaseClient.rpc(isOlder?"member_open_approved_late_report":"member_open_daily_report",{p_visit_date:date});if(error)throw error;
-        const {data:report,error:reportError}=await supabaseClient.from("daily_reports").select("id,member_id,visit_date,status,is_late,submitted_at,credited_doctor_visits").eq("id",data).single();if(reportError)throw reportError;
-        visitData.report=report;
-        const {data:rows,error:rowsError}=await supabaseClient.from("visits").select("id,visit_type,doctor_id,doctor_name_snapshot,specialty_snapshot,pharmacy_name,location_id,notes,created_at").eq("daily_report_id",report.id).order("created_at");if(rowsError)throw rowsError;
-        visitData.visits=rows||[];
-        const visitIds=visitData.visits.map(v=>v.id);
-        if(visitIds.length){const {data:sampleRows,error:sampleError}=await supabaseClient.from("visit_sample_items").select("visit_id,product_id,quantity").in("visit_id",visitIds);if(sampleError)throw sampleError;visitData.visitSamples=sampleRows||[];}else visitData.visitSamples=[];
+        let {data:v,error}=await supabaseClient.rpc("member_report_view",{p_visit_date:date});if(error)throw error;v=v||{};
+        if(!v.report&&v.blocked)throw new Error(v.blocked);
+        if(!v.report&&Number(v.pending_credit)>0){await ensureVisitReport(date);const again=await supabaseClient.rpc("member_report_view",{p_visit_date:date});if(again.error)throw again.error;v=again.data||{};}
+        // No report yet: the form opens, and the report is created when the first visit is saved.
+        const report=v.report||{id:null,visit_date:date,status:"open",is_late:!!v.late,submitted_at:null,credited_doctor_visits:0};
+        visitData.report=report;visitData.visits=v.visits||[];visitData.visitSamples=v.samples||[];
         byId("visitEntryForm").classList.toggle("hidden",report.status!=="open");
         byId("visitReportStatus").textContent=report.status==="open"?`Report is open for ${date}. You can add visits and submit when finished.`:report.status==="submitted"?"This report was submitted and is read-only.":report.status==="corrected"?"This report was corrected and is read-only.":"This report was reviewed and is read-only.";
         renderVisitRows();if(showMessage)showVisitsMessage("Daily report loaded.");
@@ -1979,11 +2004,11 @@
       e.preventDefault();if(!navigator.onLine||!visitData.report){queueVisitFromForm();return;}if(visitData.report.status!=="open")return;const button=byId("addVisitButton");setButtonBusy(button,true,"Saving…");
       try{const product=byId("visitSampleProduct").value,qty=Number(byId("visitSampleQuantity").value);if(product&&(!Number.isInteger(qty)||qty<=0))throw new Error("Enter a valid positive sample quantity.");if(!product&&byId("visitSampleQuantity").value)throw new Error("Select a sample product or clear the quantity.");
         {const av=product?sampleAvailable(product):null;if(av!==null&&qty>av)throw new Error(`Only ${av} available in your inventory for this sample.`);}
-        const {error}=await supabaseClient.rpc("member_add_visit",{p_client_id:(window.__visitCid=crypto.randomUUID()),p_daily_report_id:visitData.report.id,p_visit_type:byId("visitType").value,p_doctor_id:byId("visitType").value==="doctor"?byId("visitDoctor").value:null,p_doctor_name:null,p_specialty:byId("visitType").value==="doctor"?(byId("visitSpecialty").value.trim()||null):null,p_pharmacy_name:byId("visitType").value==="pharmacy"?byId("visitPharmacy").value.trim():null,p_location_id:byId("visitType").value==="doctor"?(byId("visitLocation").value||null):null,p_notes:byId("visitNotes").value.trim()||null,p_samples:product?[{product_id:product,quantity:qty}]:[]});if(error)throw error;
+        window.__visitCid=crypto.randomUUID();const rid=await ensureVisitReport(visitData.report.visit_date||byId("visitReportDate").value);const {error}=await supabaseClient.rpc("member_add_visit",{p_client_id:window.__visitCid,p_daily_report_id:rid,p_visit_type:byId("visitType").value,p_doctor_id:byId("visitType").value==="doctor"?byId("visitDoctor").value:null,p_doctor_name:null,p_specialty:byId("visitType").value==="doctor"?(byId("visitSpecialty").value.trim()||null):null,p_pharmacy_name:byId("visitType").value==="pharmacy"?byId("visitPharmacy").value.trim():null,p_location_id:byId("visitType").value==="doctor"?(byId("visitLocation").value||null):null,p_notes:byId("visitNotes").value.trim()||null,p_samples:product?[{product_id:product,quantity:qty}]:[]});if(error)throw error;
         resetVisitFormKeepLocation();await openOrLoadVisitReport(false);await applyMemberStock();loadMemberWeeklyTarget();showVisitsMessage("Visit saved. Any distributed samples were deducted from your inventory.");
       }catch(err){if(isNetworkError(err)){const has=byId("visitType").value==="doctor"?byId("visitDoctor").value:byId("visitPharmacy").value.trim();if(has)queueVisitFromForm(window.__visitCid);else showVisitsMessage("Connection lost while refreshing. Your visit was saved; reload the report when online.","warning");}else showVisitsMessage(err.message,"error");}finally{setButtonBusy(button,false);}
     });
-    byId("submitVisitReportButton").addEventListener("click",async()=>{if(!visitData.report)return;const button=byId("submitVisitReportButton");if(!await askConfirm("Submit this daily report?","You will not be able to add more visits after submission.","Submit"))return;setButtonBusy(button,true,"Submitting…");try{const {data,error}=await supabaseClient.rpc("member_submit_daily_report",{p_daily_report_id:visitData.report.id});if(error)throw error;await openOrLoadVisitReport(false);const alerts=data?.alerts||[];showVisitsMessage(alerts.length?`Report submitted. Supervisor alert: ${alerts.join("; ")}`:"Daily report submitted successfully.",alerts.length?"warning":"success");}catch(err){showVisitsMessage(err.message,"error");}finally{setButtonBusy(button,false);}});
+    byId("submitVisitReportButton").addEventListener("click",async()=>{if(!visitData.report?.id)return;const button=byId("submitVisitReportButton");if(!await askConfirm("Submit this daily report?","You will not be able to add more visits after submission.","Submit"))return;setButtonBusy(button,true,"Submitting…");try{const {data,error}=await supabaseClient.rpc("member_submit_daily_report",{p_daily_report_id:visitData.report.id});if(error)throw error;await openOrLoadVisitReport(false);const alerts=data?.alerts||[];showVisitsMessage(alerts.length?`Report submitted. Supervisor alert: ${alerts.join("; ")}`:"Daily report submitted successfully.",alerts.length?"warning":"success");}catch(err){showVisitsMessage(err.message,"error");}finally{setButtonBusy(button,false);}});
     byId("refreshVisitReportsButton").addEventListener("click",loadSupervisorReports);
     byId("supervisorReportsTable").addEventListener("click",async e=>{const review=e.target.closest("[data-review-report]");const id=review?.dataset.reviewReport;if(!id)return;
       if(review){const btn=review;setButtonBusy(btn,true,"Saving…");try{const {error}=await supabaseClient.rpc("supervisor_review_daily_report",{p_daily_report_id:id,p_review_note:byId("supervisorReviewNote").value.trim()||null});if(error)throw error;byId("supervisorReviewNote").value="";await loadSupervisorReports(false);showVisitsMessage("Report marked as reviewed and member notified.");}catch(err){showVisitsMessage(err.message,"error");}finally{setButtonBusy(btn,false);}return;}
@@ -2004,7 +2029,7 @@
       ]);
       const all=[...(lateRes||[]).map(x=>({...x,kind:"late entry",date:x.requested_date})),...(exRes||[]).map(x=>({...x,kind:x.exception_type.replaceAll("_"," "),date:x.exception_date}))];
       all.sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at)));
-      const people=await fetchAllStage8Rows(()=>supabaseClient.from("profiles").select("id,full_name,member_code").order("id"));
+      const people=await peopleIndex();
       const peopleMap=new Map((people||[]).map(p=>[p.id,p]));
       const name=id=>peopleMap.get(id)?.full_name||"Member";
       byId("supervisorExceptionQueue").innerHTML=all.length?`<table class="admin-table"><thead><tr><th>Date</th><th>Member</th><th>Request</th><th>Details</th><th>Decision</th></tr></thead><tbody>${all.map(x=>`<tr><td>${escapeHtml(x.date)}</td><td>${escapeHtml(name(x.member_id))}</td><td>${escapeHtml(x.kind)}</td><td>${escapeHtml(x.reason|| (x.other_member_id?`Other: ${name(x.other_member_id)} · Doctors: ${x.doctors_visited}`:"—"))}</td><td><button class="action-btn" data-approve-request="${escapeHtml(x.id)}" data-request-kind="${x.kind==='late entry'?'late':'exception'}" data-approve="true">Approve</button> <button class="action-btn danger" data-approve-request="${escapeHtml(x.id)}" data-request-kind="${x.kind==='late entry'?'late':'exception'}" data-approve="false">Reject</button></td></tr>`).join("")}</tbody></table>`:'<div class="admin-empty">No pending attendance or late-entry approvals.</div>';
@@ -2171,7 +2196,7 @@
       target.innerHTML='<div class="skel" role="status"><span class="sr-only">Loading approved days off…</span><i></i><i></i><i></i></div>';
       const today=localDateInputValue();
       const days=await fetchAllStage8Rows(()=>supabaseClient.from("day_off_requests").select("id,member_id,team_id,request_date,leave_type").eq("status","approved").gte("request_date",today).order("request_date",{ascending:true}).order("id",{ascending:true}));
-      const people=await fetchAllStage8Rows(()=>supabaseClient.from("profiles").select("id,full_name,member_code").order("id"));
+      const people=await peopleIndex();
       const personMap=new Map((people||[]).map(p=>[p.id,p]));
       const teamMap=new Map(scheduleData.teams.map(t=>[t.id,t.name]));
       const rows=(days||[]).map(d=>{const person=personMap.get(d.member_id);return `<tr><td>${escapeHtml(d.request_date)}</td><td>${escapeHtml(person?.full_name||"Member")}${person?.member_code?`<div class="metric-note">${escapeHtml(person.member_code)}</div>`:""}</td><td>${escapeHtml(teamMap.get(d.team_id)||"—")}</td><td>${escapeHtml(d.leave_type)}</td></tr>`;}).join("");
@@ -2397,7 +2422,7 @@
       const [reports,visits,profiles]=await Promise.all([
         fetchAllStage8Rows(()=>supabaseClient.from("daily_reports").select("id,member_id,visit_date,status,is_late,submitted_at,credited_doctor_visits").gte("visit_date",from).lte("visit_date",to).order("visit_date",{ascending:true}).order("id",{ascending:true})),
         fetchAllStage8Rows(()=>supabaseClient.from("visits").select("id,daily_report_id,member_id,visit_date,visit_type").gte("visit_date",from).lte("visit_date",to).order("visit_date",{ascending:true}).order("id",{ascending:true})),
-        fetchAllStage8Rows(()=>supabaseClient.from("profiles").select("id,full_name,member_code,role").eq("status","active").order("id",{ascending:true}))
+        peopleIndex().then(r=>r.filter(x=>x.status==="active"))
       ]);
       // Each query is paged to completion; RLS still limits results to the signed-in user's access.
       stage8Data.reports=reports;stage8Data.visits=visits;stage8Data.profiles=profiles;
@@ -2694,21 +2719,16 @@
       loadTodayPlan();
       let period;try{period=readPeriod("dash");}catch(err){toast(err.message,"error");return;}
       const from=period.from,to=period.to;
-      const [sumRes,recentRes,memberRes]=await Promise.all([
-        supabaseClient.rpc("analytics_summary",{p_from:from,p_to:to}),
-        supabaseClient.rpc("recent_reports",{p_from:period.mode==="today"?recentWorkdaysFrom():from,p_to:to,p_limit:100}),
-        supabaseClient.from("profiles").select("id",{count:"exact",head:true}).eq("role","member").eq("status","active")
-      ]);
-      if(sumRes.error)throw sumRes.error;if(recentRes.error)throw recentRes.error;const a=sumRes.data;
-      byId("dashDoctorVisits").textContent=Number(a.doctor_visits).toLocaleString();byId("dashPharmacyVisits").textContent=Number(a.pharmacy_visits).toLocaleString();byId("dashReports").textContent=Number(a.reports_total).toLocaleString();byId("dashSubmittedNote").textContent=`${Number(a.reports_submitted).toLocaleString()} submitted or reviewed`;
-      byId("dashMembers").textContent=Number(memberRes.count||0).toLocaleString();
-      renderDashboardReports(Array.isArray(recentRes.data)?recentRes.data:[]);
+      const sideJobs=()=>[
+        (async()=>{
       try{
         const pendingCount=t=>supabaseClient.from(t).select("id",{count:"exact",head:true}).eq("status","pending");
         const counts=await Promise.all([pendingCount("day_off_requests"),pendingCount("member_day_exceptions"),pendingCount("late_entry_requests")]);
         const bad=counts.find(c=>c.error);if(bad)throw bad.error;
         const pending=counts.reduce((sum,c)=>sum+Number(c.count||0),0);byId("dashPending").textContent=pending.toLocaleString();
       }catch(_){byId("dashPending").textContent="—";}
+        })(),
+        (async()=>{
       byId("dashLowStockNote").textContent=currentProfile.role==='member'?"Your inventory · 5 units or fewer":"Central office stock · Admin/supervisor";
       if(currentProfile.role==='member'){
         try{
@@ -2721,11 +2741,25 @@
           const low=stock.filter(x=>isLowStock(Number(x.quantity),Number(x.minimum_quantity))).length,withMin=stock.filter(x=>Number(x.minimum_quantity)>0).length;byId("dashLowStock").textContent=low.toLocaleString();byId("dashLowStockNote").textContent=withMin?"Below their minimum · "+withMin+" products have a minimum":"No minimum stock set yet";
         }catch(_){byId("dashLowStock").textContent="—";}
       }
+        })(),
+        (async()=>{
       try{const [recent,unread]=await Promise.all([
         supabaseClient.from("notifications").select("id,event_type,title,body,related_record_id,created_at,read_at").eq("recipient_id",currentProfile.id).order("created_at",{ascending:false}).limit(4),
         supabaseClient.from("notifications").select("id",{count:"exact",head:true}).eq("recipient_id",currentProfile.id).is("read_at",null)]);
         if(recent.error)throw recent.error;if(unread.error)throw unread.error;
         setUnreadBadge(Number(unread.count||0));renderNotificationItems("dashboardRecentNotifications",recent.data||[],true);}catch(err){byId("dashboardRecentNotifications").innerHTML='<div class="stage8-empty">Notifications could not be loaded.</div>';console.warn(err);}
+            })()];
+      const sidePromise=Promise.all(sideJobs());
+      const [sumRes,recentRes,memberRes]=await Promise.all([
+        supabaseClient.rpc("analytics_summary",{p_from:from,p_to:to}),
+        supabaseClient.rpc("recent_reports",{p_from:period.mode==="today"?recentWorkdaysFrom():from,p_to:to,p_limit:100}),
+        supabaseClient.from("profiles").select("id",{count:"exact",head:true}).eq("role","member").eq("status","active")
+      ]);
+      if(sumRes.error)throw sumRes.error;if(recentRes.error)throw recentRes.error;const a=sumRes.data;
+      byId("dashDoctorVisits").textContent=Number(a.doctor_visits).toLocaleString();byId("dashPharmacyVisits").textContent=Number(a.pharmacy_visits).toLocaleString();byId("dashReports").textContent=Number(a.reports_total).toLocaleString();byId("dashSubmittedNote").textContent=`${Number(a.reports_submitted).toLocaleString()} submitted or reviewed`;
+      byId("dashMembers").textContent=Number(memberRes.count||0).toLocaleString();
+      renderDashboardReports(Array.isArray(recentRes.data)?recentRes.data:[]);
+      await sidePromise;
     }
     // ---- Navigation menu: collapses on desktop (remembered), slides in on phones ----
     const phoneNav=()=>!!(window.matchMedia&&window.matchMedia("(max-width:680px)").matches);
@@ -2982,10 +3016,11 @@
       if(!supabaseClient||!currentProfile)return;
       try{
         const me=currentProfile.id,role=currentProfile.role;
-        const t=await supabaseClient.from("task_assignees").select("task_id,tasks!inner(cancelled_at)",{count:"exact",head:true}).eq("user_id",me).eq("status","open").is("tasks.cancelled_at",null);
+        const [t,r]=await Promise.all([
+          supabaseClient.from("task_assignees").select("task_id,tasks!inner(cancelled_at)",{count:"exact",head:true}).eq("user_id",me).eq("status","open").is("tasks.cancelled_at",null),
+          role==="member"?Promise.resolve(null):supabaseClient.from("gift_requests").select("id",{count:"exact",head:true}).eq("status",role==="platform_admin"?"pending_admin":"pending_supervisor")]);
         setNavBadge("tasks",t&&!t.error?Number(t.count||0):0);
-        let g=0;if(role!=="member"){const r=await supabaseClient.from("gift_requests").select("id",{count:"exact",head:true}).eq("status",role==="platform_admin"?"pending_admin":"pending_supervisor");g=r&&!r.error?Number(r.count||0):0;}
-        setNavBadge("gifts",g);
+        setNavBadge("gifts",r&&!r.error?Number(r.count||0):0);
       }catch(_){}
     }
     // ---- Doctors: gifts received (administrator) ----
@@ -3574,7 +3609,7 @@
     async function exportAnalyticsExcel(){
       const btn=byId("exportExcelButton");setButtonBusy(btn,true,"Preparing…");
       try{
-        if(!window.XLSX)throw new Error("The spreadsheet library did not load. Check your connection and try again.");
+        await ensureXLSX();if(!window.XLSX)throw new Error("The spreadsheet library did not load. Check your connection and try again.");
         const d=await collectExportData(),a=d.sum;const wb=XLSX.utils.book_new();if(getLang()==="ar")wb.Workbook={Views:[{RTL:true}]};
         const add=(name,rows,widths)=>{const ws=XLSX.utils.aoa_to_sheet(rows);ws["!cols"]=widths.map(w=>({wch:w}));XLSX.utils.book_append_sheet(wb,ws,name);};
         add("Summary",[["Period",`${d.f} to ${d.t}`],["Doctor visits (incl. credits)",Number(a.doctor_visits)],["Pharmacy visits",Number(a.pharmacy_visits)],["Reports total",Number(a.reports_total)],["Reports submitted",Number(a.reports_submitted)],["Reports with 12+ doctors",Number(a.reports_target)]],[34,26]);
@@ -3655,7 +3690,7 @@
     async function exportAuditExcel(){
       const btn=byId("auditExportButton");setButtonBusy(btn,true,"Preparing…");
       try{
-        if(!window.XLSX)throw new Error("The spreadsheet library did not load. Check your connection and try again.");
+        await ensureXLSX();if(!window.XLSX)throw new Error("The spreadsheet library did not load. Check your connection and try again.");
         await resolveAuditWho();
         const rows=(await fetchAllStage8Rows(()=>auditFilters(supabaseClient.from("audit_logs").select(auditCols).order("created_at",{ascending:false}).order("id",{ascending:false})))).slice(0,20000);
         const names=await auditActorNames(rows);
@@ -3729,7 +3764,7 @@
         const csv="﻿"+m.map(r=>r.map(v=>'"'+csvSafe(v).replaceAll('"','""')+'"').join(",")).join("\r\n");
         const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8;"})),a=document.createElement("a");a.href=url;a.download=base+".csv";a.click();URL.revokeObjectURL(url);
       }else if(fmt==="xlsx"){
-        if(!window.XLSX){toast("The spreadsheet library did not load. Check your connection and try again.","error");return;}
+        await ensureXLSX();if(!window.XLSX){toast("The spreadsheet library did not load. Check your connection and try again.","error");return;}
         const ws=XLSX.utils.aoa_to_sheet(m.map((r,i)=>i?r.map(csvSafe):r));const wb=XLSX.utils.book_new();if(getLang()==="ar")wb.Workbook={Views:[{RTL:true}]};
         XLSX.utils.book_append_sheet(wb,ws,cfg.name.slice(0,31));XLSX.writeFile(wb,base+".xlsx");
       }else{

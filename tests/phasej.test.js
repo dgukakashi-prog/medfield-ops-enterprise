@@ -326,6 +326,22 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('offline sync: it does not nag again for the same entry',!document.querySelector('.toast-actions'));
  saveQueue([]);
  ok('gift cancellation has a label, a gifts category and Arabic',notifTypeLabel('gift_cancelled')==='Gift request cancelled'&&NOTIF_CATS.gifts.includes('gift_cancelled')&&trAr('Gift request cancelled')!=='Gift request cancelled');
+ // opening a day is read-only and takes one call; the report is created with the first visit
+ currentProfile={id:'m1',role:'member',status:'active'};
+ const vcalls=[];let view={report:null,visits:[],samples:[],blocked:null,pending_credit:0,late:false};
+ supabaseClient={rpc:async(n,a)=>{vcalls.push([n,a]);if(n==='member_report_view')return {data:view,error:null};if(n==='member_open_daily_report')return {data:'new-rep',error:null};if(n==='member_add_visit')return {data:'v1',error:null};return {data:[],error:null};},from:()=>{const q={};['select','eq','order','in','is','not','limit','range','gte','lte'].forEach(k=>q[k]=()=>q);q.single=()=>q;q.then=r=>r({data:[],error:null,count:0});return q;}};
+ byId('visitReportDate').value=todayISO();
+ await openOrLoadVisitReport(false);
+ ok('visits: opening a day makes one read call and creates nothing',vcalls.length===1&&vcalls[0][0]==='member_report_view'&&!byId('visitEntryForm').classList.contains('hidden')&&visitData.report.id===null);
+ ok('visits: Submit stays off until there is a visit',byId('submitVisitReportButton').disabled);
+ vcalls.length=0;const rid=await ensureVisitReport(todayISO());
+ ok('visits: the report is created on demand once',rid==='new-rep'&&vcalls.filter(c=>c[0]==='member_open_daily_report').length===1&&(await ensureVisitReport(todayISO()))==='new-rep'&&vcalls.length===1);
+ view={report:null,visits:[],samples:[],blocked:'Friday is the weekly holiday; field visits cannot be entered for Friday',pending_credit:0};
+ vcalls.length=0;await openOrLoadVisitReport(false);
+ ok('visits: a blocked date explains why and hides the form',byId('visitReportStatus').textContent.startsWith('Friday is the weekly holiday')&&byId('visitEntryForm').classList.contains('hidden'));
+ view={report:null,visits:[],samples:[],blocked:null,pending_credit:4};vcalls.length=0;visitData.report=null;
+ await openOrLoadVisitReport(false);
+ ok('visits: a day with Double Visit credit is created so the credit shows',vcalls.some(c=>c[0]==='member_open_daily_report'));
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
