@@ -342,6 +342,30 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  view={report:null,visits:[],samples:[],blocked:null,pending_credit:4};vcalls.length=0;visitData.report=null;
  await openOrLoadVisitReport(false);
  ok('visits: a day with Double Visit credit is created so the credit shows',vcalls.some(c=>c[0]==='member_open_daily_report'));
+ // doctors: admin filter, edit and remove
+ currentProfile={id:'a1',role:'platform_admin',status:'active'};
+ const dcalls2=[];let rmResult='deleted';
+ supabaseClient={rpc:async(n,a)=>{dcalls2.push([n,a]);if(n==='admin_remove_doctor')return {data:{result:rmResult},error:null};return {data:null,error:null};},from:()=>{const q={};['select','eq','order','in','is','not','limit','range'].forEach(k=>q[k]=()=>q);q.then=r=>r({data:[],error:null,count:0});return q;}};
+ doctorData.classifications=[{id:'cA',name:'A',is_active:true},{id:'cX',name:'X',is_active:true}];
+ doctorData.locations=[{id:'l1',name:'مجتهد',is_active:true},{id:'l2',name:'ميدان',is_active:true}];
+ doctorData.doctors=[{id:'d1',full_name:'سامر حسن',specialty:'داخلية',classification_id:'cA',status:'active',notes:'keep me'},{id:'d2',full_name:'قتيبة زيادة',specialty:null,classification_id:'cX',status:'active',notes:null}];
+ doctorData.doctorLocations=[{doctor_id:'d1',location_id:'l1'},{doctor_id:'d2',location_id:'l1'}];doctorData.assignments=[];
+ byId('doctorSearch').value='';byId('doctorFilter').value='nospec';renderDoctorDirectory();
+ ok('doctors: "Missing specialty" shows only those doctors',byId('doctorDirectoryTable').textContent.includes('قتيبة زيادة')&&!byId('doctorDirectoryTable').textContent.includes('سامر حسن'));
+ byId('doctorFilter').value='cls:A';renderDoctorDirectory();
+ ok('doctors: class filter',byId('doctorDirectoryTable').textContent.includes('سامر حسن')&&!byId('doctorDirectoryTable').textContent.includes('قتيبة زيادة'));
+ ok('doctors: specialty suggestions are filled',byId('specialtyList').querySelectorAll('option').length===1);
+ byId('doctorFilter').value='';renderDoctorDirectory();
+ byId('doctorDirectoryTable').querySelector('[data-doctor-edit="d1"]').click();await wait(20);
+ const dlg=document.querySelector('dialog');
+ ok('doctors: edit form opens filled, notes kept',dlg&&dlg.querySelector('#edDocName').value==='سامر حسن'&&dlg.querySelector('#edDocNotes').value==='keep me'&&dlg.querySelector('#edDocClass').value==='cA');
+ dlg.querySelector('#edDocSpec').value='قلبية';dlg.querySelector('[data-form]').dispatchEvent(new window.Event('submit',{cancelable:true}));await wait(40);
+ const up=dcalls2.find(c=>c[0]==='admin_update_doctor');
+ ok('doctors: edit saves name, specialty, class, notes and locations',up&&up[1].p_specialty==='قلبية'&&up[1].p_notes==='keep me'&&up[1].p_classification_id==='cA'&&up[1].p_location_ids.join()==='l1');
+ document.querySelectorAll('dialog').forEach(x=>x.remove());
+ rmResult='deactivated';doctorData.doctors=[{id:'d2',full_name:'قتيبة زيادة',specialty:null,classification_id:'cX',status:'active',notes:null}];doctorData.doctorLocations=[{doctor_id:'d2',location_id:'l1'}];doctorData.classifications=[{id:'cX',name:'X',is_active:true}];doctorData.locations=[{id:'l1',name:'مجتهد',is_active:true}];doctorData.assignments=[];renderDoctorDirectory();byId('doctorDirectoryTable').querySelector('[data-doctor-remove="d2"]').click();await wait(20);
+ document.querySelector('dialog [data-ok]').click();await wait(40);
+ ok('doctors: remove calls the server and explains a deactivation',dcalls2.some(c=>c[0]==='admin_remove_doctor'&&c[1].p_doctor_id==='d2')&&/set to inactive/.test(byId('doctorMessage')?.textContent||document.body.textContent));
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
