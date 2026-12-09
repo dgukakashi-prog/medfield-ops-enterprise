@@ -366,6 +366,26 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  rmResult='deactivated';doctorData.doctors=[{id:'d2',full_name:'قتيبة زيادة',specialty:null,classification_id:'cX',status:'active',notes:null}];doctorData.doctorLocations=[{doctor_id:'d2',location_id:'l1'}];doctorData.classifications=[{id:'cX',name:'X',is_active:true}];doctorData.locations=[{id:'l1',name:'مجتهد',is_active:true}];doctorData.assignments=[];renderDoctorDirectory();byId('doctorDirectoryTable').querySelector('[data-doctor-remove="d2"]').click();await wait(20);
  document.querySelector('dialog [data-ok]').click();await wait(40);
  ok('doctors: remove calls the server and explains a deactivation',dcalls2.some(c=>c[0]==='admin_remove_doctor'&&c[1].p_doctor_id==='d2')&&/set to inactive/.test(byId('doctorMessage')?.textContent||document.body.textContent));
+ // doctors: supervisor asks for a change, admin approves it
+ const ecalls3=[];
+ const mkSb=(dirRows)=>({rpc:async(n,a)=>{ecalls3.push([n,a]);if(n==='doctor_directory')return {data:{total:dirRows.length,rows:dirRows},error:null};if(n==='doctor_scope_locations')return {data:[{id:'l1',name:'زاهرة جديدة',doctors:1}],error:null};return {data:null,error:null};},from:()=>{const q={};['select','eq','order','in','is','not','limit','range'].forEach(k=>q[k]=()=>q);q.then=r=>r({data:[],error:null,count:0});return q;}});
+ currentProfile={id:'s1',role:'supervisor',status:'active'};
+ supabaseClient=mkSb([{id:'d1',full_name:'أسامة المحمد',specialty:'بولية',classification:'C',locations:[{id:'l1',name:'زاهرة جديدة'}]}]);
+ doctorData={doctors:[{id:'d1',full_name:'أسامة المحمد',specialty:'بولية',classification_id:'cC',status:'active',notes:null}],locations:[{id:'l1',name:'زاهرة جديدة',is_active:true},{id:'l2',name:'مجتهد',is_active:true}],classifications:[{id:'cC',name:'C',is_active:true},{id:'cB',name:'B',is_active:true}],doctorLocations:[{doctor_id:'d1',location_id:'l1'}],assignments:[],members:[],supLocs:[{supervisor_id:'s1',location_id:'l1'}],supervisors:[{id:'s1',full_name:'Hani'}],mta:[],teams:[],editRequests:[]};
+ await runBrowse();
+ ok('doctors: supervisors get an Edit button in their doctor list',!!byId('browseTable').querySelector('[data-doctor-request-edit="d1"]'));
+ const d1=doctorData.doctors[0];const pr=editDoctorDialog(d1,true);await wait(10);
+ const sdlg=document.querySelector('dialog');
+ ok('doctors: the request form says it needs approval and offers only the supervisor locations',/approve/i.test(sdlg.textContent)&&[...sdlg.querySelectorAll('#edDocLocs option')].map(o=>o.value).join()==='l1');
+ sdlg.querySelector('#edDocClass').value='cB';sdlg.querySelector('[data-form]').dispatchEvent(new window.Event('submit',{cancelable:true}));await pr;
+ ok('doctors: a supervisor edit is sent as a request, not applied',ecalls3.some(c=>c[0]==='supervisor_request_doctor_edit'&&c[1].p_classification_id==='cB')&&!ecalls3.some(c=>c[0]==='admin_update_doctor'));
+ currentProfile={id:'a1',role:'platform_admin',status:'active'};
+ doctorData.editRequests=[{id:'r1',doctor_id:'d1',requested_by:'s1',full_name:'أسامة المحمد',specialty:'بولية وتناسلية',classification_id:'cB',notes:null,location_ids:['l1'],created_at:'2026-12-09T10:00:00Z'}];
+ renderDoctorEditRequests();
+ const qt=byId('doctorEditRequestsTable');
+ ok('doctors: admin sees old and new values side by side',qt.querySelectorAll('del').length===2&&qt.textContent.includes('بولية وتناسلية')&&qt.textContent.includes('Hani'));
+ ecalls3.length=0;qt.querySelector('[data-doctor-edit-decision="approve"]').click();await wait(40);
+ ok('doctors: approving applies the change',ecalls3.some(c=>c[0]==='admin_decide_doctor_edit'&&c[1].p_request_id==='r1'&&c[1].p_approve===true));
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
