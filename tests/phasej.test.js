@@ -386,6 +386,72 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('doctors: admin sees old and new values side by side',qt.querySelectorAll('del').length===2&&qt.textContent.includes('بولية وتناسلية')&&qt.textContent.includes('Hani'));
  ecalls3.length=0;qt.querySelector('[data-doctor-edit-decision="approve"]').click();await wait(40);
  ok('doctors: approving applies the change',ecalls3.some(c=>c[0]==='admin_decide_doctor_edit'&&c[1].p_request_id==='r1'&&c[1].p_approve===true));
+ // visit plan: week view, rules shown in the page, copy, picker with last-visit chips
+ currentProfile={id:'m1',role:'member',status:'active'};
+ const pcalls=[];const T=todayISO(),WS=weekStartISO(T);
+ const mkDay=(i,extra)=>Object.assign({date:shiftISO(WS,i),editable:shiftISO(WS,i)>=T,past:shiftISO(WS,i)<T,today:shiftISO(WS,i)===T,blocked:null,meeting:false,visited_total:0,off_plan:0,items:[]},extra||{});
+ const futureIdx=[0,1,2,3,4,5].find(i=>shiftISO(WS,i)>=T&&new Date(shiftISO(WS,i)+'T12:00:00Z').getUTCDay()!==5);
+ const days=[0,1,2,3,4,5].map(i=>mkDay(i));
+ days[futureIdx]=mkDay(futureIdx,{items:[
+   {id:'i1',doctor_id:'d1',name:'سامر حسن',specialty:'داخلية',class:'A',location_id:'L1',location:'زاهرة جديدة',staff:true,added_by:'Hani',status:'planned',last_visit:shiftISO(T,-40)},
+   {id:'i2',doctor_id:'d2',name:'لمى محاسنة',specialty:'نسائية',class:'B',location_id:'L1',location:'زاهرة جديدة',staff:false,status:'planned',last_visit:null},
+   {id:'i3',doctor_id:'d3',name:'نزار بكري',specialty:'جلدية',class:'C',location_id:'L1',location:'زاهرة جديدة',staff:false,status:'visited',last_visit:shiftISO(T,-3)}]});
+ const weekData={member_id:'m1',week_start:WS,week_end:shiftISO(WS,5),current_week:WS,today:T,can_plan_week:true,target:60,areas:[{id:'L1',name:'زاهرة جديدة'},{id:'L2',name:'شارع خالد'},{id:'L3',name:'دف الشوك'}],days};
+ const cands=[{id:'d2',name:'لمى محاسنة',specialty:'نسائية',class:'B',last_visit:null,visits_90:0,last_sample:null,in_day:true,other_days:null},
+   {id:'d4',name:'أيسر الفرج',specialty:'داخلية',class:'A',last_visit:shiftISO(T,-40),visits_90:2,last_sample:{product:'Amidon',qty:4,date:shiftISO(T,-40)},in_day:false,other_days:null},
+   {id:'d5',name:'بشار خباز',specialty:'داخلية',class:'B',last_visit:null,visits_90:0,last_sample:null,in_day:false,other_days:[shiftISO(WS,5)]}];
+ supabaseClient={rpc:async(n,a)=>{pcalls.push([n,a]);if(n==='plan_week')return {data:weekData,error:null};if(n==='plan_candidates')return {data:cands,error:null};if(n==='plan_add')return {data:{added:a.p_doctor_ids.length,skipped:0},error:null};if(n==='plan_copy_week')return {data:{copied:4,skipped:1},error:null};return {data:null,error:null};},
+   from:()=>{const q={};['select','eq','order','in','is','not','limit','range'].forEach(k=>q[k]=()=>q);q.then=r=>r({data:[],error:null,count:0});return q;}};
+ planUI.cache={};await loadPlanWeek('planMine',null,null);
+ const pm=byId('planMine');
+ ok('plan: week shows six working days',pm.querySelectorAll('.plan-day').length===6);
+ ok('plan: a supervisor-added doctor cannot be removed by the member',!pm.querySelector('[data-plan-remove="i1"]')&&!!pm.querySelector('[data-plan-remove="i2"]')&&pm.textContent.includes('Added by supervisor'));
+ ok('plan: a visited doctor shows as visited and cannot be removed',!pm.querySelector('[data-plan-remove="i3"]')&&pm.textContent.includes('Visited'));
+ ok('plan: last visit shown as a coloured chip',!!pm.querySelector('.rec-old')&&!!pm.querySelector('.rec-never'));
+ ok('plan: totals',pm.querySelector('.plan-stats').textContent.includes('3')&&pm.querySelector('.plan-stats').textContent.includes('1'));
+ const copyBtns=[...pm.querySelectorAll('[data-plan-copy]')];
+ ok('plan: copy from the week before or two weeks before',copyBtns.length===2&&copyBtns[0].dataset.planCopy===shiftISO(WS,-7)&&copyBtns[1].dataset.planCopy===shiftISO(WS,-14));
+ copyBtns[0].click();await wait(20);document.querySelector('dialog [data-ok]').click();await wait(40);
+ ok('plan: copy sends the source and target weeks',pcalls.some(c=>c[0]==='plan_copy_week'&&c[1].p_from_week===shiftISO(WS,-7)&&c[1].p_to_week===WS));
+ const addDate=days[futureIdx].date;const pick=openPlanPicker('planMine',addDate);await wait(40);
+ const pd=document.querySelector('dialog');
+ ok('picker: doctors already in the day are ticked and locked',pd.querySelector('input[value="d2"]').checked&&pd.querySelector('input[value="d2"]').disabled);
+ ok('picker: last visit, last sample and other planned days are shown',pd.textContent.includes('Visited 40 days ago')&&pd.textContent.includes('Amidon')&&pd.textContent.includes('Also planned'));
+ ok('picker: default sort puts never-visited doctors first',[...pd.querySelectorAll('.pick-row input')].map(x=>x.value).slice(0,2).sort().join()==='d2,d5');
+ const cb=pd.querySelector('input[value="d4"]');cb.checked=true;cb.dispatchEvent(new window.Event('change',{bubbles:true}));
+ ok('picker: running totals',pd.querySelector('[data-count]').textContent.startsWith('1 selected · day total 4'));
+ pd.querySelector('[data-ok]').click();const added=await pick;
+ ok('picker: adds the chosen doctors to the chosen area',added===1&&pcalls.some(c=>c[0]==='plan_add'&&c[1].p_location_id==='L1'&&c[1].p_doctor_ids.join()==='d4'&&c[1].p_date===addDate));
+ // two areas already: only those are offered
+ weekData.days[futureIdx].items.push({id:'i9',doctor_id:'d9',name:'x',specialty:'',class:'A',location_id:'L2',location:'شارع خالد',staff:false,status:'planned',last_visit:null});
+ const pick2=openPlanPicker('planMine',addDate);await wait(30);const pd2=document.querySelector('dialog');
+ ok('picker: with two areas only those two are offered',[...pd2.querySelectorAll('[data-area] option')].map(o=>o.value).join()==='L1,L2');
+ pd2.querySelector('[data-cancel]').click();await pick2;
+ // staff: team overview opens a member plan
+ currentProfile={id:'s1',role:'supervisor',status:'active'};
+ const prevRpc=supabaseClient.rpc;supabaseClient.rpc=async(n,a)=>{pcalls.push([n,a]);if(n==='plan_team_overview')return {data:[{member_id:'m1',name:'test',code:'MO001',blocked:null,planned:0,visited:0,week_planned:3,week_visited:1,reminded:false}],error:null};if(n==='plan_remind_missing')return {data:1,error:null};return prevRpc(n,a);};
+ await loadPlanTeam();
+ ok('team plans: member without a plan is flagged',byId('planTeamTable').textContent.includes('No plan'));
+ pcalls.length=0;byId('planTeamTable').querySelector('[data-plan-open="m1"]').click();await wait(40);
+ ok('team plans: Open plan loads that member and shows their name',pcalls.some(c=>c[0]==='plan_week'&&c[1].p_member_id==='m1')&&byId('planTeamEditor').textContent.includes('test'));
+ ok('team plans: the supervisor can remove a supervisor-added doctor',!!byId('planTeamEditor').querySelector('[data-plan-remove="i1"]'));
+ byId('planRemindBtn').click();await wait(40);
+ ok('team plans: remind members with no plan',pcalls.some(c=>c[0]==='plan_remind_missing'));
+ ok('plan: Arabic labels',['Visit plan','Add doctors','Never visited','Added by supervisor'].every(x=>trAr(x)&&trAr(x)!==x));
+ // visit form: today's plan first, off-plan visits tagged
+ currentProfile={id:'m1',role:'member',status:'active'};
+ visitData.doctors=[{id:'d1',full_name:'سامر حسن',specialty:'داخلية',location_ids:['L1']},{id:'d2',full_name:'لمى محاسنة',specialty:'نسائية',location_ids:['L1']},{id:'d3',full_name:'نزار بكري',specialty:'جلدية',location_ids:['L1']}];
+ byId('visitLocation').innerHTML='<option value=""></option><option value="L1">L1</option>';byId('visitLocation').value='L1';
+ byId('visitReportDate').value=todayISO();visitData.planDate=todayISO();visitData.plan=[{doctor_id:'d2',location_id:'L1'}];visitData.visits=[];
+ fillVisitDoctors();
+ const og=byId('visitDoctor').querySelector('optgroup');
+ ok('visit form: planned doctors are listed first',og&&og.label==="Today's plan"&&og.querySelector('option').value==='d2');
+ visitData.report={id:'r1',visit_date:todayISO(),status:'open',credited_doctor_visits:0};
+ visitData.visits=[{id:'v1',visit_type:'doctor',doctor_id:'d3',doctor_name_snapshot:'نزار بكري',created_at:new Date().toISOString()},{id:'v2',visit_type:'doctor',doctor_id:'d2',doctor_name_snapshot:'لمى محاسنة',created_at:new Date().toISOString()}];visitData.visitSamples=[];
+ renderVisitRows();
+ ok('visit form: a visit outside the plan is tagged',byId('dailyVisitRows').querySelectorAll('tbody tr')[0].textContent.includes('Not planned')&&!byId('dailyVisitRows').querySelectorAll('tbody tr')[1].textContent.includes('Not planned'));
+ fillVisitDoctors();
+ ok('visit form: a planned doctor already visited is ticked',byId('visitDoctor').querySelector('optgroup option').textContent.startsWith('✓'));
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;

@@ -11,7 +11,7 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
 (async()=>{try{
  await wait(30);
  const pages=Object.keys(SUBNAV);
- ok('every long page gets a sub-menu',pages.length===7&&pages.every(p=>document.querySelector('.subnav[data-for="'+p+'"]')));
+ ok('every long page gets a sub-menu',pages.length===8&&pages.every(p=>document.querySelector('.subnav[data-for="'+p+'"]')));
  ok('each sub-menu sits right under its page button',pages.every(p=>document.querySelector('[data-page="'+p+'"]').nextElementSibling.dataset.for===p));
  // every declared sub has sections, and every tagged section belongs to a declared sub
  ok('every sub-page has at least one section',pages.every(p=>SUBNAV[p].subs.every(([k])=>subSections(p,k).length>0)));
