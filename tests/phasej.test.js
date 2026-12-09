@@ -452,6 +452,17 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('visit form: a visit outside the plan is tagged',byId('dailyVisitRows').querySelectorAll('tbody tr')[0].textContent.includes('Not planned')&&!byId('dailyVisitRows').querySelectorAll('tbody tr')[1].textContent.includes('Not planned'));
  fillVisitDoctors();
  ok('visit form: a planned doctor already visited is ticked',byId('visitDoctor').querySelector('optgroup option').textContent.startsWith('✓'));
+ // admin: create member accounts in one step
+ const parsed=parseMemberLines(['Kamal Alnoaimi, Kamal@medfield.org','Mohammad Haidar,MohammadH@medfield.org ','','Firas Bakr'+String.fromCharCode(9)+'Firas@medfield.org'+String.fromCharCode(9)+'MO050'].join(String.fromCharCode(10)));
+ ok('accounts: lines are read as name, email and optional code',parsed.length===3&&parsed[0].full_name==='Kamal Alnoaimi'&&parsed[1].email==='MohammadH@medfield.org'&&parsed[2].member_code==='MO050');
+ currentProfile={id:'a1',role:'platform_admin',status:'active'};orgData.teams=[{id:'t1',name:'Team 1',is_active:true}];
+ byId('bulkMemberTeam').innerHTML='<option value="t1">Team 1</option>';byId('bulkMemberTeam').value='t1';
+ byId('bulkMemberLines').value=['Kamal Alnoaimi, Kamal@medfield.org','Mariam Haider, Mariam@medfield.org'].join(String.fromCharCode(10));
+ let invoked=null;supabaseClient={functions:{invoke:async(n,o)=>{invoked=[n,o];return {data:{results:[{full_name:'Kamal Alnoaimi',email:'kamal@medfield.org',member_code:'MO001',ok:true,password:'AbCd-EfGh-JkLm'},{full_name:'Mariam Haider',email:'mariam@medfield.org',ok:false,error:'A user with this email address has already been registered'}]},error:null};}},rpc:async()=>({data:[],error:null}),from:()=>{const q={};['select','eq','order','in','is','not','limit','range'].forEach(k=>q[k]=()=>q);q.then=r=>r({data:[],error:null,count:0});return q;}};
+ byId('bulkMemberForm').dispatchEvent(new window.Event('submit',{cancelable:true}));await wait(20);document.querySelector('dialog [data-ok]').click();await wait(60);
+ ok('accounts: sends the team and members to the account service',invoked&&invoked[0]==='admin-create-members'&&invoked[1].body.team_id==='t1'&&invoked[1].body.members.length===2);
+ ok('accounts: shows the temporary password and the failure reason',byId('bulkMemberResult').textContent.includes('AbCd-EfGh-JkLm')&&byId('bulkMemberResult').textContent.includes('already been registered'));
+ ok('accounts: only failed lines stay in the box to retry',byId('bulkMemberLines').value==='Mariam Haider, mariam@medfield.org');
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
