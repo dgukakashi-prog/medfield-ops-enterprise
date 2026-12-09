@@ -278,6 +278,17 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  await loadSupervisorReports(false);
  ok('reports: only the waiting report has Mark reviewed',byId('supervisorReportsTable').querySelectorAll('[data-review-report]').length===1&&byId('supervisorReportsTable').querySelector('[data-review-report]').dataset.reviewReport==='a');
  ok('reports: a reviewed report reads "reviewed"',byId('supervisorReportsTable').textContent.includes('reviewed')&&byId('tvReview').textContent==='1');
+ // inventory history: server paging and type filter
+ currentProfile={id:'a1',role:'platform_admin',status:'active'};
+ const icalls=[];const mkI=(n,o)=>Array.from({length:n},(_,i)=>({id:'i'+(o+i),transaction_type:'stock_receive',product_id:'p1',quantity:5,central_quantity_delta:5,member_id:null,reason:'r',created_at:'2026-12-01T10:00:00Z'}));
+ supabaseClient={from:()=>{let o=0;const q={};['select','order','eq'].forEach(k=>q[k]=(...a)=>{icalls.push([k,a]);return q;});q.range=(a,b)=>{o=a;icalls.push(['range',[a,b]]);return q;};q.then=r=>r({data:mkI(Math.min(15,40-o),o),error:null,count:40});return q;}};
+ invHist.page=0;byId('invHistType').value='';
+ await loadInventoryHistory();
+ ok('inventory history: first 15 of 40 with count and pager',byId('inventoryHistoryTable').querySelectorAll('tbody tr').length===15&&byId('invHistCount').textContent==='40 transactions'&&byId('invHistPager').textContent.includes('1–15 of 40'));
+ icalls.length=0;byId('invHistPager').querySelector('[data-dir="1"]').click();await wait(40);
+ ok('inventory history: Next asks for the next 15',icalls.some(c=>c[0]==='range'&&c[1][0]===15));
+ icalls.length=0;byId('invHistType').value='stock_receive';byId('invHistType').dispatchEvent(new window.Event('change'));await wait(40);
+ ok('inventory history: type filter goes to the server, page one',icalls.some(c=>c[0]==='eq'&&c[1][1]==='stock_receive')&&icalls.some(c=>c[0]==='range'&&c[1][0]===0));
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
