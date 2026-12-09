@@ -354,7 +354,7 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('doctors: "Missing specialty" shows only those doctors',byId('doctorDirectoryTable').textContent.includes('قتيبة زيادة')&&!byId('doctorDirectoryTable').textContent.includes('سامر حسن'));
  byId('doctorFilter').value='cls:A';renderDoctorDirectory();
  ok('doctors: class filter',byId('doctorDirectoryTable').textContent.includes('سامر حسن')&&!byId('doctorDirectoryTable').textContent.includes('قتيبة زيادة'));
- ok('doctors: specialty suggestions are filled',byId('specialtyList').querySelectorAll('option').length===1);
+ renderDoctorsData();ok('doctors: specialty suggestions are filled',byId('specialtyList').querySelectorAll('option').length===1);
  byId('doctorFilter').value='';renderDoctorDirectory();
  byId('doctorDirectoryTable').querySelector('[data-doctor-edit="d1"]').click();await wait(20);
  const dlg=document.querySelector('dialog');

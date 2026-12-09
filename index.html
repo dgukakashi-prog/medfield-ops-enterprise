@@ -378,6 +378,7 @@
               <h2 style="margin:22px 0 4px">Doctor changes waiting</h2><p class="hint" style="margin:0 0 8px">Changes supervisors asked for. Nothing changes until you approve.</p>
               <div id="doctorEditRequestsTable" class="admin-table-wrap"></div>
             </section>
+            <datalist id="specialtyList"></datalist>
             <section class="doctor-card" id="doctorBrowseCard" data-sub="browse">
               <div class="doctor-toolbar"><div><h2>Doctors</h2><p class="hint" style="margin:4px 0 0">Search by name or specialty. Pick a location to narrow the list.</p></div></div>
               <div class="doctor-form">
@@ -391,7 +392,6 @@
             </section>
             <section class="doctor-card" id="doctorDirectoryCard" data-sub="directory">
               <div class="doctor-toolbar"><div><h2>All doctors (administration)</h2><p class="hint" style="margin:4px 0 0">Approved doctors and their locations.</p></div><label class="sr-only" for="doctorSearch">Search doctor, specialty or location</label><div class="listbar"><select id="doctorFilter" class="inline-select" aria-label="Show"><option value="">All doctors</option><option value="cls:A">Class A</option><option value="cls:B">Class B</option><option value="cls:C">Class C</option><option value="cls:X">Class X (unknown)</option><option value="nospec">Missing specialty</option><option value="inactive">Inactive</option></select><input id="doctorSearch" type="search" placeholder="Search doctor, specialty or location"></div></div>
-              <datalist id="specialtyList"></datalist>
               <div id="doctorDirectoryTable" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading doctors…</span><i></i><i></i><i></i></div></div>
             </section>
             <section class="doctor-card" id="doctorAssignmentsCard" data-sub="history">
@@ -1407,6 +1407,7 @@
       byId("doctorCreateButton").textContent=isAdmin?"Create approved doctor":"Submit for approval";
       byId("doctorApprovalNote").textContent=isAdmin?"Doctors created by the Platform Admin are active immediately. Supervisor submissions appear in the approval queue.":"Your doctor submission remains pending until a Platform Administrator approves it.";
       fillDoctorSelect("doctorClassification",doctorData.classifications.filter(c=>c.is_active),"No classification",c=>c.name);
+      const sl=byId("specialtyList");if(sl)sl.innerHTML=[...new Set(doctorData.doctors.map(d=>(d.specialty||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ar")).map(x=>`<option value="${escapeHtml(x)}"></option>`).join("");
       const activeLocations=doctorData.locations.filter(l=>l.is_active);
       const locEl=byId("doctorLocations");const chosen=[...locEl.selectedOptions].map(o=>o.value);
       locEl.innerHTML=activeLocations.map(l=>`<option value="${escapeHtml(l.id)}">${escapeHtml(l.name)}${l.address?" — "+escapeHtml(l.address):""}</option>`).join("");
@@ -1450,7 +1451,6 @@
       const f=byId("doctorFilter")?.value||"";
       const pass=d=>!f||(f.startsWith("cls:")?doctorClassificationName(d.classification_id)===f.slice(4):f==="nospec"?!(d.specialty||"").trim():f==="inactive"?d.status==="inactive":true);
       const rows=doctorData.doctors.filter(d=>pass(d)&&`${d.full_name} ${d.specialty||""} ${doctorLocationNames(d.id).join(" ")} ${doctorClassificationName(d.classification_id)}`.toLowerCase().includes(term));
-      const sl=byId("specialtyList");if(sl)sl.innerHTML=[...new Set(doctorData.doctors.map(d=>(d.specialty||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ar")).map(x=>`<option value="${escapeHtml(x)}"></option>`).join("");
       const html=limitRows("doctors",rows,term,renderDoctorDirectory).map(d=>{
         const locIds=new Set(doctorData.doctorLocations.filter(x=>x.doctor_id===d.id).map(x=>x.location_id));
         const count=new Set(doctorData.assignments.filter(a=>!a.removed_at&&locIds.has(a.location_id)).map(a=>a.member_id)).size;
