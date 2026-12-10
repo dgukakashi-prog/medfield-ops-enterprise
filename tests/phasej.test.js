@@ -493,6 +493,30 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  resetCall=null;byId('peopleTable').querySelector('[data-reset-password="p1"]').click();await wait(20);document.querySelector('dialog [data-ok]').click();await wait(60);
  ok('people: reset one person',resetCall&&resetCall[1].body.user_ids.join()==='p1');
  byId('peopleTeamFilter').value='';
+ // phase U: password status next to Reset, hide button, class/specialty filters with counts
+ orgData.pwStatus={p1:{user_id:'p1',temp_issued_at:'2026-12-09T16:54:00Z',changed_at:null},p2:{user_id:'p2',temp_issued_at:'2026-12-10T04:23:00Z',changed_at:'2026-12-10T04:26:00Z'}};
+ byId('peopleTeamFilter').value='';renderPeopleTable();
+ const rowOf=id=>byId('peopleTable').querySelector('[data-reset-password="'+id+'"]').closest('td').textContent;
+ ok('pw status: temporary shown before the person changes it',rowOf('p1').includes('Temporary password')&&!rowOf('p1').includes('Changed by user'));
+ ok('pw status: changed by user shown after the change, never a password',rowOf('p2').includes('Changed by user')&&!/[A-Za-z0-9]{4}-[A-Za-z0-9]{4}-/.test(rowOf('p2')));
+ ok('pw status: none for people without a record',!rowOf('p4').includes('Temporary')&&!rowOf('p4').includes('Changed'));
+ supabaseClient.functions={invoke:async(n,o)=>({data:{results:o.body.user_ids.map(id=>({id,full_name:id,email:id+'@x',ok:true,password:'Qq11-Ww22-Ee33'}))},error:null})};
+ byId('peopleTable').querySelector('[data-reset-password="p2"]').click();await wait(20);document.querySelector('dialog [data-ok]').click();await wait(60);
+ ok('pw status: a new reset switches back to temporary',rowOf('p2').includes('Temporary password'));
+ const hideB=byId('peopleResetResult').querySelector('[data-pw-hide]');
+ ok('pw results: hide button present',!!hideB);
+ hideB.click();
+ ok('pw results: hide clears the passwords',!byId('peopleResetResult').textContent.includes('Qq11-Ww22-Ee33')&&byId('peopleResetResult').classList.contains('hidden'));
+ const realRpc=supabaseClient.rpc;let ddArgs=null;
+ supabaseClient.rpc=async(n,a)=>{if(n==='doctor_directory'){ddArgs=a;return {data:{total:3,rows:[{id:'d1',full_name:'Dr A',specialty:'Cardio',classification:'A',locations:[]}],classes:[{name:'A',n:2},{name:'B',n:1}],specialties:[{name:'Cardio',n:2},{name:'',n:1}]},error:null};}return realRpc.call(supabaseClient,n,a);};
+ await runBrowse();
+ ok('browse: class options show counts',byId('browseClass').textContent.includes('A (2)')&&byId('browseClass').textContent.includes('All classes (3)'));
+ ok('browse: specialty options show counts and No specialty',byId('browseSpec').textContent.includes('Cardio (2)')&&byId('browseSpec').textContent.includes('No specialty (1)'));
+ byId('browseFacets').querySelector('[data-facet-cls="A"]').click();await wait(20);
+ ok('browse: clicking a class chip filters by class',ddArgs&&ddArgs.p_class==='A'&&byId('browseClass').value==='A');
+ byId('browseSpec').value='Cardio';byId('browseSpec').dispatchEvent(new window.Event('change'));await wait(20);
+ ok('browse: specialty select sends the specialty',ddArgs.p_specialty==='Cardio'&&ddArgs.p_class==='A');
+ byId('browseClass').value='';byId('browseSpec').value='';supabaseClient.rpc=realRpc;
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
