@@ -482,6 +482,17 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('people: No team shows people without a team',ptxt().includes('Admin')&&!ptxt().includes('Kamal'));
  byId('peopleTeamFilter').value='';renderPeopleTable();
  ok('people: All teams shows everyone',['Kamal','Hani','Admin','Sara'].every(n=>ptxt().includes(n)));
+ // admin: reset passwords (one person, or everyone in the filtered list)
+ let resetCall=null;supabaseClient.functions={invoke:async(n,o)=>{resetCall=[n,o];return {data:{results:o.body.user_ids.map(id=>({full_name:id,email:id+'@x',ok:true,password:'Zz99-Yy88-Xx77'}))},error:null};}};
+ currentProfile={id:'p3',role:'platform_admin',status:'active'};
+ byId('peopleTeamFilter').value='t1';renderPeopleTable();
+ ok('people: reset buttons for members and supervisors, not the admin',!!byId('peopleTable').querySelector('[data-reset-password="p1"]')&&!!byId('peopleTable').querySelector('[data-reset-password="p2"]')&&!byId('peopleTable').querySelector('[data-reset-password="p3"]'));
+ byId('peopleResetAllBtn').click();await wait(20);document.querySelector('dialog [data-ok]').click();await wait(60);
+ ok('people: reset for everyone shown uses the team filter',resetCall&&resetCall[0]==='admin-reset-passwords'&&resetCall[1].body.user_ids.slice().sort().join()==='p1,p2');
+ ok('people: new passwords shown with download and copy',byId('peopleResetResult').textContent.includes('Zz99-Yy88-Xx77')&&!!byId('peopleResetResult').querySelector('[data-pw-download]')&&!!byId('peopleResetResult').querySelector('[data-pw-copy]'));
+ resetCall=null;byId('peopleTable').querySelector('[data-reset-password="p1"]').click();await wait(20);document.querySelector('dialog [data-ok]').click();await wait(60);
+ ok('people: reset one person',resetCall&&resetCall[1].body.user_ids.join()==='p1');
+ byId('peopleTeamFilter').value='';
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
