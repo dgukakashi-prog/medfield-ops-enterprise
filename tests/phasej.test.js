@@ -517,6 +517,75 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  byId('browseSpec').value='Cardio';byId('browseSpec').dispatchEvent(new window.Event('change'));await wait(20);
  ok('browse: specialty select sends the specialty',ddArgs.p_specialty==='Cardio'&&ddArgs.p_class==='A');
  byId('browseClass').value='';byId('browseSpec').value='';supabaseClient.rpc=realRpc;
+ // phase V: report pack, coaching notes, talking points, phone cards
+ {const realFrom=supabaseClient.from,realRpc2=supabaseClient.rpc;
+ byId('packPeriod').value='this_month';const pr=packRange();
+ ok('pack: this month runs from the 1st to the last day',/-01$/.test(pr[0])&&pr[1]>=pr[0]&&shiftISO(pr[1],1).slice(8)==='01');
+ byId('packPeriod').value='last_week';const lw=packRange();
+ ok('pack: last week is 7 days starting Saturday',shiftISO(lw[0],6)===lw[1]&&new Date(lw[0]+'T12:00:00Z').getUTCDay()===6);
+ byId('packPeriod').value='custom';showPackRange();
+ ok('pack: custom shows date fields',!byId('packFromField').classList.contains('hidden'));
+ byId('packPeriod').value='this_month';showPackRange();
+ const fakePack={from:'2026-12-01',to:'2026-12-31',scope:{team:'Team 1'},summary:{doctor_visits:20,pharmacy_visits:3,doctors_in_scope:10,doctors_covered:4,sample_units:7,gifts_approved:1,days_off:1,admin_days:0,reports_submitted:2},
+   members:[{name:'Kamal',code:'MO001',team:'Team 1',reports:2,doctor_visits:20}],coverage:[{class:'A',total:6,covered:3},{class:'B',total:4,covered:1}],samples:[{product:'Prod X',units:7,doctors:3}],
+   gifts:[{date:'2026-12-03',member:'Kamal',doctor:'Dr A',description:'Pen set',price:10,purchaser:'office',status:'pending_admin'}],days_off:[{date:'2026-12-04',member:'Kamal',kind:'Paid day off',status:'approved'}],visits:[{date:'2026-12-02',member:'Kamal',type:'doctor',name:'Dr A',samples:'Prod X ×2'}]};
+ const secs=packSections(fakePack),sec=k=>secs.find(x=>x.key===k);
+ ok('pack: all seven sections',['Summary','Members','Coverage','Samples','Gifts','Days off','Visits'].every(k=>!!sec(k)));
+ ok('pack: coverage has a total row',JSON.stringify(sec('Coverage').rows.at(-1))===JSON.stringify(['Total',10,4,6,'40%']));
+ ok('pack: gift status is readable',sec('Gifts').rows[1].includes('Waiting for admin'));
+ ok('pack: summary shows scope',sec('Summary').rows.some(r=>r[0]==='Scope'&&r[1]==='Team 1'));
+ let packArgs=null;supabaseClient.rpc=async(n,a)=>{if(n==='report_pack'){packArgs=a;return {data:fakePack,error:null};}return realRpc2.call(supabaseClient,n,a);};
+ byId('packMember').innerHTML='<option value="">All</option><option value="m9">M9</option>';byId('packMember').value='m9';
+ byId('packTeam').innerHTML='<option value="">All teams</option><option value="t1">T1</option>';byId('packTeam').value='t1';
+ await packPdf();
+ ok('pack: member choice wins over team',packArgs&&packArgs.p_member_id==='m9'&&packArgs.p_team_id===null);
+ ok('pack: PDF page has the sections and data',(window.__lastPackHtml||'').includes('Prod X')&&window.__lastPackHtml.includes('Pen set')&&window.__lastPackHtml.includes('40%'));
+ byId('packMember').value='';
+ currentProfile={id:'m1',role:'member',status:'active'};await setupPack();
+ ok('pack: hidden for members',byId('packCard').classList.contains('hidden'));
+ // coaching
+ currentProfile={id:'s1',role:'supervisor',status:'active'};
+ scopeData.uid='s1';scopeData.members=[{id:'m1',full_name:'Kamal',member_code:'MO001'},{id:'m2',full_name:'Fatima',member_code:'MO007'}];scopeData.mta=[{member_id:'m1',team_id:'t1'},{member_id:'m2',team_id:'t1'}];scopeData.teams=[{id:'t1',name:'Team 1'}];
+ const today=todayISO();
+ coach.notes=[{id:'n1',member_id:'m2',author_id:'s1',note_date:today,kind:'joint_visit',body:'Joint visit Tuesday',follow_up_date:shiftISO(today,-1),done:false},{id:'n2',member_id:'m2',author_id:'a1',note_date:shiftISO(today,-3),kind:'goal',body:'Admin goal',follow_up_date:null,done:false}];
+ coach.authors={a1:'Admin'};byId('coachTeam').innerHTML='<option value="">All teams</option>';byId('coachSearch').value='';
+ renderCoachList();
+ ok('coaching: follow-ups due lists my overdue note',byId('coachDue').textContent.includes('Joint visit Tuesday')&&byId('coachDue').textContent.includes('Overdue'));
+ ok('coaching: member list shows counts',byId('coachMembers').textContent.includes('Fatima')&&byId('coachMembers').textContent.includes('Kamal'));
+ supabaseClient.rpc=async(n,a)=>n==='report_pack'?{data:{summary:{doctor_visits:5,doctors_in_scope:10,doctors_covered:5}},error:null}:realRpc2.call(supabaseClient,n,a);
+ await openCoachMember('m2');await wait(10);
+ ok('coaching: detail opens with notes and 30-day stats',!byId('coachDetail').classList.contains('hidden')&&byId('coachNotes').textContent.includes('Joint visit Tuesday')&&byId('coachStats').textContent.includes('50%'));
+ ok('coaching: only my notes get edit buttons',!!byId('coachNotes').querySelector('[data-coach-edit="n1"]')&&!byId('coachNotes').querySelector('[data-coach-edit="n2"]')&&byId('coachNotes').textContent.includes('Admin'));
+ let ins=null,upd=null;
+ const qb=(tbl)=>{const q={_t:tbl,insert(r){ins=r;return q;},update(r){upd=r;return q;},delete(){return q;},eq(){return q;},select(){return q;},single(){return Promise.resolve({data:Object.assign({id:'n3',done:false,created_at:'x'},ins||{}),error:null});},then(res,rej){return Promise.resolve({data:null,error:null}).then(res,rej);}};return q;};
+ supabaseClient.from=t=>t==='coaching_notes'?qb(t):realFrom.call(supabaseClient,t);
+ byId('coachBody').value='Improve product messaging';byId('coachKind').value='feedback';byId('coachFollow').value=shiftISO(today,-5);
+ byId('coachForm').dispatchEvent(new window.Event('submit',{cancelable:true}));await wait(20);
+ ok('coaching: follow-up before the note date is refused',ins===null);
+ byId('coachFollow').value=shiftISO(today,7);byId('coachForm').dispatchEvent(new window.Event('submit',{cancelable:true}));await wait(30);
+ ok('coaching: a note is saved for the open member',ins&&ins.member_id==='m2'&&ins.kind==='feedback'&&ins.author_id==='s1'&&byId('coachNotes').textContent.includes('Improve product messaging'));
+ byId('coachNotes').querySelector('[data-coach-done="n1"]').click();await wait(20);
+ ok('coaching: mark done updates the note',upd&&upd.done===true&&coach.notes.find(x=>x.id==='n1').done===true);
+ byId('coachBack').click();
+ ok('coaching: back returns to the list',!byId('coachListCard').classList.contains('hidden')&&byId('coachDetail').classList.contains('hidden'));
+ // talking points
+ currentProfile={id:'m1',role:'member',status:'active'};
+ tp.rows=[{id:'p1',name:'Prod X',talking_points:'For mild pain.'+String.fromCharCode(10)+'Twice daily.'},{id:'p2',name:'Prod Y',talking_points:null}];byId('tpSearch').value='';
+ renderTalkingPoints();
+ ok('talking points: members see only products with points',byId('tpList').textContent.includes('Prod X')&&!byId('tpList').textContent.includes('Prod Y')&&!byId('tpList').querySelector('[data-tp-edit]'));
+ currentProfile={id:'a1',role:'platform_admin',status:'active'};byId('tpAll').checked=true;renderTalkingPoints();
+ ok('talking points: admin can show all and edit',byId('tpList').textContent.includes('Prod Y')&&!!byId('tpList').querySelector('[data-tp-edit="p2"]'));
+ let tpArgs=null;supabaseClient.rpc=async(n,a)=>{if(n==='admin_set_talking_points'){tpArgs=a;return {data:null,error:null};}return realRpc2.call(supabaseClient,n,a);};
+ byId('tpList').querySelector('[data-tp-edit="p2"]').click();await wait(10);
+ document.querySelector('dialog [data-tp]').value='New message';document.querySelector('dialog [data-ok]').click();await wait(20);
+ ok('talking points: admin saves through the RPC',tpArgs&&tpArgs.p_product_id==='p2'&&tpArgs.p_text==='New message'&&byId('tpList').textContent.includes('New message'));
+ currentProfile={id:'m1',role:'member',status:'active'};
+ byId('visitSampleProduct').innerHTML='<option value="">No samples</option><option value="p2">Prod Y</option>';byId('visitSampleProduct').value='p2';
+ byId('visitTpBtn').click();await wait(20);
+ const dl=document.querySelector('dialog [data-list]');
+ ok('talking points: visit form opens the chosen product first',dl&&dl.querySelector('.tp-card.focus')&&dl.querySelector('.tp-card').textContent.includes('Prod Y'));
+ document.querySelector('dialog [data-cancel]').click();await wait(5);
+ supabaseClient.from=realFrom;supabaseClient.rpc=realRpc2;currentProfile={id:'p3',role:'platform_admin',status:'active'};}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
