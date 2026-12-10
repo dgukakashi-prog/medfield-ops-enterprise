@@ -568,23 +568,64 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('coaching: mark done updates the note',upd&&upd.done===true&&coach.notes.find(x=>x.id==='n1').done===true);
  byId('coachBack').click();
  ok('coaching: back returns to the list',!byId('coachListCard').classList.contains('hidden')&&byId('coachDetail').classList.contains('hidden'));
- // talking points
+ // product information, distributors, factory offers
  currentProfile={id:'m1',role:'member',status:'active'};
- tp.rows=[{id:'p1',name:'Prod X',talking_points:'For mild pain.'+String.fromCharCode(10)+'Twice daily.'},{id:'p2',name:'Prod Y',talking_points:null}];byId('tpSearch').value='';
- renderTalkingPoints();
- ok('talking points: members see only products with points',byId('tpList').textContent.includes('Prod X')&&!byId('tpList').textContent.includes('Prod Y')&&!byId('tpList').querySelector('[data-tp-edit]'));
- currentProfile={id:'a1',role:'platform_admin',status:'active'};byId('tpAll').checked=true;renderTalkingPoints();
- ok('talking points: admin can show all and edit',byId('tpList').textContent.includes('Prod Y')&&!!byId('tpList').querySelector('[data-tp-edit="p2"]'));
- let tpArgs=null;supabaseClient.rpc=async(n,a)=>{if(n==='admin_set_talking_points'){tpArgs=a;return {data:null,error:null};}return realRpc2.call(supabaseClient,n,a);};
- byId('tpList').querySelector('[data-tp-edit="p2"]').click();await wait(10);
- document.querySelector('dialog [data-tp]').value='New message';document.querySelector('dialog [data-ok]').click();await wait(20);
- ok('talking points: admin saves through the RPC',tpArgs&&tpArgs.p_product_id==='p2'&&tpArgs.p_text==='New message'&&byId('tpList').textContent.includes('New message'));
+ const td=todayISO();
+ tp.rows=[{id:'p1',name:'Prod X',composition:'Paracetamol 500 mg',net_price:1200,public_price:1500,normal_offer:'10+1',talking_points:'For mild pain.',target_specialties:['أطفال'],points_updated_at:'2026-12-01T00:00:00Z'},{id:'p2',name:'Prod Y',talking_points:null,target_specialties:[]},{id:'p3',name:'Argifull Syr',target_specialties:[]},{id:'p4',name:'Argifull Fort',target_specialties:[]},{id:'p5',name:'أموكسيل شراب',target_specialties:[]}];
+ tp.dists=[{id:'d1',name:'Agent A',list_uploaded_at:new Date().toISOString(),list_unmatched:[]},{id:'d2',name:'Agent B',list_uploaded_at:null,list_unmatched:[]}];
+ tp.avail=new Map([['d1',new Set(['p1'])]]);tp.offers=[{id:'o1',offer_text:'10+3',starts_on:shiftISO(td,-1),ends_on:shiftISO(td,5)},{id:'o2',offer_text:'Old',starts_on:shiftISO(td,-20),ends_on:shiftISO(td,-10)}];tp.offerProducts=[{offer_id:'o1',product_id:'p1'},{offer_id:'o2',product_id:'p2'}];tp.page=0;
+ fillTpFilter();byId('tpSearch').value='';byId('tpFilter').value='';renderTalkingPoints();
+ const card=n=>[...byId('tpList').querySelectorAll('.tp-card')].find(c=>c.textContent.includes(n));
+ ok('product info: everyone sees every product',!!card('Prod X')&&!!card('Prod Y')&&!byId('tpList').querySelector('[data-tp-edit]'));
+ ok('product info: composition, prices and normal offer',card('Prod X').textContent.includes('Paracetamol 500 mg')&&card('Prod X').textContent.includes('1,200')&&card('Prod X').textContent.includes('1,500')&&card('Prod X').textContent.includes('10+1'));
+ ok('product info: running factory offer shows, ended one does not',card('Prod X').textContent.includes('10+3')&&!card('Prod Y').textContent.includes('Old'));
+ ok('product info: availability per distributor, Unknown before a list',card('Prod X').querySelector('.avail.yes')&&card('Prod Y').querySelector('.avail.no')&&card('Prod X').querySelector('.avail.unk')&&card('Prod X').querySelector('.avail.unk').textContent.includes('Agent B'));
+ ok('product info: note about the distributor without a list',byId('tpNote').textContent.includes('Agent B')&&!byId('tpNote').classList.contains('hidden'));
+ byId('tpFilter').value='offer';renderTalkingPoints();
+ ok('product info: filter by factory offer',!!card('Prod X')&&!card('Prod Y'));
+ byId('tpFilter').value='d:d1';renderTalkingPoints();
+ ok('product info: filter by distributor availability',!!card('Prod X')&&!card('Prod Y'));
+ byId('tpFilter').value='';renderTalkingPoints();
+ // matching lists
+ const mm=matchListLines(['Product | Qty | Price','ARGIFULL SYR 120ml | 10 | 5000','Argifull fort','PROD-X 500','امـوكسيل شراب','argifu syr x','random header text','12 | 13'],[]);
+ ok('lists: exact names match regardless of case and extra words',mm.found.get('p3')&&mm.found.get('p3').sure&&mm.found.get('p4')&&mm.found.get('p4').sure);
+ ok('lists: Arabic spelling differences still match',mm.found.get('p5')&&mm.found.get('p5').sure);
+ ok('lists: number-only lines are skipped and others listed as not matched',mm.unmatched.includes('random header text')&&!mm.unmatched.includes('12 | 13'));
+ const mm2=matchListLines(['Prodd X special'],[{alias:aliasKey('Prodd X special'),product_id:'p1'}]);
+ ok('lists: a remembered match is used next time',mm2.found.get('p1')&&mm2.found.get('p1').sure);
+ // review and save a list
+ currentProfile={id:'a1',role:'platform_admin',status:'active'};tp.aliases=[];
+ let listArgs=null;supabaseClient.rpc=async(n,a)=>{if(n==='admin_set_distributor_list'){listArgs=a;return {data:2,error:null};}if(n==='admin_set_product_info'||n==='admin_save_offer'){supabaseClient.__last=[n,a];return {data:'x',error:null};}return realRpc2.call(supabaseClient,n,a);};
+ const rv=reviewDistributorList(tp.dists[1],{lines:['Argifull Syr','mystery line'],source:'excel'});await wait(10);
+ const dlg=document.querySelector('dialog');
+ ok('lists: review shows found products and lines not matched',dlg.textContent.includes('Argifull Syr')&&dlg.textContent.includes('mystery line'));
+ const umi=dlg.querySelector('[data-umi="0"]');umi.value='Prod Y';umi.dispatchEvent(new window.Event('change',{bubbles:true}));await wait(5);
+ dlg.querySelector('[data-ok]').click();const saved=await rv;
+ ok('lists: save sends ticked products, matched line and remembers it',listArgs&&listArgs.p_distributor_id==='d2'&&listArgs.p_product_ids.slice().sort().join()==='p2,p3'&&listArgs.p_aliases.some(a=>a.product_id==='p2'&&a.alias==='mystery line')&&listArgs.p_unmatched.length===0&&saved===2);
+ // admin edits product info
+ tp.specs=['أطفال','نسائية'];fillTpFilter();byId('tpFilter').value='missing';renderTalkingPoints();
+ ok('product info: admin filter for missing information',!!card('Prod Y')&&!card('Prod X'));
+ byId('tpFilter').value='';renderTalkingPoints();
+ card('Prod Y').querySelector('[data-tp-edit]').click();await wait(20);
+ const ed=document.querySelector('dialog');ed.querySelector('#piComp').value='Ibuprofen 400 mg';ed.querySelector('#piNet').value='900';ed.querySelector('#piPoints').value='Fast relief';
+ ed.querySelector('#piSpecIn').value='نسائية';ed.querySelector('[data-spec-add]').click();
+ ed.querySelector('[data-ok]').click();await wait(20);
+ const la=supabaseClient.__last;
+ ok('product info: admin saves all fields',la&&la[0]==='admin_set_product_info'&&la[1].p_product_id==='p2'&&la[1].p_info.composition==='Ibuprofen 400 mg'&&la[1].p_info.net_price===900&&la[1].p_info.target_specialties.join()==='نسائية'&&card('Prod Y').textContent.includes('Fast relief'));
+ const tpSnap=tp.rows;
+ // factory offer editor
+ editOffer(null);await wait(10);const od=document.querySelector('dialog');
+ od.querySelector('#ofText').value='5+2';od.querySelector('input[type=checkbox][value="p3"]').click();await wait(5);
+ od.querySelector('[data-ok]').click();await wait(20);
+ ok('offers: saving sends products, period and notify',supabaseClient.__last[0]==='admin_save_offer'&&supabaseClient.__last[1].p_product_ids.join()==='p3'&&supabaseClient.__last[1].p_notify===true&&supabaseClient.__last[1].p_offer_text==='5+2');
+ // visit form: chosen product first, specialty match suggested
+ await wait(30);tp.rows=tpSnap;tp.dists=[];tp.avail=new Map();
  currentProfile={id:'m1',role:'member',status:'active'};
- byId('visitSampleProduct').innerHTML='<option value="">No samples</option><option value="p2">Prod Y</option>';byId('visitSampleProduct').value='p2';
+ byId('visitSampleProduct').innerHTML='<option value="">No samples</option><option value="p2">Prod Y</option>';byId('visitSampleProduct').value='p2';byId('visitSpecialty').value='اطفال';
  byId('visitTpBtn').click();await wait(20);
- const dl=document.querySelector('dialog [data-list]');
- ok('talking points: visit form opens the chosen product first',dl&&dl.querySelector('.tp-card.focus')&&dl.querySelector('.tp-card').textContent.includes('Prod Y'));
- document.querySelector('dialog [data-cancel]').click();await wait(5);
+ const dl=document.querySelector('dialog [data-list]'),cards=dl?[...dl.querySelectorAll('.tp-card')]:[];
+ ok('visit form: chosen product first, then products for the doctor specialty',cards[0]&&cards[0].classList.contains('focus')&&cards[0].textContent.includes('Prod Y')&&cards[1]&&cards[1].textContent.includes('Prod X')&&cards[1].textContent.includes('Suggested for this doctor'));
+ document.querySelector('dialog [data-cancel]').click();await wait(5);byId('visitSpecialty').value='';
  supabaseClient.from=realFrom;supabaseClient.rpc=realRpc2;currentProfile={id:'p3',role:'platform_admin',status:'active'};}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
