@@ -627,6 +627,16 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('visit form: chosen product first, then products for the doctor specialty',cards[0]&&cards[0].classList.contains('focus')&&cards[0].textContent.includes('Prod Y')&&cards[1]&&cards[1].textContent.includes('Prod X')&&cards[1].textContent.includes('Suggested for this doctor'));
  document.querySelector('dialog [data-cancel]').click();await wait(5);byId('visitSpecialty').value='';
  supabaseClient.from=realFrom;supabaseClient.rpc=realRpc2;currentProfile={id:'p3',role:'platform_admin',status:'active'};}
+ // phase X: Arabic + English product names, sample flag
+ {const snap=tp.rows;currentProfile={id:'m1',role:'member',status:'active'};
+ tp.rows=[{id:'q1',name:'Paramax 120 mg Suspension',name_ar:'باراماكس 120 ملغ معلق',is_sample:true,indication:'خافض حرارة ومسكن ألم',target_specialties:[]},{id:'q2',name:'Azmatalin Syrup',name_ar:'ازماتالين شراب',is_sample:false,target_specialties:[]},{id:'q3',name:'Vita Zinc Drops',name_ar:'فيتا زنك نقط',is_sample:true,target_specialties:[]}];
+ const mx=matchListLines(['باراماكس 120 ملغ معلق | 10800','ازماتالين شراب','VITA ZINC DROPS 50ml'],[]);
+ ok('lists: Arabic and English lines both match',mx.found.get('q1')&&mx.found.get('q1').sure&&mx.found.get('q2')&&mx.found.get('q2').sure&&mx.found.get('q3')&&mx.found.get('q3').sure);
+ tp.dists=[];tp.offers=[];tp.offerProducts=[];tp.page=0;fillTpFilter();byId('tpSearch').value='ازماتالين';byId('tpFilter').value='';renderTalkingPoints();
+ ok('product info: search by Arabic name',byId('tpList').textContent.includes('Azmatalin Syrup')&&!byId('tpList').textContent.includes('Paramax'));
+ byId('tpSearch').value='';byId('tpFilter').value='samples';renderTalkingPoints();
+ ok('product info: samples only filter, Arabic name and indication on card',!byId('tpList').textContent.includes('Azmatalin')&&byId('tpList').textContent.includes('باراماكس 120 ملغ معلق')&&byId('tpList').textContent.includes('خافض حرارة'));
+ byId('tpFilter').value='';tp.rows=snap;currentProfile={id:'p3',role:'platform_admin',status:'active'};}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
