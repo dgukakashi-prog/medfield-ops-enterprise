@@ -590,7 +590,7 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  const mm=matchListLines(['Product | Qty | Price','ARGIFULL SYR 120ml | 10 | 5000','Argifull fort','PROD-X 500','امـوكسيل شراب','argifu syr x','random header text','12 | 13'],[]);
  ok('lists: exact names match regardless of case and extra words',mm.found.get('p3')&&mm.found.get('p3').sure&&mm.found.get('p4')&&mm.found.get('p4').sure);
  ok('lists: Arabic spelling differences still match',mm.found.get('p5')&&mm.found.get('p5').sure);
- ok('lists: number-only lines are skipped and others listed as not matched',mm.unmatched.includes('random header text')&&!mm.unmatched.includes('12 | 13'));
+ ok('lists: number-only lines are skipped and others listed as not matched',mm.unmatched.some(u=>u.line==='random header text')&&!mm.unmatched.some(u=>u.line==='12 | 13'));
  const mm2=matchListLines(['Prodd X special'],[{alias:aliasKey('Prodd X special'),product_id:'p1'}]);
  ok('lists: a remembered match is used next time',mm2.found.get('p1')&&mm2.found.get('p1').sure);
  // review and save a list
@@ -598,6 +598,7 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  let listArgs=null;supabaseClient.rpc=async(n,a)=>{if(n==='admin_set_distributor_list'){listArgs=a;return {data:2,error:null};}if(n==='admin_set_product_info'||n==='admin_save_offer'){supabaseClient.__last=[n,a];return {data:'x',error:null};}return realRpc2.call(supabaseClient,n,a);};
  const rv=reviewDistributorList(tp.dists[1],{lines:['Argifull Syr','mystery line'],source:'excel'});await wait(10);
  const dlg=document.querySelector('dialog');
+ ok('lists: unlikely lines are folded away',!!dlg.querySelector('[data-um-all]'));dlg.querySelector('[data-um-all]').click();await wait(5);
  ok('lists: review shows found products and lines not matched',dlg.textContent.includes('Argifull Syr')&&dlg.textContent.includes('mystery line'));
  const umi=dlg.querySelector('[data-umi="0"]');umi.value='Prod Y';umi.dispatchEvent(new window.Event('change',{bubbles:true}));await wait(5);
  dlg.querySelector('[data-ok]').click();const saved=await rv;
@@ -629,14 +630,27 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  supabaseClient.from=realFrom;supabaseClient.rpc=realRpc2;currentProfile={id:'p3',role:'platform_admin',status:'active'};}
  // phase X: Arabic + English product names, sample flag
  {const snap=tp.rows;currentProfile={id:'m1',role:'member',status:'active'};
- tp.rows=[{id:'q1',name:'Paramax 120 mg Suspension',name_ar:'باراماكس 120 ملغ معلق',is_sample:true,indication:'خافض حرارة ومسكن ألم',target_specialties:[]},{id:'q2',name:'Azmatalin Syrup',name_ar:'ازماتالين شراب',is_sample:false,target_specialties:[]},{id:'q3',name:'Vita Zinc Drops',name_ar:'فيتا زنك نقط',is_sample:true,target_specialties:[]}];
+ tp.rows=[{id:'q1',name:'Paramax 120 mg Suspension',name_ar:'باراماكس 120 ملغ معلق',is_sample:true,composition:'باراسيتامول 120 ملغ / 5 مل',target_specialties:[]},{id:'q2',name:'Azmatalin Syrup',name_ar:'ازماتالين شراب',is_sample:false,target_specialties:[]},{id:'q3',name:'Vita Zinc Drops',name_ar:'فيتا زنك نقط',is_sample:true,target_specialties:[]}];
  const mx=matchListLines(['باراماكس 120 ملغ معلق | 10800','ازماتالين شراب','VITA ZINC DROPS 50ml'],[]);
  ok('lists: Arabic and English lines both match',mx.found.get('q1')&&mx.found.get('q1').sure&&mx.found.get('q2')&&mx.found.get('q2').sure&&mx.found.get('q3')&&mx.found.get('q3').sure);
  tp.dists=[];tp.offers=[];tp.offerProducts=[];tp.page=0;fillTpFilter();byId('tpSearch').value='ازماتالين';byId('tpFilter').value='';renderTalkingPoints();
  ok('product info: search by Arabic name',byId('tpList').textContent.includes('Azmatalin Syrup')&&!byId('tpList').textContent.includes('Paramax'));
  byId('tpSearch').value='';byId('tpFilter').value='samples';renderTalkingPoints();
- ok('product info: samples only filter, Arabic name and indication on card',!byId('tpList').textContent.includes('Azmatalin')&&byId('tpList').textContent.includes('باراماكس 120 ملغ معلق')&&byId('tpList').textContent.includes('خافض حرارة'));
+ ok('product info: samples only filter, Arabic name and indication on card',!byId('tpList').textContent.includes('Azmatalin')&&byId('tpList').textContent.includes('باراماكس 120 ملغ معلق')&&byId('tpList').textContent.includes('باراسيتامول 120 ملغ'));
  byId('tpFilter').value='';tp.rows=snap;currentProfile={id:'p3',role:'platform_admin',status:'active'};}
+ // phase Y: "not available" marks and PDF letter loss
+ {const snap=tp.rows;
+ tp.rows=[{id:'r1',name:'Optimysin',name_ar:'اوبتيمايسين',pack_form:'قطرة عينية (محلول) · 5 مل'},{id:'r2',name:'Optafresh',name_ar:'اوبتافريش'},{id:'r3',name:'Vitaroxin 500',name_ar:'فيتا روكسين 500'},{id:'r4',name:'Vitaroxin 1000',name_ar:'فيتا روكسين 1000'},
+  {id:'r5',name:'Enfalyte Plain',name_ar:'انفالايت سادة'},{id:'r6',name:'Vita Total',name_ar:'فيتا توتال'},{id:'r7',name:'Caraway Vita',name_ar:'كراوية فيتا'},{id:'r8',name:'Laxivit 100 ml',name_ar:'لاكسيفيت 100 مل',pack_form:'شراب · 100 مل'},{id:'r9',name:'Laxivit 200 ml',name_ar:'لاكسيفيت 200 مل',pack_form:'شراب · 200 مل'},{id:'r10',name:'Amidon',name_ar:'أميدون'}];
+ const my=matchListLines(['150 125 ملغ 3 مل يحتوي توبرامايسي 1 كل غي متوفر ) مل 5 ( أوبتيمايسي','165 136 الجفاف 12+3 ) مل 5 ( أوبتافريش','115 92 صاد حيوي غي متوفر ) فيالة واحدة ( 500 فيتاروكسي','150 121 صاد حيوي ) فيالة واحدة ( 1000 فيتاروكسي','125 102 غي متوفر مل 250 انفااليت سادة','مضغوطة ملبسة 30 ( فيتا توتال','مجموعة فيتامينات','ي','350 280 وصحة والجهاز العصب ر غي متوفر','ي','ومعادن أساسية ) بالفيلم','الجسم بالكامل','عرس الهضم واالنتفاخ','300 240 ملغ 500 مسحوق بذور الكراوية 5 + 10 جديد ) كبسول عشب 30 ( كراوية فيتا','398 480 لاكسيفيت200مل غ يمتوفر','245 295 لاكسيفيت 100 مل 12+8','K2 فيتامي , د . و 1000 د فيتامي'],[]);
+ const st=id=>{const f=my.found.get(id);return !f?'missing':!f.sure?'unsure':f.na?'na':'av';};
+ ok('lists: names with lost letters still match',st('r1')!=='missing'&&st('r3')!=='missing'&&st('r5')!=='missing');
+ ok('lists: "not available" on the same line marks it not available',st('r1')==='na'&&st('r3')==='na'&&st('r5')==='na');
+ ok('lists: available rows stay available',st('r2')==='av'&&st('r4')==='av'&&st('r7')==='av');
+ ok('lists: a "not available" mark on a nearby line belongs to that product',st('r6')==='na'&&st('r7')==='av');
+ ok('lists: pack size picks the right variant',st('r9')==='na'&&st('r8')==='av');
+ ok('lists: no false match from words inside other words',st('r10')==='missing');
+ tp.rows=snap;}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
