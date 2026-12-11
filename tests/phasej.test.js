@@ -743,9 +743,9 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
   {id:'a2',member_id:'m1',assessor_id:'s1',kind:'quiz',assessed_on:shiftISO(todayISO(),-10),avg_score:8,items_scored:1,scores:[{c:'c3',label:'Prices and offers',score:8}]},
   {id:'a3',member_id:'m3',assessor_id:'p3',kind:'quiz',assessed_on:shiftISO(todayISO(),-200),avg_score:5,items_scored:1,scores:[]}];
  byId('asTeam').innerHTML='<option value="">All</option><option value="t1">Team 1</option>';fillAsMembers();byId('asPeriod').value='3m';renderAssess();
- ok('assessments: list shows those in the chosen period',byId('asList').querySelectorAll('tbody tr').length===2&&byId('asList').textContent.includes('6 / 10'));
+ ok('assessments: list shows those in the chosen period',byId('asList').querySelectorAll('tbody tr').length===2&&byId('asList').textContent.includes('60%'));
  byId('asMember').value='m1';renderAssess();const pf=byId('asPortfolio');
- ok('assessments: a member portfolio shows overall average and weakest item first',!pf.classList.contains('hidden')&&pf.textContent.includes('7 / 10')&&pf.querySelector('.as-item').textContent.includes('Product knowledge')&&pf.textContent.includes('Focus')&&pf.textContent.includes('Learn the product cards'));
+ ok('assessments: a member portfolio shows overall average and weakest item first',!pf.classList.contains('hidden')&&pf.textContent.includes('70%')&&pf.querySelector('.as-item').textContent.includes('Product knowledge')&&pf.textContent.includes('Focus')&&pf.textContent.includes('Learn the product cards'));
  let saved=null;supabaseClient.rpc=async(n,a)=>{if(n==='save_assessment'){saved=a;return {data:'new',error:null};}return realRpc.call(supabaseClient,n,a);};
  supabaseClient.from=t=>t==='assessment_criteria'||t==='member_assessments'?{select(){return this;},eq(){return this;},order(){return this;},range(){return Promise.resolve({data:t==='assessment_criteria'?as.crit:as.rows,error:null});},then(r){return Promise.resolve({data:t==='assessment_criteria'?as.crit:as.rows,error:null}).then(r);}}:realFrom.call(supabaseClient,t);
  const pr=openAssessment(null,'m2');await wait(20);let dlg=document.querySelector('dialog');
@@ -767,7 +767,7 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  sc.data={from:'2026-12-01',to:'2026-12-31',through:'2026-12-11',members:[{id:'m1',name:'Kamal',code:'MO001',team:'Team 1',working_days:9,days_off:1,reports:8,reports_late:1,doctor_visits:64,pharmacy_visits:5,doctors:100,covered:45,a_doctors:20,a_covered:18,planned:50,plan_done:40,sample_units:30,sample_value:150000,gifts:1,gift_value:20000,assessments:1,assessment_avg:7.5,missing_reported:3}]};
  sc.prev={members:[{doctor_visits:50,doctors:100,covered:40,a_doctors:20,a_covered:10,working_days:20,days_off:0}]};renderScorecard();
  ok('scorecard: tiles show totals and change vs last month',byId('scTiles').textContent.includes('64')&&byId('scTiles').textContent.includes('45%')&&byId('scTiles').querySelector('.sc-delta.up')&&byId('scTiles').textContent.includes('90%'));
- ok('scorecard: member row shows per-day visits, coverage and assessment',byId('scTable').textContent.includes('8')&&byId('scTable').textContent.includes('45%')&&byId('scTable').textContent.includes('7.5'));
+ ok('scorecard: member row shows per-day visits, coverage and assessment',byId('scTable').textContent.includes('8')&&byId('scTable').textContent.includes('45%')&&byId('scTable').textContent.includes('75%'));
  ok('scorecard: month range helpers',monthRange('2026-02').join()==='2026-02-01,2026-02-28'&&prevMonth('2026-01')==='2025-12');
  // missing products
  mp.products=[{id:'p1',name:'Amidon',name_ar:'أميدون'},{id:'p2',name:'Beta'}];mp.picked=['p1','p2'];renderMissingChips();
@@ -801,6 +801,24 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  renderAnnouncements();
  ok('announcements: unread ones show a confirm button, sent ones show read count',byId('annInbox').querySelectorAll('[data-ann-ack]').length===1&&byId('annSent').textContent.includes('1 / 2'));
  currentProfile={id:'p3',role:'platform_admin',status:'active'};}
+ // assessments with points per item (coaching form) + announcement picker
+ {currentProfile={id:'p3',role:'platform_admin',status:'active'};await wait(50);
+ Object.assign(scopeData,{uid:'p3',members:[{id:'m1',full_name:'Kamal'}],mta:[{member_id:'m1',team_id:'t1'}],teams:[{id:'t1',name:'Team 1'}],supervisors:[]});
+ as.loaded=true;as.crit=[{id:'k1',kind:'double_visit',label:'Appearance',sort:1,max_points:5},{id:'k2',kind:'double_visit',label:'Real objection',sort:2,max_points:10}];as.rows=[];
+ let saved=null;const rr=supabaseClient.rpc;supabaseClient.rpc=async(n,a)=>{if(n==='save_assessment'){saved=a;return {data:'x',error:null};}return rr.call(supabaseClient,n,a);};
+ openAssessment(null,'m1');await wait(20);const dlg=document.querySelector('dialog');const sels=dlg.querySelectorAll('[data-score]');
+ ok('coaching form: each item offers scores up to its own maximum',sels[0].options.length===7&&sels[1].options.length===12&&dlg.textContent.includes('/ 5'));
+ ok('coaching form: double visit asks for doctor and area',!dlg.querySelector('[data-dv]').classList.contains('hidden'));
+ sels[0].value='4';sels[1].value='8';sels[1].dispatchEvent(new Event('change',{bubbles:true}));
+ ok('coaching form: total shows points and percent',dlg.querySelector('[data-avg]').textContent.includes('12 / 15')&&dlg.querySelector('[data-avg]').textContent.includes('80%'));
+ dlg.querySelector('#asfDoctor').value='Dr Sami';dlg.querySelector('#asfArea').value='Mezzeh';dlg.querySelector('[data-ok]').click();await wait(40);
+ ok('coaching form: saves points with maximums, doctor and area',saved&&saved.p_scores[0].max===5&&saved.p_scores[1].score==='8'&&saved.p_doctor==='Dr Sami'&&saved.p_area==='Mezzeh');
+ supabaseClient.rpc=rr;document.querySelectorAll('dialog').forEach(d=>{try{d.close();}catch(_){};d.remove();});
+ annFormReady=false;await setupAnnForm();
+ ok('announcements: teams and people are aligned pick rows, not chips',byId('annTeams').querySelectorAll('.pick').length===1&&!byId('annTeams').querySelector('.chip')&&byId('annTeams').textContent.includes('1 member(s)'));
+ byId('annTeams').querySelector('input').checked=true;byId('annTeams').querySelector('input').dispatchEvent(new Event('change',{bubbles:true}));
+ ok('announcements: summary shows who will receive it',byId('annSummary').textContent.includes('Team 1')&&byId('annSummary').classList.contains('ready'));
+ byId('annTeams').querySelector('input').checked=false;}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
