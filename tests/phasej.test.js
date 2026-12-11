@@ -685,6 +685,38 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  const hiddenBefore=!!distBtn&&distBtn.classList.contains('hidden');
  try{renderInventoryData();}catch(e){}
  ok('inventory: Distributors and Factory offers tabs show on first open for admin',hiddenBefore&&!distBtn.classList.contains('hidden')&&!bar.querySelector('[data-sub-key="offers"]').classList.contains('hidden'));}
+ // all products samples, availability sort, doctor personal info
+ {const snap=tp.rows,sd=tp.dists,sa=tp.avail;currentProfile={id:'m1',role:'member',status:'active'};tp.open=new Set();
+ tp.rows=[{id:'a',name:'Alpha',target_specialties:[]},{id:'b',name:'Beta',target_specialties:[]},{id:'c',name:'Gamma',target_specialties:[]},{id:'d',name:'Delta',target_specialties:[]}];
+ const now=new Date().toISOString();tp.dists=[{id:'d1',name:'A',list_uploaded_at:now},{id:'d2',name:'B',list_uploaded_at:now},{id:'d3',name:'C',list_uploaded_at:now}];
+ tp.avail=new Map([['d1',new Set(['c','b'])],['d2',new Set(['c','b'])],['d3',new Set(['c','d'])]]);tp.offers=[];tp.offerProducts=[];tp.page=0;
+ byId('tpSearch').value='';byId('tpFilter').value='';byId('tpForm').value='';renderTalkingPoints();
+ const order=[...byId('tpList').querySelectorAll('[data-tp-id]')].map(x=>x.dataset.tpId).join('');
+ ok('product info: products at the most distributors first, then A to Z',order==='cbda');
+ tp.rows=snap;tp.dists=sd;tp.avail=sa;}
+ {ok('birthdays: days away counts across the year end',dpDaysAway(18,12,new Date(2026,11,11))===7&&dpDaysAway(2,1,new Date(2026,11,30))===3&&dpDaysAway(11,12,new Date(2026,11,11))===0);
+ ok('birthdays: Feb 29 counts as Feb 28 in other years',dpDaysAway(29,2,new Date(2027,1,20))===8);
+ currentProfile={id:'s1',role:'supervisor',status:'active'};bd.month=12;
+ bd.rows=[{doctor_id:'x1',doctor_name:'Dr One',specialty:'Cardio',kind:'birthday',day:18,month:12,year:1980},{doctor_id:'x1',doctor_name:'Dr One',kind:'kid',person:'Sami',gender:'boy',day:25,month:12,year:2015},{doctor_id:'x2',doctor_name:'Dr Two',kind:'anniversary',person:'Rana',day:3,month:12}];
+ renderBirthdays(new Date(2026,11,11));const t=byId('bdList');
+ ok('birthdays: list shows doctor, child and anniversary with ages',t.querySelectorAll('tbody tr').length===3&&t.textContent.includes('turns 46')&&t.textContent.includes('Sami')&&t.textContent.includes('Son')&&t.textContent.includes('turns 11')&&t.textContent.includes('Anniversary'));
+ ok('birthdays: coming within 7 days is highlighted, past is marked',t.querySelectorAll('tr.bd-soon').length===1&&t.textContent.includes('In 7 days')&&t.textContent.includes('Passed'));
+ let saved=null;const realRpc3=supabaseClient.rpc,realFrom3=supabaseClient.from;
+ supabaseClient.from=tb=>tb==='doctor_personal'?{select(){return this;},eq(){return this;},async maybeSingle(){return {data:{doctor_id:'x1',birth_day:18,birth_month:12,kids:[{name:'Sami',gender:'boy',day:25,month:12,year:2015}],facebook_url:'javascript:alert(1)',instagram_url:'https://instagram.com/a',whatsapp:'+963 944 000'},error:null};}}:realFrom3.call(supabaseClient,tb);
+ supabaseClient.rpc=async(n,a)=>{if(n==='save_doctor_personal'){saved=a;return {data:{ok:true},error:null};}return realRpc3.call(supabaseClient,n,a);};
+ const pr=openDoctorPersonal('x1','Dr One');await wait(20);const dlg=document.querySelector('dialog');
+ ok('personal info: card opens with saved birthday and child',!!dlg&&dlg.querySelector('[data-f="birth_day"]').value==='18'&&dlg.querySelectorAll('.dp-kid').length===1&&dlg.querySelector('[data-k="name"]').value==='Sami');
+ ok('personal info: unsafe links are not clickable, safe ones are',![...dlg.querySelectorAll('a')].some(a=>/javascript/i.test(a.getAttribute('href')))&&!!dlg.querySelector('a[href="https://instagram.com/a"]')&&!!dlg.querySelector('a[href="https://wa.me/963944000"]'));
+ dlg.querySelector('[data-kid-add]').click();const kr=dlg.querySelectorAll('.dp-kid')[1];kr.querySelector('[data-k="name"]').value='Lina';kr.querySelector('[data-k="day"]').value='5';
+ dlg.querySelector('[data-ok]').click();await wait(10);
+ ok('personal info: half a date is refused before saving',!saved&&!dlg.querySelector('[data-err]').classList.contains('hidden'));
+ kr.querySelector('[data-k="month"]').value='3';dlg.querySelector('#dp_marital_status').value='married';dlg.querySelector('[data-ok]').click();await wait(20);
+ ok('personal info: saves the card with children through the server',!!saved&&saved.p_doctor==='x1'&&saved.p_info.kids.length===2&&saved.p_info.kids[1].name==='Lina'&&saved.p_info.marital_status==='married'&&saved.p_info.birth_month==='12');
+ supabaseClient.rpc=realRpc3;supabaseClient.from=realFrom3;
+ currentProfile={id:'m1',role:'member',status:'active'};let opened=false;const o2=supabaseClient.from;supabaseClient.from=tb=>{if(tb==='doctor_personal')opened=true;return o2.call(supabaseClient,tb);};
+ await openDoctorPersonal('x1','Dr One');supabaseClient.from=o2;
+ ok('personal info: members cannot open the card',!opened&&!document.querySelector('dialog'));
+ currentProfile={id:'p3',role:'platform_admin',status:'active'};}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
