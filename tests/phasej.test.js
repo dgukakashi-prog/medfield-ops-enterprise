@@ -828,6 +828,32 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  currentProfile={id:'m1',role:'member',status:'active'};renderAnnouncements();
  ok('announcements: member sees the inbox first with the supervisor wording',byId('annInboxHint').textContent.includes('your supervisor')&&byId('annInboxCard').nextElementSibling===byId('annSendCard'));
  currentProfile=keep;}
+ // archive: tasks and announcements
+ {const keep=currentProfile;currentProfile={id:'m1',role:'member',status:'active'};
+ taskData.mine=[{task_id:'t1',status:'done',tasks:{id:'t1',title:'Done one',creator_role:'supervisor',created_at:'2026-12-01'}},{task_id:'t2',status:'open',tasks:{id:'t2',title:'Open one',creator_role:'supervisor',created_at:'2026-12-01'}}];
+ taskData.mineCounts={open:1,done:1,archived:2};taskData.mineTotal=2;byId('taskMineFilter').value='all';renderTaskMine();
+ ok('archive: only finished tasks can be archived by the member',byId('taskMineList').querySelectorAll('[data-task-archive]').length===1&&byId('taskMineList').querySelector('[data-task-archive]').dataset.taskArchive==='t1'&&byId('taskMineCount').textContent.includes('2 archived'));
+ let call=null;const rr=supabaseClient.rpc;supabaseClient.rpc=async(n,a)=>{if(/^archive_/.test(n)){call=[n,a];return {data:null,error:null};}return {data:{rows:[],total:0},error:null};};
+ byId('taskMineList').querySelector('[data-task-archive]').click();await wait(20);
+ ok('archive: member archive calls archive_my_task',call&&call[0]==='archive_my_task'&&call[1].p_task_id==='t1'&&call[1].p_archive===true);
+ currentProfile={id:'s1',role:'supervisor',status:'active'};
+ taskData.sent=[{id:'a',title:'Fin',finished:true,task_assignees:[{user_id:'m1',status:'done'}],created_at:'2026-12-01'},{id:'b',title:'Running',finished:false,task_assignees:[{user_id:'m1',status:'open'}],created_at:'2026-12-01'},{id:'c',title:'Old',finished:true,archived_at:'2026-12-02',task_assignees:[],created_at:'2026-12-01'}];
+ taskData.sentCounts={active:1,finished:1,archived:1};byId('taskSentFilter').value='all';renderTaskSent();
+ ok('archive: assigner archives finished tasks, cancels running ones, restores archived',byId('taskSentList').querySelector('[data-task-archive="a"]')&&byId('taskSentList').querySelector('[data-task-cancel="b"]')&&byId('taskSentList').querySelector('[data-task-unarchive="c"]'));
+ call=null;byId('taskSentList').querySelector('[data-task-archive="a"]').click();await wait(20);
+ ok('archive: assigner archive calls archive_task',call&&call[0]==='archive_task'&&call[1].p_task_id==='a');
+ supabaseClient.rpc=rr;
+ currentProfile={id:'m1',role:'member',status:'active'};ann.sent=[];
+ ann.rows=[{announcement_id:'x1',read_at:'2026-12-10',hidden_at:null,announcements:{id:'x1',title:'Read one',body:'b',author_id:'p3',created_at:'2026-12-10'}},{announcement_id:'x2',read_at:null,announcements:{id:'x2',title:'New one',body:'b',author_id:'p3',created_at:'2026-12-11'}},{announcement_id:'x3',read_at:'2026-12-01',hidden_at:'2026-12-02',announcements:{id:'x3',title:'Hidden one',body:'b',author_id:'p3',created_at:'2026-12-01'}}];
+ byId('annInboxFilter').value='current';renderAnnouncements();
+ ok('archive: read announcements can be archived, unread must be confirmed first',byId('annInbox').querySelector('[data-ann-hide="x1"]')&&byId('annInbox').querySelector('[data-ann-ack="x2"]')&&!byId('annInbox').textContent.includes('Hidden one'));
+ byId('annInboxFilter').value='archived';renderAnnouncements();
+ ok('archive: archived view shows hidden announcements with Restore',byId('annInbox').textContent.includes('Hidden one')&&byId('annInbox').querySelector('[data-ann-unhide="x3"]'));
+ byId('annInboxFilter').value='current';
+ currentProfile={id:'s1',role:'supervisor',status:'active'};ann.rows=[];ann.sent=[{id:'y1',title:'Live',created_at:'2026-12-11',announcement_recipients:[]},{id:'y2',title:'Gone',archived_at:'2026-12-11',created_at:'2026-12-01',announcement_recipients:[]}];
+ byId('annSentFilter').value='current';renderAnnouncements();
+ ok('archive: sent list hides archived and offers Archive',byId('annSent').textContent.includes('Live')&&!byId('annSent').textContent.includes('Gone')&&byId('annSent').querySelector('[data-ann-arch="y1"]'));
+ byId('annSentFilter').value='current';currentProfile=keep;}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
