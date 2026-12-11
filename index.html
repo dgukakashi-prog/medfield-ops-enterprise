@@ -4020,7 +4020,7 @@
           const nums=v.req.filter(t=>/^\d+$/.test(t)),words=v.req.filter(t=>!/^\d+$/.test(t));
           if(!nums.every(t=>toks.has(t)))return;
           if(!(words.length>1&&v.joined.length>=5&&(joins.has(v.joined)||singles.has(v.joined)))){for(const t of words){const h=listTokHit(t,toks,joins);if(!h)return;tier=Math.min(tier,h);}}
-          cands.push({v,tier,score:v.req.length*10+v.opt.filter(t=>toks.has(t)).length*2+v.pack.filter(t=>near.has(t)).length*3});});
+          cands.push({v,tier,score:v.req.length*10+v.opt.filter(t=>toks.has(t)).length*2-v.opt.filter(t=>!toks.has(t)&&!/^\d+$/.test(t)).length+v.pack.filter(t=>near.has(t)).length*3});});
         const topTier=Math.max(0,...cands.map(c=>c.tier));cands=cands.filter(c=>c.tier===topTier);
         cands=cands.filter(c=>!cands.some(o=>o!==c&&o.v.req.length>c.v.req.length&&c.v.req.every(t=>o.v.req.includes(t))));
         const best=new Map();cands.forEach(c=>{const b=best.get(c.v.p.id);if(!b||c.score>b.score)best.set(c.v.p.id,c);});
