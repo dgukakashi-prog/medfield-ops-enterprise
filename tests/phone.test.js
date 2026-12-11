@@ -6,7 +6,7 @@ const pngSize=f=>{const b=fs.readFileSync(f);return b.slice(1,4).toString()==="P
 const man=JSON.parse(fs.readFileSync("manifest.webmanifest","utf8")),sw=fs.readFileSync("sw.js","utf8"),html0=fs.readFileSync("index.html","utf8");
 nok("icons: 192, 512, maskable 512 and apple-touch 180 are real PNGs of the right size",JSON.stringify([pngSize("icon-192.png"),pngSize("icon-512.png"),pngSize("icon-maskable-512.png"),pngSize("apple-touch-icon.png")])===JSON.stringify([[192,192],[512,512],[512,512],[180,180]]));
 nok("manifest lists the PNG icons, including a maskable one",["icon-192.png","icon-512.png"].every(f=>man.icons.some(i=>i.src===f&&i.type==="image/png"&&i.purpose==="any"))&&man.icons.some(i=>i.src==="icon-maskable-512.png"&&i.purpose==="maskable"));
-nok("manifest keeps its name, standalone display and start page",man.name==="Medfield Ops Enterprise"&&man.display==="standalone"&&man.start_url==="./");
+nok("manifest keeps its name, standalone display and start page",man.name==="Zyara — Medical promotion field management"&&man.short_name==="Zyara"&&man.display==="standalone"&&man.start_url==="./");
 nok("every manifest icon exists on disk",man.icons.every(i=>fs.existsSync(i.src)));
 nok("service worker caches the new icons for offline use",["icon-192.png","icon-512.png","icon-maskable-512.png","apple-touch-icon.png"].every(f=>sw.includes("./"+f)));
 nok("page links the iPhone home-screen icon and title",html0.includes('rel="apple-touch-icon" href="apple-touch-icon.png"')&&html0.includes('apple-mobile-web-app-title'));

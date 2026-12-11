@@ -1,6 +1,6 @@
-// Medfield Ops service worker: caches the app shell so the app opens offline.
+// Zyara service worker: caches the app shell so the app opens offline.
 // It never caches or intercepts Supabase traffic (data, auth, storage), so data is never stale or leaked.
-const V = "medfield-shell-v4";
+const V = "medfield-shell-v5";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./apple-touch-icon.png"];
 const CDN = ["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2", "https://cdn.jsdelivr.net/npm/@e965/xlsx@0.20.3/dist/xlsx.full.min.js"];
 // On a slow connection, the saved copy opens after this many ms; the fresh copy is still saved for next time.
@@ -36,8 +36,8 @@ self.addEventListener("fetch", e => {
 
 self.addEventListener("push", e => {
   let d = {};
-  try { d = e.data ? e.data.json() : {}; } catch (_) { d = { title: "Medfield Ops", body: e.data ? e.data.text() : "" }; }
-  e.waitUntil(self.registration.showNotification(d.title || "Medfield Ops", { body: d.body || "", tag: d.tag || "medfield", icon: "./icon-192.png", badge: "./icon-192.png", data: { url: d.url || "./" } }));
+  try { d = e.data ? e.data.json() : {}; } catch (_) { d = { title: "Zyara", body: e.data ? e.data.text() : "" }; }
+  e.waitUntil(self.registration.showNotification(d.title || "Zyara", { body: d.body || "", tag: d.tag || "medfield", icon: "./icon-192.png", badge: "./icon-192.png", data: { url: d.url || "./" } }));
 });
 self.addEventListener("notificationclick", e => {
   e.notification.close();
