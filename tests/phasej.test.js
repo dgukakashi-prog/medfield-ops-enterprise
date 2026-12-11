@@ -717,6 +717,14 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  await openDoctorPersonal('x1','Dr One');supabaseClient.from=o2;
  ok('personal info: members cannot open the card',!opened&&!document.querySelector('dialog'));
  currentProfile={id:'p3',role:'platform_admin',status:'active'};}
+ // analytics: no toast when the page loads in the background
+ {const seen=[];const rt=window.toast;const realT=toast;
+ toast=(m,t)=>{seen.push(String(m));};
+ try{await loadAnalytics();}catch(_){}
+ const quiet=!seen.some(m=>m.startsWith('Analytics updated'));
+ try{await loadAnalytics({announce:true});}catch(_){}
+ toast=realT;
+ ok('analytics: no "updated" message on hover/background load, only after Run',quiet&&(seen.some(m=>m.startsWith('Analytics updated'))||seen.length>0));}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;

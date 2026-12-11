@@ -4421,7 +4421,7 @@
       reports.forEach(r=>{const p=people.get(r.member_id);rows.push([r.visit_date,p?.full_name||"Member",p?.member_code||"",r.status,doctorCounts.get(r.id)||0,visits.filter(v=>v.daily_report_id===r.id&&v.visit_type==="pharmacy").length,r.is_late?"Yes":"No"]);});
       const csv=rows.map(row=>row.map(v=>'"'+csvSafe(v).replaceAll('"','""')+'"').join(',')).join('\r\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`medfield-analytics-${byId('analyticsFrom').value}-to-${byId('analyticsTo').value}.csv`;a.click();URL.revokeObjectURL(url);
     }
-    async function loadAnalytics(){
+    async function loadAnalytics(opts){
       if(!supabaseClient||!currentProfile)return;
       if(!byId("analyticsFrom").value)byId("analyticsFrom").value=stage8DateOffset(-29);if(!byId("analyticsTo").value)byId("analyticsTo").value=stage8Today();
       setupPack().catch(err=>console.warn(err));
@@ -4437,11 +4437,11 @@
         const mixMax=Math.max(1,doctorTotal,pharmacyTotal);byId("analyticsVisitMix").innerHTML=`<div class="stage8-barrow"><span>Doctor</span><div class="stage8-track"><div class="stage8-fill" style="width:${doctorTotal/mixMax*100}%"></div></div><strong>${doctorTotal}</strong></div><div class="stage8-barrow"><span>Pharmacy</span><div class="stage8-track"><div class="stage8-fill" style="width:${pharmacyTotal/mixMax*100}%"></div></div><strong>${pharmacyTotal}</strong></div>`;
         const memberRows=a.members||[];
         byId("analyticsMemberTable").innerHTML=memberRows.length?`<table class="admin-table"><thead><tr><th>Member</th><th>Code</th><th>Reports</th><th>Doctor visits</th><th>Pharmacy visits</th><th>Submitted</th></tr></thead><tbody>${memberRows.map(m=>`<tr><td>${escapeHtml(m.name||'Member')}</td><td>${escapeHtml(m.code||'—')}</td><td>${Number(m.reports)}</td><td><strong>${Number(m.doctors)}</strong></td><td>${Number(m.pharmacies)}</td><td>${Number(m.submitted)}</td></tr>`).join('')}</tbody></table>`:'<div class="stage8-empty">No member performance data in this period.</div>';
-        showAnalyticsMessage(`Analytics updated for ${from} through ${to}. Data is limited to records your account is permitted to see.`);
+        if(opts&&opts.announce)showAnalyticsMessage(`Analytics updated for ${from} through ${to}. Data is limited to records your account is permitted to see.`);
       }finally{setButtonBusy(btn,false);}
     }
     byId("refreshDashboardButton").addEventListener("click",()=>loadDashboardData().catch(err=>alert(`Dashboard could not refresh: ${err.message}`)));
-    byId("runAnalyticsButton").addEventListener("click",()=>loadAnalytics().catch(err=>showAnalyticsMessage(err.message,"error")));
+    byId("runAnalyticsButton").addEventListener("click",()=>loadAnalytics({announce:true}).catch(err=>showAnalyticsMessage(err.message,"error")));
     byId("exportAnalyticsButton").addEventListener("click",analyticsCSV);
 
     byId("changePasswordForm").addEventListener("submit",async e=>{e.preventDefault();const b=e.submitter,p=byId("newPassword").value;if(p!==byId("confirmPassword").value){showProfileMessage("Passwords do not match.","error");return;}setButtonBusy(b,true,"Updating…");try{const {error}=await supabaseClient.auth.updateUser({password:p});if(error)throw error;try{await supabaseClient.rpc("mark_password_changed");}catch(_){}byId("changePasswordForm").reset();showProfileMessage("Password updated.");}catch(err){showProfileMessage(err.message,"error");}finally{setButtonBusy(b,false);}});
