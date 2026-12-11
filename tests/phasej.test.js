@@ -819,6 +819,15 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  byId('annTeams').querySelector('input').checked=true;byId('annTeams').querySelector('input').dispatchEvent(new Event('change',{bubbles:true}));
  ok('announcements: summary shows who will receive it',byId('annSummary').textContent.includes('Team 1')&&byId('annSummary').classList.contains('ready'));
  byId('annTeams').querySelector('input').checked=false;}
+ // announcements inbox wording per role
+ {const keep=currentProfile;ann.sent=[];
+ currentProfile={id:'p3',role:'platform_admin',status:'active'};ann.rows=[];renderAnnouncements();
+ ok('announcements: admin with nothing received does not see the member inbox text',byId('annInboxCard').classList.contains('hidden'));
+ currentProfile={id:'s1',role:'supervisor',status:'active'};renderAnnouncements();
+ ok('announcements: supervisor inbox says from the administrator and sits below the send form',!byId('annInboxCard').classList.contains('hidden')&&byId('annInboxHint').textContent.startsWith('Messages from the administrator.')&&byId('annSentCard').nextElementSibling===byId('annInboxCard'));
+ currentProfile={id:'m1',role:'member',status:'active'};renderAnnouncements();
+ ok('announcements: member sees the inbox first with the supervisor wording',byId('annInboxHint').textContent.includes('your supervisor')&&byId('annInboxCard').nextElementSibling===byId('annSendCard'));
+ currentProfile=keep;}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
