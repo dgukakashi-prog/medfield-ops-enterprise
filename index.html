@@ -4014,7 +4014,7 @@
         const arr=nt.split(" "),toks=new Set(arr),joins=new Set();
         for(let i=0;i<arr.length;i++){let c="";for(let j=i;j<Math.min(arr.length,i+4);j++){if(/^\d+$/.test(arr[j]))break;c+=arr[j];if(j>i){joins.add(c);joins.add(listSkel(c));}}}
         const singles=new Set(arr.filter(t=>!/^\d+$/.test(t)).map(listSkel));
-        const near=new Set();arr.forEach((t,i)=>{if(/^\d+$/.test(t)&&(LIST_PACK_UNIT.test(arr[i-1]||"")||LIST_PACK_UNIT.test(arr[i+1]||"")))near.add(t);});
+        const near=new Set();line.split("|").forEach(seg=>{const sa=listNorm(seg).split(" ");sa.forEach((t,i)=>{if(/^\d+$/.test(t)&&(LIST_PACK_UNIT.test(sa[i-1]||"")||LIST_PACK_UNIT.test(sa[i+1]||"")))near.add(t);});});
         let cands=[];
         variants.forEach(v=>{let tier=3;
           const nums=v.req.filter(t=>/^\d+$/.test(t)),words=v.req.filter(t=>!/^\d+$/.test(t));
