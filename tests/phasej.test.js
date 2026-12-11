@@ -388,7 +388,7 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('doctors: approving applies the change',ecalls3.some(c=>c[0]==='admin_decide_doctor_edit'&&c[1].p_request_id==='r1'&&c[1].p_approve===true));
  // visit plan: week view, rules shown in the page, copy, picker with last-visit chips
  currentProfile={id:'m1',role:'member',status:'active'};
- const pcalls=[];const T=todayISO(),WS=weekStartISO(T);
+ const pcalls=[];const T=todayISO(),WS0=weekStartISO(T),WS=[0,1,2,3,4,5].some(i=>shiftISO(WS0,i)>=T&&new Date(shiftISO(WS0,i)+'T12:00:00Z').getUTCDay()!==5)?WS0:shiftISO(WS0,7);
  const mkDay=(i,extra)=>Object.assign({date:shiftISO(WS,i),editable:shiftISO(WS,i)>=T,past:shiftISO(WS,i)<T,today:shiftISO(WS,i)===T,blocked:null,meeting:false,visited_total:0,off_plan:0,items:[]},extra||{});
  const futureIdx=[0,1,2,3,4,5].find(i=>shiftISO(WS,i)>=T&&new Date(shiftISO(WS,i)+'T12:00:00Z').getUTCDay()!==5);
  const days=[0,1,2,3,4,5].map(i=>mkDay(i));
@@ -416,7 +416,7 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  const addDate=days[futureIdx].date;const pick=openPlanPicker('planMine',addDate);await wait(40);
  const pd=document.querySelector('dialog');
  ok('picker: doctors already in the day are ticked and locked',pd.querySelector('input[value="d2"]').checked&&pd.querySelector('input[value="d2"]').disabled);
- ok('picker: last visit, last sample and other planned days are shown',pd.textContent.includes('Visited 40 days ago')&&pd.textContent.includes('Amidon')&&pd.textContent.includes('Also planned'));
+ ok('picker: last visit, last sample and other planned days are shown',/Visited \\d+ days ago/.test(pd.textContent)&&pd.textContent.includes('Amidon')&&pd.textContent.includes('Also planned'));
  ok('picker: default sort puts never-visited doctors first',[...pd.querySelectorAll('.pick-row input')].map(x=>x.value).slice(0,2).sort().join()==='d2,d5');
  const cb=pd.querySelector('input[value="d4"]');cb.checked=true;cb.dispatchEvent(new window.Event('change',{bubbles:true}));
  ok('picker: running totals',pd.querySelector('[data-count]').textContent.startsWith('1 selected · day total 4'));
@@ -651,6 +651,15 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('lists: pack size picks the right variant',st('r9')==='na'&&st('r8')==='av');
  ok('lists: no false match from words inside other words',st('r10')==='missing');
  tp.rows=snap;}
+ // coverage: long lists are paged
+ {const rowsCv=Array.from({length:40},(_,i)=>({id:'c'+i,name:'Doc '+String(i).padStart(2,'0'),classification:'A',visits:0,locations:'L',last_any:null}));
+ coverageData=[{t:{label:''},d:{from:'2026-12-01',to:'2026-12-31',total:40,covered:0,missed:40,rows:rowsCv}}];byId('cvShow').value='missed';
+ Object.keys(cvPages).forEach(k=>delete cvPages[k]);renderCoverage();
+ ok('coverage: first page shows 15 doctors',byId('cvResults').querySelectorAll('tbody tr').length===15&&!byId('cvPager0').classList.contains('hidden'));
+ byId('cvPager0').querySelector('[data-dir="1"]').click();await wait(5);
+ ok('coverage: next page',byId('cvResults').querySelectorAll('tbody tr').length===15&&byId('cvPager0').textContent.includes('16'));
+ byId('cvShow').value='all';byId('cvShow').dispatchEvent(new window.Event('change'));
+ ok('coverage: changing the filter goes back to page 1',byId('cvPager0').textContent.includes('1–15')||byId('cvPager0').classList.contains('hidden'));}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;

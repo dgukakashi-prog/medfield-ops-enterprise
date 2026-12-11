@@ -486,7 +486,7 @@
               <div id="tpNote" class="hidden" style="margin-top:10px"></div>
               <p class="fine" id="tpCount" style="margin:8px 0 0"></p>
               <div id="tpList" class="tp-grid"><div class="skel" role="status"><span class="sr-only">Loading…</span><i></i><i></i><i></i></div></div>
-              <div id="tpPager"></div>
+              <div id="tpPager" class="pager hidden"></div>
             </section>
             <section class="doctor-card hidden" data-sub="dist" id="distCard">
               <div class="doctor-toolbar"><div><h2>Distributors</h2><p class="hint" style="margin:4px 0 0">The agents that supply pharmacies. Upload each agent's list of available products (Excel, CSV, PDF or a photo). Products missing from a list show as Not available; before the first list they show as Unknown.</p></div></div>
@@ -4210,7 +4210,7 @@
         if(!targets.length){coverageData=[];box.innerHTML='<div class="admin-empty">You are not assigned to a team yet.</div>';return;}
         coverageData=await Promise.all(targets.map(async t=>{const r=await supabaseClient.rpc("coverage_list",{p_from:t.from,p_to:t.to,p_member_id:t.member,p_team_id:t.team});if(r.error)throw r.error;return {t,d:r.data};}));
       }catch(err){coverageData=[];box.innerHTML=`<div class="admin-empty">${escapeHtml(err.message)}</div>`;return;}
-      renderCoverage();
+      Object.keys(cvPages).forEach(k=>delete cvPages[k]);renderCoverage();
     }
     const CLASS_RANK={"A+":0,"A":1,"B":2,"C":3};
     function classRank(c){const v=String(c||"").trim().toUpperCase();return v in CLASS_RANK?CLASS_RANK[v]:9;}
@@ -4224,19 +4224,23 @@
         return String(a.name).localeCompare(String(b.name));
       });
     }
+    const cvPages={};
     function renderCoverage(){
       const show=byId("cvShow").value,e=escapeHtml,sortMode=byId("cvSort")?.value||"priority";
-      if(!coverageData.length)return;
-      byId("cvResults").innerHTML=coverageData.map(({t,d})=>{
-        const rows=(d.rows||[]).filter(r=>show==="all"?true:show==="visited"?Number(r.visits)>0:Number(r.visits)===0),pct=d.total?Math.round(d.covered*100/d.total):0;const sorted=sortCoverageRows(rows,sortMode);
+      if(!coverageData.length)return;const pagers=[];
+      byId("cvResults").innerHTML=coverageData.map(({t,d},ci)=>{
+        const rows=(d.rows||[]).filter(r=>show==="all"?true:show==="visited"?Number(r.visits)>0:Number(r.visits)===0),pct=d.total?Math.round(d.covered*100/d.total):0;
+        const pages=Math.max(1,Math.ceil(rows.length/PG_SIZE));let pg=Math.min(cvPages[ci]||0,pages-1);cvPages[ci]=pg;pagers.push([ci,rows.length,pg]);
+        const sorted=sortCoverageRows(rows,sortMode).slice(pg*PG_SIZE,(pg+1)*PG_SIZE);
         return `<section style="margin-bottom:22px">${t.label?`<h3 style="margin:0 0 4px">${e(t.label)}</h3>`:""}<p class="hint"><bdi dir="ltr">${e(d.from)}</bdi> → <bdi dir="ltr">${e(d.to)}</bdi></p>
           <div class="stage8-grid"><div class="stage8-stat"><small>Doctors in scope</small><strong>${Number(d.total)}</strong></div><div class="stage8-stat"><small>Visited</small><strong>${Number(d.covered)}</strong><span>${pct}% covered</span></div><div class="stage8-stat"><small>Not visited</small><strong>${Number(d.missed)}</strong></div></div>
           ${d.truncated?'<div class="admin-note">The list is limited to the first 1,500 doctors.</div>':""}
-          <div class="admin-table-wrap" style="margin-top:12px">${rows.length?`<table class="admin-table"><thead><tr><th>Doctor</th><th>Specialty</th><th>Classification</th><th>Location</th><th>Visits in period</th><th>Last visit</th><th>Days since</th></tr></thead><tbody>${sorted.map(r=>`<tr><td>${e(r.name)}</td><td>${e(r.specialty||"—")}</td><td>${e(r.classification||"—")}</td><td>${e(r.locations||"—")}</td><td>${Number(r.visits)}</td><td>${r.last_any?`<bdi dir="ltr">${e(r.last_any)}</bdi>`:"—"}</td><td>${r.last_any?Number(daysSince(r.last_any)):"Never"}</td></tr>`).join("")}</tbody></table>`:`<div class="admin-empty">${d.total?"No doctors match this filter.":"No doctors are in your scope for this period."}</div>`}</div></section>`;}).join("");
+          <div class="admin-table-wrap" style="margin-top:12px">${rows.length?`<table class="admin-table"><thead><tr><th>Doctor</th><th>Specialty</th><th>Classification</th><th>Location</th><th>Visits in period</th><th>Last visit</th><th>Days since</th></tr></thead><tbody>${sorted.map(r=>`<tr><td>${e(r.name)}</td><td>${e(r.specialty||"—")}</td><td>${e(r.classification||"—")}</td><td>${e(r.locations||"—")}</td><td>${Number(r.visits)}</td><td>${r.last_any?`<bdi dir="ltr">${e(r.last_any)}</bdi>`:"—"}</td><td>${r.last_any?Number(daysSince(r.last_any)):"Never"}</td></tr>`).join("")}</tbody></table>`:`<div class="admin-empty">${d.total?"No doctors match this filter.":"No doctors are in your scope for this period."}</div>`}</div><div id="cvPager${ci}" class="pager hidden"></div></section>`;}).join("");
+      pagers.forEach(([ci,total,pg])=>pgRender("cvPager"+ci,"cv"+ci,total,pg,dir=>{cvPages[ci]=Math.max(0,(cvPages[ci]||0)+dir);renderCoverage();byId("cvPager"+ci)?.scrollIntoView?.({block:"nearest"});}));
     }
     byId("cvTeam").addEventListener("change",()=>{fillScope("cvTeam","cvMember","cvTeamField").then(()=>loadCoverage());});
     byId("cvMember").addEventListener("change",()=>loadCoverage());
-    byId("cvShow").addEventListener("change",renderCoverage);byId("cvSort").addEventListener("change",renderCoverage);
+    const cvReset=()=>{Object.keys(cvPages).forEach(k=>delete cvPages[k]);renderCoverage();};byId("cvShow").addEventListener("change",cvReset);byId("cvSort").addEventListener("change",cvReset);
     // ---- Weekly team summary ----
     let wkData=null;
     function wkDefaults(){const t=todayISO();if(!byId("wkTo").value)byId("wkTo").value=t;if(!byId("wkFrom").value){const d=new Date(t+"T00:00:00Z");d.setUTCDate(d.getUTCDate()-6);byId("wkFrom").value=d.toISOString().slice(0,10);}}
