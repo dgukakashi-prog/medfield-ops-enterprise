@@ -1903,7 +1903,7 @@
       byId("distCard").classList.toggle("hidden",!isAdmin);byId("offersCard").classList.toggle("hidden",!isAdmin);
       byId("memberCollectionCard").classList.toggle("hidden",!isMember);
       byId("memberInventoryCard").classList.toggle("hidden",!isMember);
-      byId("inventoryHistoryCard").classList.toggle("hidden",isMember);
+      byId("inventoryHistoryCard").classList.toggle("hidden",isMember);applySub("inventory");
       const centralMap=new Map(inventoryData.central.map(x=>[x.product_id,x]));
       const balances=inventoryBalances();
       const centralTotal=inventoryData.central.reduce((n,x)=>n+Number(x.quantity),0);

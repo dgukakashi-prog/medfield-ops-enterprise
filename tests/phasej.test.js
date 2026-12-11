@@ -678,6 +678,13 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  byId('cvShow').value='missed';Object.keys(cvPages).forEach(k=>delete cvPages[k]);renderCoverage();
  ok('coverage: note about areas with no member and a tag on those doctors',byId('cvResults').textContent.includes('2 doctors are in areas no member is assigned to')&&byId('cvResults').textContent.includes('مجتهد')&&byId('cvResults').querySelectorAll('tbody .status-tag.pending').length===2);
  currentProfile={id:'p3',role:'platform_admin',status:'active'};}
+ // inventory subnav: admin-only subs appear on first open
+ {buildSubnav();currentProfile={id:'p3',role:'platform_admin',status:'active'};delete subState.inventory;
+ byId('distCard').classList.add('hidden');byId('offersCard').classList.add('hidden');applySub('inventory');
+ const bar=document.querySelector('.subnav[data-for="inventory"]');const distBtn=bar&&bar.querySelector('[data-sub-key="dist"]');
+ const hiddenBefore=!!distBtn&&distBtn.classList.contains('hidden');
+ try{renderInventoryData();}catch(e){}
+ ok('inventory: Distributors and Factory offers tabs show on first open for admin',hiddenBefore&&!distBtn.classList.contains('hidden')&&!bar.querySelector('[data-sub-key="offers"]').classList.contains('hidden'));}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
