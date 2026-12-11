@@ -660,6 +660,24 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('coverage: next page',byId('cvResults').querySelectorAll('tbody tr').length===15&&byId('cvPager0').textContent.includes('16'));
  byId('cvShow').value='all';byId('cvShow').dispatchEvent(new window.Event('change'));
  ok('coverage: changing the filter goes back to page 1',byId('cvPager0').textContent.includes('1–15')||byId('cvPager0').classList.contains('hidden'));}
+ // product info compact list + coverage unassigned areas
+ {const snap=tp.rows;currentProfile={id:'m1',role:'member',status:'active'};tp.open=new Set();
+ tp.rows=[{id:'s1',name:'Zed 125 Syrup',name_ar:'زيد 125 شراب',pack_form:'شراب · 60 مل',net_price:22300,public_price:27000,normal_offer:'3+10',composition:'سيفوروكسيم 125 ملغ',target_specialties:[]},{id:'s2',name:'Zed 500 Tablets',name_ar:'زيد 500 مضغوطات',pack_form:'مضغوطات · 10 مضغوطات',target_specialties:[]}];
+ tp.dists=[{id:'d1',name:'Agent A',list_uploaded_at:new Date().toISOString()}];tp.avail=new Map([['d1',new Set(['s1'])]]);tp.offers=[];tp.offerProducts=[];tp.page=0;
+ byId('tpSearch').value='';byId('tpFilter').value='';byId('tpForm').value='';renderTalkingPoints();
+ const c1=byId('tpList').querySelector('[data-tp-id="s1"]');
+ ok('product info: one compact row per product, details folded',!!c1&&!c1.classList.contains('open')&&c1.querySelector('.tp-sub').textContent.includes('22,300')&&c1.querySelector('.avail-dot.yes'));
+ c1.querySelector('[data-tp-toggle]').click();
+ ok('product info: tapping a row opens its details',c1.classList.contains('open')&&tp.open.has('s1'));
+ renderTalkingPoints();
+ ok('product info: an opened row stays open after a refresh',byId('tpList').querySelector('[data-tp-id="s1"]').classList.contains('open'));
+ byId('tpForm').value='مضغوطات';byId('tpForm').dispatchEvent(new window.Event('change'));
+ ok('product info: filter by form',!byId('tpList').querySelector('[data-tp-id="s1"]')&&!!byId('tpList').querySelector('[data-tp-id="s2"]'));
+ byId('tpForm').value='';tp.rows=snap;
+ coverageData=[{t:{label:''},d:{from:'2026-12-01',to:'2026-12-31',total:3,covered:0,missed:3,unassigned:2,unassigned_areas:[{name:'مجتهد',doctors:2}],rows:[{id:'x1',name:'Doc A',visits:0,unassigned:true,locations:'مجتهد'},{id:'x2',name:'Doc B',visits:0,unassigned:true,locations:'مجتهد'},{id:'x3',name:'Doc C',visits:0,unassigned:false,locations:'دوما'}]}}];
+ byId('cvShow').value='missed';Object.keys(cvPages).forEach(k=>delete cvPages[k]);renderCoverage();
+ ok('coverage: note about areas with no member and a tag on those doctors',byId('cvResults').textContent.includes('2 doctors are in areas no member is assigned to')&&byId('cvResults').textContent.includes('مجتهد')&&byId('cvResults').querySelectorAll('tbody .status-tag.pending').length===2);
+ currentProfile={id:'p3',role:'platform_admin',status:'active'};}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
