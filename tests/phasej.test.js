@@ -890,6 +890,29 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('finance: Excel model has earnings then deductions, sections and totals',M.earn.map(c=>c.id).join()==='cB,cT'&&M.ded.map(c=>c.id).join()==='cU'&&M.people[0].lines[0].days===2&&M.items[0].lines[0].amount===250000&&M.grand.net===890000);
  ok('finance: Excel model lists changes from last month',M.changes.some(x=>x.col==='Basic salary'&&x.was===550000&&x.now===600000)&&M.changes.some(x=>x.col==='Unpaid leave'));
  fin.period=null;fin.lines=[];fin.unpaid=[];}
+ // product cards: tabs, dosage, competitor list
+ {currentProfile={id:'p3',role:'platform_admin',status:'active'};tp.dists=[];tp.offers=[];tp.offerProducts=[];
+ const cl=Array.from({length:9},(_,i)=>({name:'Comp '+i,company:'Co',detail:'B1 100 mg',price:String(10000+i),pack:'20 Tab'}));
+ const P={id:'zz',name:'Vita Nerve',composition:'B1 200 mg',dosage:'Once daily',talking_points:'Strong',target_specialties:[],competitor_list:cl,public_price:30000};
+ const box=document.createElement('div');box.innerHTML=tpCard(P,{open:true});document.body.appendChild(box);const c=box.firstElementChild;
+ ok('product card: Overview, Selling and Competitors tabs with count',[...c.querySelectorAll('.tp-tab')].map(t=>t.textContent).join('|')==='Overview|Selling|Competitors (9)');
+ ok('product card: overview shows dosage and composition first',c.querySelector('.tp-pane.on').textContent.includes('Once daily')&&!c.querySelector('[data-pane="cmp"]').classList.contains('on'));
+ c.querySelector('[data-tp-tab="cmp"]').click();
+ ok('product card: switching to Competitors shows the list',c.querySelector('[data-pane="cmp"]').classList.contains('on')&&!c.querySelector('[data-pane="ov"]').classList.contains('on'));
+ ok('product card: long competitor lists show 6 then Show all',c.querySelector('.cmp-list').classList.contains('cmp-cut')&&c.querySelectorAll('.cmp-extra').length===3&&c.querySelector('[data-tp-cmpall]'));
+ c.querySelector('[data-tp-cmpall]').click();
+ ok('product card: Show all reveals every competitor',!c.querySelector('.cmp-list').classList.contains('cmp-cut')&&!c.querySelector('[data-tp-cmpall]'));
+ ok('product card: competitor prices are formatted',c.querySelector('.cmp-side b').textContent==='10,000');
+ const Q={id:'zq',name:'Plain',composition:'X 5 mg',competitor_list:[]};box.innerHTML=tpCard(Q,{open:true});
+ ok('product card: no tabs when there is only an overview',!box.querySelector('.tp-tabs')&&box.querySelector('.tp-pane.on'));
+ box.remove();
+ let sent=null;const rr=supabaseClient.rpc;supabaseClient.rpc=async(n,a)=>{if(n==='admin_set_product_info'){sent=a;return {error:null};}return rr.call(supabaseClient,n,a);};
+ tp.specs=[];editTalkingPoints(P);await wait(30);const dlg=document.querySelector('dialog');
+ ok('product editor: competitor list shows one line per competitor',dlg.querySelector('#piCmpList').value.split(String.fromCharCode(10)).length===9&&dlg.querySelector('#piCmpList').value.startsWith('Comp 0 | Co | B1 100 mg | 10000 | 20 Tab'));
+ dlg.querySelector('#piCmpList').value=['New one | NewCo | Zinc 5 mg | 9000','','| no name'].join(String.fromCharCode(10));dlg.querySelector('#piDose').value='Twice daily';
+ dlg.querySelector('[data-ok]').click();await wait(40);
+ ok('product editor: saves dosage and parses competitor lines',sent&&sent.p_info.dosage==='Twice daily'&&sent.p_info.competitor_list.length===1&&sent.p_info.competitor_list[0].company==='NewCo'&&sent.p_info.competitor_list[0].price==='9000');
+ supabaseClient.rpc=rr;document.querySelectorAll('dialog').forEach(x=>{try{x.close();}catch(_){};x.remove();});}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
