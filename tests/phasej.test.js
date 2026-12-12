@@ -854,6 +854,42 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  byId('annSentFilter').value='current';renderAnnouncements();
  ok('archive: sent list hides archived and offers Archive',byId('annSent').textContent.includes('Live')&&!byId('annSent').textContent.includes('Gone')&&byId('annSent').querySelector('[data-ann-arch="y1"]'));
  byId('annSentFilter').value='current';currentProfile=keep;}
+ // finance: payroll month, unpaid leave notes, lock, changes, edit line, Excel model
+ {currentProfile={id:'p3',role:'platform_admin',status:'active'};
+ Object.assign(fin,{setup:true,titles:[{id:'tR',name:'Representative',is_active:true,defaults:{cB:600000,cT:100000,cU:30000}}],
+  heads:[{id:'hE',name:'Employees',kind:'people',is_active:true,sort:1},{id:'hG',name:'Gifts',kind:'items',is_active:true,sort:2}],
+  comps:[{id:'cB',name:'Basic salary',kind:'earning',sort:1,is_active:true},{id:'cT',name:'Transport allowance',kind:'earning',sort:2,is_active:true,default_amount:80000},{id:'cU',name:'Unpaid leave',kind:'deduction',sort:3,is_active:true,is_unpaid_leave:true,default_amount:25000},{id:'cA',name:'Advance',kind:'deduction',sort:4,is_active:true}],
+  people:[{id:'pK',full_name:'Kamal',title_id:'tR',heading_id:'hE',profile_id:'m1',is_active:true},{id:'pF',full_name:'Fatima',title_id:'tR',heading_id:'hE',is_active:true}],profiles:[],ignored:new Set()});
+ byId('finMonth').value='2026-12';fin.period=null;fin.prev={id:'old',month:'2026-11-01'};renderFinance();
+ ok('finance: empty month offers to prepare it as a copy of last month',!!byId('finBody').querySelector('[data-fin-create]')&&byId('finBody').textContent.includes('copy of'));
+ fin.period={id:'P',month:'2026-12-01',status:'draft',created_at:'2026-12-01'};
+ fin.lines=[{id:'L1',heading_id:'hE',person_id:'pK',label:'Kamal',title_name:'Representative',values:{cB:600000,cT:100000},unpaid_days:0},{id:'L2',heading_id:'hG',label:'Doctor gifts',amount:250000,values:{}}];
+ fin.prevLines=[{id:'O1',heading_id:'hE',person_id:'pK',label:'Kamal',values:{cB:550000,cT:100000}},{id:'O2',heading_id:'hG',label:'Doctor gifts',amount:250000,values:{}}];
+ fin.unpaid=[{person_id:'pK',days:2,dates:['2026-12-03','2026-12-09']}];renderFinance();const B=byId('finBody');
+ ok('finance: totals per heading and the grand total',B.querySelector('.fin-total').textContent.includes('950,000')&&B.textContent.includes('700,000'));
+ ok('finance: unpaid days off show a note with the title default rate',B.querySelector('.fin-note')&&B.querySelector('.fin-note').textContent.includes('2')&&B.querySelector('[data-fin-unpaid]').dataset.amt==='60000');
+ ok('finance: cells that changed from last month are marked',B.querySelectorAll('td.fin-ch').length===1&&B.querySelector('td.fin-ch').title.includes('550,000'));
+ ok('finance: people from the list not yet in this month can be added',B.querySelector('[data-fin-addsel="hE"]')&&B.querySelector('[data-fin-addsel="hE"]').textContent.includes('Fatima'));
+ let upd=null;const rf=supabaseClient.from;supabaseClient.from=t=>t==='fin_lines'?{update(v){upd=v;return {eq:async()=>({error:null})};},delete(){return {eq:async()=>({error:null})};}}:rf.call(supabaseClient,t);
+ const lf=loadFinance;
+ B.querySelector('[data-fin-unpaid]').click();await wait(20);
+ ok('finance: applying the note deducts days × rate',upd&&upd.values.cU===60000&&upd.unpaid_days===2);
+ upd=null;finEditLine(fin.lines[0]);await wait(20);let dlg=document.querySelector('dialog');
+ ok('finance: edit shows every column with its default as a hint',dlg.querySelector('#fl_cA')&&dlg.querySelector('#fl_cT').placeholder==='100,000');
+ const d=dlg.querySelector('#flDays');d.value='3';d.dispatchEvent(new Event('input',{bubbles:true}));
+ ok('finance: unpaid days fill the deduction at the rate',dlg.querySelector('#fl_cU').value==='90,000'&&dlg.querySelector('[data-sum]').textContent.includes('610,000'));
+ const a=dlg.querySelector('#fl_cA');a.value='50000';a.dispatchEvent(new Event('input',{bubbles:true}));
+ ok('finance: money boxes format with thousands separators',a.value==='50,000');
+ dlg.querySelector('[data-ok]').click();await wait(30);
+ ok('finance: saving stores amounts as numbers',upd&&upd.values.cA===50000&&upd.values.cU===90000&&upd.unpaid_days===3&&upd.values.cB===600000);
+ supabaseClient.from=rf;document.querySelectorAll('dialog').forEach(x=>{try{x.close();}catch(_){};x.remove();});
+ fin.lines[0].values={cB:600000,cT:100000,cU:60000};fin.lines[0].unpaid_days=2;
+ fin.period.status='approved';fin.period.approved_at='2026-12-12';renderFinance();
+ ok('finance: an approved month is locked (no edit buttons, reopen offered)',!B.querySelector('[data-fin-edit]')&&B.querySelector('[data-fin-reopen]')&&B.textContent.includes('locked')&&!B.querySelector('.fin-note'));
+ const M=finExcelModel();
+ ok('finance: Excel model has earnings then deductions, sections and totals',M.earn.map(c=>c.id).join()==='cB,cT'&&M.ded.map(c=>c.id).join()==='cU'&&M.people[0].lines[0].days===2&&M.items[0].lines[0].amount===250000&&M.grand.net===890000);
+ ok('finance: Excel model lists changes from last month',M.changes.some(x=>x.col==='Basic salary'&&x.was===550000&&x.now===600000)&&M.changes.some(x=>x.col==='Unpaid leave'));
+ fin.period=null;fin.lines=[];fin.unpaid=[];}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
