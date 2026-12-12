@@ -922,6 +922,13 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  const ps=distParseSheet([['اسم المادة','العرض'],['باراماكس 120 ملغ معلق','10+3'],['ازماتالين شراب','غير متوفر'],['فيتا زنك نقط',''],['صنف غريب','5+1']]);
  ok('bulk lists: header skipped, offers, not available and unmatched rows',ps.rows===4&&ps.avail.length===2&&ps.avail[0].line==='باراماكس 120 ملغ معلق | 10+3'&&ps.na.length===1&&ps.na[0].id==='b2'&&ps.unmatched.length===1);
  tp.dists=sd;tp.rows=sr;}
+ // product search ranks by how well the name matches
+ {const sr=tp.rows,sd=tp.dists;tp.dists=[{id:'dd',name:'D',list_uploaded_at:new Date().toISOString()}];tp.avail=new Map([['dd',new Set(['s2'])]]);
+ tp.rows=[{id:'s1',name:'Paramax 120 mg Suspension',name_ar:'باراماكس 120',target_specialties:[]},{id:'s2',name:'Vita Gesic',name_ar:'فيتا جيزيك',composition:'Paracetamol 500 mg',target_specialties:[]},{id:'s3',name:'Amidon',name_ar:'أميدون',talking_points:'not paramax',target_specialties:[]}];
+ tp.page=0;byId('tpFilter').value='';byId('tpForm').value='';byId('tpCat').value='';byId('tpSearch').value='para';renderTalkingPoints();
+ const t=[...byId('tpList').querySelectorAll('.tp-card,[data-tp-id]')].map(x=>x.textContent);
+ ok('product search: name that starts with the typing comes first, even if less available',byId('tpList').textContent.indexOf('Paramax 120')<byId('tpList').textContent.indexOf('Vita Gesic'));
+ byId('tpSearch').value='';tp.rows=sr;tp.dists=sd;}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
