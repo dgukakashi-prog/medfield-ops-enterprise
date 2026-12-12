@@ -635,9 +635,11 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('lists: Arabic and English lines both match',mx.found.get('q1')&&mx.found.get('q1').sure&&mx.found.get('q2')&&mx.found.get('q2').sure&&mx.found.get('q3')&&mx.found.get('q3').sure);
  tp.dists=[];tp.offers=[];tp.offerProducts=[];tp.page=0;fillTpFilter();byId('tpSearch').value='ازماتالين';byId('tpFilter').value='';renderTalkingPoints();
  ok('product info: search by Arabic name',byId('tpList').textContent.includes('Azmatalin Syrup')&&!byId('tpList').textContent.includes('Paramax'));
- byId('tpSearch').value='';byId('tpFilter').value='samples';renderTalkingPoints();
- ok('product info: samples only filter, Arabic name and indication on card',!byId('tpList').textContent.includes('Azmatalin')&&byId('tpList').textContent.includes('باراماكس 120 ملغ معلق')&&byId('tpList').textContent.includes('باراسيتامول 120 ملغ'));
- byId('tpFilter').value='';tp.rows=snap;currentProfile={id:'p3',role:'platform_admin',status:'active'};}
+ byId('tpSearch').value='';byId('tpFilter').value='';tp.rows[0].category='medicines';tp.rows[1].category='supplements';renderTalkingPoints();byId('tpCat').value='medicines';renderTalkingPoints();
+ ok('product info: no samples-only option; group filter',![...byId('tpFilter').options].some(o=>o.value==='samples')&&byId('tpCat').options.length===3);
+ byId('tpCat').value='medicines';renderTalkingPoints();
+ ok('product info: group filter, Arabic name and indication on card',!byId('tpList').textContent.includes('Azmatalin')&&byId('tpList').textContent.includes('باراماكس 120 ملغ معلق')&&byId('tpList').textContent.includes('باراسيتامول 120 ملغ'));
+ byId('tpFilter').value='';byId('tpCat').value='';tp.rows=snap;currentProfile={id:'p3',role:'platform_admin',status:'active'};}
  // phase Y: "not available" marks and PDF letter loss
  {const snap=tp.rows;
  tp.rows=[{id:'r1',name:'Optimysin',name_ar:'اوبتيمايسين',pack_form:'قطرة عينية (محلول) · 5 مل'},{id:'r2',name:'Optafresh',name_ar:'اوبتافريش'},{id:'r3',name:'Vitaroxin 500',name_ar:'فيتا روكسين 500'},{id:'r4',name:'Vitaroxin 1000',name_ar:'فيتا روكسين 1000'},
@@ -913,6 +915,13 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  dlg.querySelector('[data-ok]').click();await wait(40);
  ok('product editor: saves dosage and parses competitor lines',sent&&sent.p_info.dosage==='Twice daily'&&sent.p_info.competitor_list.length===1&&sent.p_info.competitor_list[0].company==='NewCo'&&sent.p_info.competitor_list[0].price==='9000');
  supabaseClient.rpc=rr;document.querySelectorAll('dialog').forEach(x=>{try{x.close();}catch(_){};x.remove();});}
+ // bulk distributor lists: sheet matching and parsing
+ {const sd=tp.dists,sr=tp.rows;tp.dists=[{id:'d1',name:'Samman'},{id:'d2',name:'Dam'},{id:'d3',name:'Hiba'}];
+ ok('bulk lists: sheet names find their distributor',distSheetMatch('Al Samman 12-2026').id==='d1'&&distSheetMatch('Dama Pharma').id==='d2'&&distSheetMatch('New Hiba').id==='d3'&&distSheetMatch('Other')===null);
+ tp.rows=[{id:'b1',name:'Paramax 120 mg Suspension',name_ar:'باراماكس 120 ملغ معلق',target_specialties:[]},{id:'b2',name:'Azmatalin Syrup',name_ar:'ازماتالين شراب',target_specialties:[]},{id:'b3',name:'Vita Zinc Drops',name_ar:'فيتا زنك نقط',target_specialties:[]}];
+ const ps=distParseSheet([['اسم المادة','العرض'],['باراماكس 120 ملغ معلق','10+3'],['ازماتالين شراب','غير متوفر'],['فيتا زنك نقط',''],['صنف غريب','5+1']]);
+ ok('bulk lists: header skipped, offers, not available and unmatched rows',ps.rows===4&&ps.avail.length===2&&ps.avail[0].line==='باراماكس 120 ملغ معلق | 10+3'&&ps.na.length===1&&ps.na[0].id==='b2'&&ps.unmatched.length===1);
+ tp.dists=sd;tp.rows=sr;}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
