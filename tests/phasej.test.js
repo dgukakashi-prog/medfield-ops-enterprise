@@ -958,6 +958,12 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('attention: member with nothing pending sees the submitted report only',byId('attnStrip').querySelectorAll('.attn-item').length===1&&byId('attnStrip').querySelector('.attn-item.ok'));
  supabaseClient.rpc=rr;currentProfile=cp;
  setAcct(true);ok('account menu opens with profile, language, theme and sign out',!byId('acctMenu').classList.contains('hidden')&&byId('acctMenu').querySelectorAll('[data-acct]').length===4);setAcct(false);}
+ // filters fold behind a button on phones
+ {const bar=byId('tpFilter').parentElement;
+ ok('filters: product filters get a Filters button',!!bar._fbBtn&&bar.classList.contains('fb-collapsible')&&byId('tpSearch').classList.contains('fb-hide')===false);
+ byId('tpFilter').innerHTML='<option value="">All</option><option value="z">Z</option>';byId('tpFilter').value='z';fbUpdate(bar);
+ ok('filters: button shows how many filters are on',bar._fbBtn.querySelector('b').textContent==='1');
+ byId('tpFilter').value='';fbUpdate(bar);ok('filters: count clears',bar._fbBtn.querySelector('b').textContent==='');}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
