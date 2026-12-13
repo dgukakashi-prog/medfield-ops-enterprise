@@ -940,6 +940,14 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('finance: report penalty = missed × rate + each 3 late × rate',finRepAmount({missed:2,late:7})===14000&&finRepAmount({missed:0,late:2})===null);
  ok('finance: report penalty is never filled as a default',finDefaultFor({person_id:null},fin.comps[0])===null);
  fin.comps=sc0;}
+ // bell in the top bar
+ {setUnreadBadge(5);
+ ok('bell: unread count shows on the top bar',byId('bellCount').textContent==='5'&&!byId('bellCount').classList.contains('hidden'));
+ setUnreadBadge(0);ok('bell: count hidden at zero',byId('bellCount').classList.contains('hidden'));
+ bell.items=[{id:'n1',event_type:'task_assigned',title:'New task',body:'Visit Dr X',created_at:new Date(Date.now()-300000).toISOString(),read_at:null},{id:'n2',event_type:'announcement',title:'Hello',body:'',created_at:new Date().toISOString(),read_at:'2026-01-01'}];renderBell();
+ ok('bell: latest items with unread marked',byId('bellList').querySelectorAll('.bell-item').length===2&&byId('bellList').querySelector('.bell-item.unread').textContent.includes('New task')&&!byId('bellMarkAll').classList.contains('hidden'));
+ bell.items=[];renderBell();ok('bell: empty state',byId('bellList').textContent.length>3&&byId('bellMarkAll').classList.contains('hidden'));
+ ok('bell: opening notifications shares one routing function',typeof openNotificationItem==='function');}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
