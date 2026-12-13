@@ -929,6 +929,17 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  const t=[...byId('tpList').querySelectorAll('.tp-card,[data-tp-id]')].map(x=>x.textContent);
  ok('product search: name that starts with the typing comes first, even if less available',byId('tpList').textContent.indexOf('Paramax 120')<byId('tpList').textContent.indexOf('Vita Gesic'));
  byId('tpSearch').value='';tp.rows=sr;tp.dists=sd;}
+ // report punctuality view
+ {rp.data={from:'2026-12-01',to:'2026-12-31',members:[{id:'m1',name:'Kamal',code:'MO001',team:'Team 1',expected:10,on_time:6,late:3,missed:1,pending:0,late_dates:['2026-12-02','2026-12-03','2026-12-05'],missed_dates:['2026-12-06']}]};renderPunctuality();
+ ok('reporting: counts and review flag per member',byId('rpTable').textContent.includes('Kamal')&&byId('rpTable').querySelector('.status-tag.suspended')&&byId('rpTiles').textContent.includes('10'));
+ byId('rpTable').querySelector('[data-rp-open]').click();
+ ok('reporting: dates open on demand',byId('rpTable').textContent.includes('12-06')&&byId('rpTable').textContent.includes('12-03'));
+ ok('reporting: Coaching has a Reporting tab',SUBNAV.coaching.subs.some(x=>x[0]==='reporting'));}
+ // finance: report penalty suggestion
+ {const sc0=fin.comps;fin.comps=[{id:'cr',name:'Report penalty',kind:'deduction',is_active:true,is_report_penalty:true,default_amount:5000,late3_amount:2000}];
+ ok('finance: report penalty = missed × rate + each 3 late × rate',finRepAmount({missed:2,late:7})===14000&&finRepAmount({missed:0,late:2})===null);
+ ok('finance: report penalty is never filled as a default',finDefaultFor({person_id:null},fin.comps[0])===null);
+ fin.comps=sc0;}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
