@@ -948,6 +948,16 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('bell: latest items with unread marked',byId('bellList').querySelectorAll('.bell-item').length===2&&byId('bellList').querySelector('.bell-item.unread').textContent.includes('New task')&&!byId('bellMarkAll').classList.contains('hidden'));
  bell.items=[];renderBell();ok('bell: empty state',byId('bellList').textContent.length>3&&byId('bellMarkAll').classList.contains('hidden'));
  ok('bell: opening notifications shares one routing function',typeof openNotificationItem==='function');}
+ // home: needs-your-attention strip and account menu
+ {const cp=currentProfile,rr=supabaseClient.rpc;currentProfile={id:'s',role:'supervisor',status:'active'};
+ supabaseClient.rpc=async(n)=>n==='dashboard_attention'?{data:{missing:2,missing_day:'2026-12-12',approvals:3,gifts:0,tasks_sent_overdue:0,ann_unread:0,tasks_open:0,tasks_overdue:0,registrations:0}}:rr.call(supabaseClient,n);
+ await loadAttention();
+ ok('attention: supervisor sees missing reports and requests to decide',!byId('attnStrip').classList.contains('hidden')&&byId('attnStrip').querySelectorAll('[data-attn]').length===2&&byId('attnStrip').textContent.includes('2026-12-12'));
+ supabaseClient.rpc=async(n)=>n==='dashboard_attention'?{data:{report_today:'submitted',tasks_open:0,tasks_overdue:0,ann_unread:0,my_requests_pending:0}}:rr.call(supabaseClient,n);currentProfile={id:'m',role:'member',status:'active'};
+ await loadAttention();
+ ok('attention: member with nothing pending sees the submitted report only',byId('attnStrip').querySelectorAll('.attn-item').length===1&&byId('attnStrip').querySelector('.attn-item.ok'));
+ supabaseClient.rpc=rr;currentProfile=cp;
+ setAcct(true);ok('account menu opens with profile, language, theme and sign out',!byId('acctMenu').classList.contains('hidden')&&byId('acctMenu').querySelectorAll('[data-acct]').length===4);setAcct(false);}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
