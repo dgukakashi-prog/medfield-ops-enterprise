@@ -31,6 +31,8 @@ This repo is public. Never commit secrets, emails, user ids or passwords here.
 - Row-level security is on; the app reads through policies. Every write goes through SECURITY DEFINER functions with `search_path = public`, revoked from public/anon and granted to `authenticated`.
 - Change functions with a migration, or patch with `pg_get_functiondef` + replace, after checking the anchor.
 - Test as a user with `set_config('request.jwt.claims', …)` in the same statement. Never put a real fix inside a rolled-back test.
+- After changing database functions or permissions, run `tools/db-role-audit.sql` (once as 'member', once as 'supervisor'; instructions at the top). It is rolled back and sends nothing. Every function it lists must be checked by reading its code.
+- `ops_backup` holds only `import_vp` (the product price-list import). The old dated safety copies were deleted on 2026-12-14.
 
 ## Tests and checks
 - `npm run dev` serves the app from the parts with live reload. `npm run build` writes `dist/`, which is what gets published: the shell, `assets/app-<hash>.css`, `assets/app-<hash>.js` (minified, top-level names kept) and the static files.
