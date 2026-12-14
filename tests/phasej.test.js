@@ -994,6 +994,14 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('coverage details: tapping a doctor lists each visit with who and when',dlg&&dlg.querySelectorAll('.dv-item').length===2&&dlg.textContent.includes('Kamal')&&dlg.textContent.includes('2026-12-14'));
  ok('coverage details: supervisors see samples and notes for a visit',dlg.querySelector('details .dv-body').textContent.includes('Vita Nerve')&&dlg.textContent.includes('Asked for leaflets'));
  dlg.querySelector('[data-cancel]').click();supabaseClient.rpc=rr;currentProfile=cp;scopeData.members=sdm;scopeData.mta=sdt;}
+ // today's team: collapsed by team with supervisor name
+ {const sm=scopeData.mta,stt=scopeData.teams;scopeData.mta=[{member_id:'a',team_id:'t1'},{member_id:'b',team_id:'t2'}];scopeData.teams=[{id:'t1',name:'Team 1'},{id:'t2',name:'Team 2'}];tt.supByTeam={t1:'Hani Khader'};
+ renderTeamToday({members:[{member_id:'a',name:'Kamal',status:'not_started'},{member_id:'b',name:'Fatima',status:'not_started'}]});
+ const g=byId('teamTodayList').querySelectorAll('details.tt-team');
+ ok("today's team: one collapsed row per team with its supervisor",g.length===2&&!g[0].open&&g[0].textContent.includes('Team 1')&&g[0].textContent.includes('Hani Khader')&&g[0].querySelector('table'));
+ scopeData.mta=[{member_id:'a',team_id:'t1'},{member_id:'b',team_id:'t1'}];renderTeamToday({members:[{member_id:'a',name:'Kamal',status:'not_started'},{member_id:'b',name:'Fatima',status:'not_started'}]});
+ ok("today's team: a single team shows its members directly",!byId('teamTodayList').querySelector('details')&&byId('teamTodayList').querySelector('table'));
+ scopeData.mta=sm;scopeData.teams=stt;tt.supByTeam=null;}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
