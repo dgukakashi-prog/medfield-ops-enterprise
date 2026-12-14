@@ -144,7 +144,7 @@
         <div class="metric-note">${escapeHtml(r.location?.name||"")}${staff?" · "+escapeHtml(r.member?.full_name||"Member"):""} · ${dayTag(r.created_at)}</div>
         <p class="task-text">${escapeHtml(r.description)}</p>
         <div class="metric-note">Estimated price: <bdi dir="ltr">${fmtMoney(r.estimated_price)}</bdi> · ${buyerLabel(r.purchaser)}</div>
-        ${r.supervisor_note?`<div class="metric-note">Supervisor note: ${escapeHtml(r.supervisor_note)}</div>`:""}${r.admin_note?`<div class="metric-note">Administrator note: ${escapeHtml(r.admin_note)}</div>`:""}${actions||""}</div>`;
+        ${r.supervisor_note?`<div class="metric-note">Supervisor note: ${escapeHtml(r.supervisor_note)}</div>`:""}${r.admin_note?`<div class="metric-note">Administrator note: ${escapeHtml(r.admin_note)}</div>`:""}${(r.status==="pending_supervisor"||r.status==="pending_admin")?rqSlot("gift",r.id):""}${actions||""}</div>`;
     }
     async function loadGiftFormData(){
       const [scope,dls,docs]=await Promise.all([supabaseClient.rpc("doctor_scope_locations",{}),
@@ -292,3 +292,65 @@
       try{const {data,error}=await supabaseClient.rpc("admin_remove_supervisor_location",{p_supervisor_id:sid,p_location_id:lid});if(error)throw error;await refreshDoctorsWithMessage(`Location removed. ${Number(data?.members_affected||0)} member(s) were updated.`);}
       catch(err){showDoctorMessage(err.message,"error");b.disabled=false;}
     });
+
+    // ---- Questions on pending requests (gifts, day off, late entry, day exceptions, doctor changes, registrations) ----
+    // A list row includes rqSlot(kind,id); the watcher below fills every new slot with notes for the person deciding,
+    // the question status and an "Ask a question" / "Reply" button. Everything is checked again in the database.
+    const RQ_LABEL={gift:"Gift request",day_off:"Day-off request",late_entry:"Late-entry request",exception:"Day exception",doctor_edit:"Doctor change request",registration:"Member registration"};
+    function rqSlot(kind,id){return id?`<div class="rq-slot" data-rq-kind="${escapeHtml(kind)}" data-rq-id="${escapeHtml(id)}"></div>`:"";}
+    function rqNoteText(n){
+      switch(n&&n.t){
+        case "gift_given":return `This doctor was given a gift on ${n.d}.`;
+        case "gift_pending":return `${n.n} other gift request(s) for this doctor are waiting.`;
+        case "dayoff_month":return `Already ${n.n} approved day(s) off this month (last: ${n.d}).`;
+        case "late_recent":return `${n.n} other late-entry request(s) in the last 30 days.`;
+        case "exception_recent":return `${n.n} other day exception(s) in the last 30 days.`;
+        case "edit_pending":return `${n.n} other change request(s) for this doctor are waiting.`;
+        case "reg_exists":return "An account with this email or member code already exists.";
+        default:return "";}
+    }
+    function rqNotesHtml(notes){const t=(notes||[]).map(rqNoteText).filter(Boolean);return t.length?`<div class="rq-notes">${t.map(x=>`<div class="rq-note"><span aria-hidden="true">⚠</span> <span>${escapeHtml(x)}</span></div>`).join("")}</div>`:"";}
+    function rqFill(slot,s){
+      if(!s){slot.innerHTML="";return;}
+      const tag=s.count>0?(s.last==="reviewer"?'<span class="status-tag pending">Waiting for reply</span>':'<span class="status-tag active">Replied</span>'):"";
+      const btn=s.can_reply?'<button type="button" class="action-btn" data-rq-open>Reply</button>'
+        :s.can_ask?'<button type="button" class="action-btn secondary" data-rq-open>Ask a question</button>'
+        :s.count>0?`<button type="button" class="action-btn secondary" data-rq-open>Questions (${s.count})</button>`:"";
+      slot.innerHTML=rqNotesHtml(s.notes)+(tag||btn?`<div class="rq-bar">${tag}${btn}</div>`:"");
+    }
+    let rqTimer=null;
+    async function rqScan(){
+      rqTimer=null;if(!currentProfile)return;
+      const slots=[...document.querySelectorAll(".rq-slot:not([data-rq-done])")];if(!slots.length)return;
+      const byKind={};slots.forEach(s=>{s.dataset.rqDone="1";(byKind[s.dataset.rqKind]=byKind[s.dataset.rqKind]||[]).push(s);});
+      for(const [kind,list] of Object.entries(byKind)){
+        const ids=[...new Set(list.map(s=>s.dataset.rqId))];
+        for(let i=0;i<ids.length;i+=200){
+          try{const r=await supabaseClient.rpc("request_summaries",{p_kind:kind,p_ids:ids.slice(i,i+200)});if(r.error)throw r.error;
+            const map=new Map((r.data||[]).map(x=>[x.id,x])),chunk=new Set(ids.slice(i,i+200));list.filter(s=>chunk.has(s.dataset.rqId)).forEach(s=>rqFill(s,map.get(s.dataset.rqId)));
+          }catch(_){}}
+      }
+    }
+    function rqQueue(){if(!rqTimer)rqTimer=setTimeout(rqScan,60);}
+    new MutationObserver(muts=>{for(const m of muts){for(const n of m.addedNodes){if(n.nodeType===1&&(n.matches?.(".rq-slot")||n.querySelector?.(".rq-slot:not([data-rq-done])"))){rqQueue();return;}}}}).observe(document.body,{childList:true,subtree:true});
+    function rqRefresh(kind,id){document.querySelectorAll(".rq-slot").forEach(s=>{if(s.dataset.rqKind===kind&&s.dataset.rqId===id)s.removeAttribute("data-rq-done");});rqQueue();}
+    async function rqOpenThread(kind,id){
+      let th;try{const r=await supabaseClient.rpc("request_thread",{p_kind:kind,p_id:id});if(r.error)throw r.error;th=r.data;}catch(err){toast(err.message,"error");return;}
+      const e=escapeHtml;
+      const body=t=>`<div class="rq-notes-wrap">${t.notes&&t.notes.length?`<div class="fine"><strong>For the person deciding</strong></div>`+rqNotesHtml(t.notes):""}</div>
+        <div class="rq-thread">${(t.messages||[]).length?t.messages.map(m=>`<div class="rq-msg ${m.role==="reviewer"?"q":"a"}"><div class="fine"><bdi>${e(m.name||"")}</bdi> · <bdi dir="ltr">${e(new Date(m.at).toLocaleString())}</bdi></div><div dir="auto">${e(m.body)}</div></div>`).join(""):`<div class="admin-empty">No questions yet.</div>`}</div>
+        ${t.can_ask||t.can_reply?`<textarea data-rq-text maxlength="1000" dir="auto" placeholder="${t.can_reply?"Write your reply…":"Write your question…"}" style="min-height:76px"></textarea><p class="hidden" data-rq-err style="margin:0;color:var(--badfg)"></p>`:""}
+        <div class="admin-actions">${t.can_ask||t.can_reply?`<button type="button" class="action-btn" data-rq-send>${t.can_reply?"Send reply":"Send question"}</button>`:""}<button type="button" class="action-btn secondary" data-cancel>Close</button></div>`;
+      await openDialog(`<div class="doctor-form" style="grid-template-columns:1fr;min-width:0"><h2 style="margin:0;font-size:17px"><span>${e(RQ_LABEL[kind]||"Request")}</span> · <span>Questions and replies</span></h2><div data-rq-body>${body(th)}</div></div>`,
+        (dlg,fin)=>{dlg.style.maxWidth="560px";dlg.style.width="95%";const wire=()=>{
+          dlg.querySelector("[data-cancel]").addEventListener("click",()=>fin(true));
+          const send=dlg.querySelector("[data-rq-send]");if(!send)return;
+          send.addEventListener("click",async()=>{const txt=dlg.querySelector("[data-rq-text]").value.trim(),err=dlg.querySelector("[data-rq-err]");
+            if(!txt){err.textContent=T(th.can_reply?"Write a reply (up to 1000 characters).":"Write a question (up to 1000 characters).");err.classList.remove("hidden");return;}
+            setButtonBusy(send,true,"Sending…");
+            try{const r=await supabaseClient.rpc(th.can_reply?"request_reply":"request_ask",{p_kind:kind,p_id:id,p_text:txt});if(r.error)throw r.error;
+              toast(th.can_reply?"Reply sent.":"Question sent.");th=r.data;dlg.querySelector("[data-rq-body]").innerHTML=body(th);wire();rqRefresh(kind,id);
+            }catch(x){err.textContent=x.message;err.classList.remove("hidden");setButtonBusy(send,false);}});};
+          wire();});
+    }
+    document.addEventListener("click",e=>{const b=e.target.closest("[data-rq-open]");if(!b)return;const s=b.closest(".rq-slot");if(s)rqOpenThread(s.dataset.rqKind,s.dataset.rqId);});

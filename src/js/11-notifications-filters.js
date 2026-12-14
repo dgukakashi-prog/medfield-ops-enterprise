@@ -29,9 +29,9 @@
     }
     const NOTIF_PAGE=15,NOTIF_CATS={
       reports:["daily_report_submitted","daily_report_alert","daily_report_review","report_reminder","missing_reports","field_status"],
-      requests:["day_off_request","day_off_decision","late_entry_request","late_entry_decision","day_exception_request","day_exception_decision","pending_reminder"],
+      requests:["day_off_request","day_off_decision","late_entry_request","late_entry_decision","day_exception_request","day_exception_decision","pending_reminder","rq_question_day_off","rq_reply_day_off","rq_question_late_entry","rq_reply_late_entry","rq_question_exception","rq_reply_exception","rq_question_doctor_edit","rq_reply_doctor_edit","rq_question_registration","rq_reply_registration"],
       tasks:["task_assigned","task_done","task_cancelled"],
-      gifts:["gift_request","gift_decision","gift_for_admin","gift_cancelled"],
+      gifts:["gift_request","gift_decision","gift_for_admin","gift_cancelled","rq_question_gift","rq_reply_gift"],
       schedule:["meeting_changed","national_holiday","locations_changed","doctor_birthday"],announcements:["announcement"]};
     let notifPage=0,notifTotal=0;
     function notifQuery(head){
@@ -77,6 +77,10 @@
     }
     async function openNotificationItem(item){
       const et=item?.event_type||'';
+          const rqm=/^rq_(question|reply)_([a-z_]+)$/.exec(et);
+          if(rqm&&item?.related_record_id){const k=rqm[2],toReviewer=rqm[1]==="reply";
+            const route={gift:toReviewer?"gift_request":"gift_decision",day_off:"day_off_request",late_entry:"late_entry_request",exception:"day_exception_request",doctor_edit:"doctor_edit_request",registration:"member_registration_request"}[k];
+            if(route)await openNotificationItem({...item,event_type:route});await rqOpenThread(k,item.related_record_id);return;}
           if(/^daily_report/.test(et)&&item?.related_record_id){await openReportViewer(item.related_record_id);return;}
           if(et==='missing_reports'){subState.coaching='reporting';document.querySelector('[data-page="coaching"]')?.click();return;}if(/^product_/.test(et))subState.inventory='cards';if(et==='product_distributor_list'&&item?.related_record_id){tp.wantDist=item.related_record_id;tp.rows=null;document.querySelector('[data-page="inventory"]').click();return;}if(et==='announcement'){subState.notifications='ann';showSub('notifications');loadAnnouncements().catch(()=>null);return;}if(et==='doctor_birthday'){if(canPersonal()&&item?.related_record_id){const nm=(doctorData.doctors||[]).find(d=>d.id===item.related_record_id)?.full_name||'';subState.doctors='birthdays';document.querySelector('[data-page="doctors"]').click();openDoctorPersonal(item.related_record_id,nm);return;}subState.doctors='browse';}
           const destination=/^product_/.test(et)?'inventory':/^task_/.test(et)?'tasks':/^gift_/.test(et)?'gifts':/^(meeting_changed|supervisor_permission)/.test(et)?'schedule':/^(locations_changed|doctor_)/.test(et)?'doctors':/^member_registration/.test(et)?'approvals':et==='account_activated'||et==='national_holiday'?'overview':/day_off|pending_reminder/.test(et)?'dayoff':'visits';

@@ -1031,6 +1031,30 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  {const snapD=tp.dists;tp.dists=[{id:'x1',name:'Hiba'},{id:'x2',name:'Samman'},{id:'x3',name:'Sham'},{id:'x4',name:'داما'}];
  ok('products page: distributor circles show a letter, two letters when names share one',distInitial(tp.dists[0])==='H'&&distInitial(tp.dists[1])==='Sa'&&distInitial(tp.dists[2])==='Sh'&&distInitial(tp.dists[3])==='د');
  tp.dists=snapD;}
+ // questions on pending requests
+ {const realRpc4=supabaseClient.rpc,calls=[];currentProfile={id:'s1',role:'supervisor',status:'active'};
+ const sums={g1:{id:'g1',count:1,last:'reviewer',pending:true,can_ask:false,can_reply:true,notes:[]},g2:{id:'g2',count:0,last:null,pending:true,can_ask:true,can_reply:false,notes:[{t:'gift_given',d:'2026-09-14'},{t:'gift_pending',n:2}]}};
+ let thread={id:'g2',count:0,last:null,pending:true,can_ask:true,can_reply:false,label:'Gift request',notes:[{t:'gift_given',d:'2026-09-14'}],messages:[]};
+ supabaseClient.rpc=async(n,a)=>{calls.push([n,a]);if(n==='request_summaries')return {data:a.p_ids.filter(i=>sums[i]).map(i=>sums[i]),error:null};
+   if(n==='request_thread')return {data:thread,error:null};
+   if(n==='request_ask'){thread={...thread,count:1,last:'reviewer',can_ask:true,messages:[{role:'reviewer',name:'Sup',body:a.p_text,at:'2026-12-14T10:00:00Z'}]};return {data:thread,error:null};}
+   return realRpc4.call(supabaseClient,n,a);};
+ const host=document.createElement('div');host.innerHTML=rqSlot('gift','g1')+rqSlot('gift','g2')+rqSlot('gift','g3');document.body.appendChild(host);await wait(150);
+ const [s1,s2,s3]=host.querySelectorAll('.rq-slot');
+ ok('requests: requester sees Reply and Waiting for reply',s1.textContent.includes('Reply')&&s1.textContent.includes('Waiting for reply'));
+ ok('requests: person deciding sees Ask a question and the gift note with its date',s2.textContent.includes('Ask a question')&&s2.textContent.includes('This doctor was given a gift on 2026-09-14.')&&s2.textContent.includes('2 other gift request(s) for this doctor are waiting.'));
+ ok('requests: a request the caller cannot see stays empty',s3.innerHTML==='');
+ ok('requests: one call per kind for all slots',calls.filter(c=>c[0]==='request_summaries').length===1&&calls[0][1].p_kind==='gift'&&calls[0][1].p_ids.length===3);
+ s2.querySelector('[data-rq-open]').click();await wait(30);
+ const dq=[...document.querySelectorAll('dialog')].pop();
+ ok('requests: question dialog shows the note and an empty thread',dq&&dq.textContent.includes('This doctor was given a gift on 2026-09-14.')&&dq.textContent.includes('No questions yet.'));
+ dq.querySelector('[data-rq-text]').value='Did we not gift him 3 months ago?';dq.querySelector('[data-rq-send]').click();await wait(30);
+ const ask=calls.find(c=>c[0]==='request_ask');
+ ok('requests: sending a question calls the database with kind, id and text',ask&&ask[1].p_kind==='gift'&&ask[1].p_id==='g2'&&ask[1].p_text==='Did we not gift him 3 months ago?'&&dq.textContent.includes('Did we not gift him 3 months ago?'));
+ dq.querySelector('[data-cancel]').click();await wait(10);host.remove();
+ ok('requests: pending gift cards carry a question slot, decided ones do not',giftCard({id:'x1',status:'pending_supervisor',description:'d',estimated_price:1},true,'').includes('rq-slot')&&!giftCard({id:'x2',status:'approved',description:'d',estimated_price:1},true,'').includes('rq-slot'));
+ ok('requests: Arabic for notes and notifications',trAr('This doctor was given a gift on 2026-09-14.')==='تم تقديم هدية لهذا الطبيب بتاريخ '+String.fromCharCode(0x2066)+'2026-09-14'+String.fromCharCode(0x2069)+'.'&&trAr('Gift request: Do you need it?')==='طلب هدية: Do you need it?'&&trAr('Questions (2)')==='الأسئلة (2)'&&trAr('Already 2 approved day(s) off this month (last: 2026-12-02).')==='2 يوم إجازة موافق عليه هذا الشهر مسبقاً (آخرها: '+String.fromCharCode(0x2066)+'2026-12-02'+String.fromCharCode(0x2069)+').');
+ supabaseClient.rpc=realRpc4;}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
