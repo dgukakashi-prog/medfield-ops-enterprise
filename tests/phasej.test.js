@@ -982,6 +982,17 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('coverage details: specialty filter and visited-by column',byId('cvResults').querySelectorAll('tbody tr').length===2&&byId('cvResults').textContent.includes('Kamal, Fatima'));
  byId('cvSpec').value='';byId('cvBy').value='Fatima';renderCoverage();ok('coverage details: filter by who visited',byId('cvResults').querySelectorAll('tbody tr').length===1);
  byId('cvBy').value='';byId('cvShow').value='missed';renderCoverage();}
+ // coverage details: doctor search, everyone in "visited by", visits per doctor
+ {byId('cvShow').value='all';byId('cvSearch').value='dr c';renderCoverage();
+ ok('coverage details: search by doctor name',byId('cvResults').querySelectorAll('tbody tr').length===1&&byId('cvResults').textContent.includes('Dr C'));
+ byId('cvSearch').value='';renderCoverage();
+ const cp=currentProfile,sdm=scopeData.members,sdt=scopeData.mta;currentProfile={id:'s',role:'supervisor',status:'active'};scopeData.members=[{id:'x1',full_name:'Mariam'},{id:'x2',full_name:'Kamal'}];scopeData.mta=[];
+ fillCoverageFilters();ok('coverage details: "visited by" lists every member in scope',[...byId('cvBy').options].map(o=>o.value).includes('Mariam'));
+ const rr=supabaseClient.rpc;supabaseClient.rpc=async(n,a)=>n==='doctor_visit_history'?{data:{full:true,visits:[{id:'v1',date:'2026-12-14',time:'10:30',member:'Kamal',location:'Mezzeh',notes:'Asked for leaflets',samples:[{product:'Vita Nerve',quantity:2}]},{id:'v2',date:'2026-12-13',member:'Fatima',samples:[]}]}}:rr.call(supabaseClient,n,a);
+ byId('cvResults').querySelector('[data-cv-doc]').click();await wait(40);const dlg=[...document.querySelectorAll('dialog')].pop();
+ ok('coverage details: tapping a doctor lists each visit with who and when',dlg&&dlg.querySelectorAll('.dv-item').length===2&&dlg.textContent.includes('Kamal')&&dlg.textContent.includes('2026-12-14'));
+ ok('coverage details: supervisors see samples and notes for a visit',dlg.querySelector('details .dv-body').textContent.includes('Vita Nerve')&&dlg.textContent.includes('Asked for leaflets'));
+ dlg.querySelector('[data-cancel]').click();supabaseClient.rpc=rr;currentProfile=cp;scopeData.members=sdm;scopeData.mta=sdt;}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
