@@ -67,7 +67,7 @@ const fire=(el,t='change')=>el.dispatchEvent(new Event(t,{bubbles:true}));
  await loadSupervisorReports(false);
  ok('visits: default is the work cycle of each team',calls.filter(x=>x[0]==='team_cycle').length===1&&calls.filter(x=>x[0]==='reports_page').every(x=>x[1].p_from==='2026-11-29'&&x[1].p_to==='2026-12-05'));
  ok('visits: range text, doctors and pharmacy columns',byId('svRange').textContent.includes('2026-11-29 → 2026-12-05')&&byId('supervisorReportsTable').textContent.includes('Pharmacy'));
- byId('svMember').value='m2';calls.length=0;await loadSupervisorReports(false);
+ byId('svTeam').value='';await fillScope('svTeam','svMember','svTeamField');byId('svMember').value='m2';calls.length=0;await loadSupervisorReports(false);
  ok('visits: one member uses only that member team',calls.filter(x=>x[0]==='team_cycle').length===1&&calls.find(x=>x[0]==='team_cycle')[1].p_team_id==='t2'&&calls.find(x=>x[0]==='reports_page')[1].p_member_id==='m2');
  byId('svMember').value='';byId('visitsPMode').value='range';byId('visitsPFrom').value='2026-11-01';byId('visitsPTo').value='2026-11-15';calls.length=0;await loadSupervisorReports(false);
  ok('visits: two dates replace the cycle',!calls.some(x=>x[0]==='team_cycle')&&calls.find(x=>x[0]==='reports_page')[1].p_from==='2026-11-01');

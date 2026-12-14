@@ -964,6 +964,24 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  byId('tpFilter').innerHTML='<option value="">All</option><option value="z">Z</option>';byId('tpFilter').value='z';fbUpdate(bar);
  ok('filters: button shows how many filters are on',bar._fbBtn.querySelector('b').textContent==='1');
  byId('tpFilter').value='';fbUpdate(bar);ok('filters: count clears',bar._fbBtn.querySelector('b').textContent==='');}
+ // periods, remembered team, reporting breakdown, coverage filters
+ {ok('period: last week and month comparisons',previousPeriod({mode:'cycle',from:'2026-12-13',to:'2026-12-19'}).from==='2026-12-06'&&previousPeriod({mode:'this_month',from:'2026-12-01',to:'2026-12-31'}).from==='2026-11-01'&&previousPeriod({mode:'range',from:'2026-12-10',to:'2026-12-12'}).to==='2026-12-09');
+ ok('period: calendar week starts on Saturday',calendarWeek('2026-12-14').from==='2026-12-12'&&calendarWeek('2026-12-12').from==='2026-12-12');
+ const sel=document.createElement('select');sel.id='zzTeam';sel.innerHTML='<option value="">All teams</option><option value="t1">A</option><option value="t2">B</option>';document.body.appendChild(sel);
+ try{localStorage.removeItem('zy.team.zzTeam');}catch(_){}
+ const cp=currentProfile;currentProfile={id:'a',role:'platform_admin',status:'active'};applyTeamDefault(sel,[{id:'t1'},{id:'t2'}]);
+ ok('team filter: opens on the first team, not all teams',sel.value==='t1');
+ sel.value='';sel.dispatchEvent(new Event('change'));const s2=sel.cloneNode(true);s2.id='zzTeam';delete s2.dataset.tdInit;applyTeamDefault(s2,[{id:'t1'},{id:'t2'}]);
+ ok('team filter: remembers "All teams"',s2.value==='');sel.remove();currentProfile=cp;
+ rp.data={from:'2026-12-13',to:'2026-12-19',members:[{id:'m1',name:'Kamal',working:5,days_off:1,admin_days:1,other_exceptions:0,meeting_days:1,expected:2,submitted:2,on_time:1,late:1,missed:0,pending:0,late_dates:['2026-12-14'],missed_dates:[]}]};renderPunctuality();
+ const th=[...byId('rpTable').querySelectorAll('th')].map(x=>x.textContent);
+ ok('reporting: working days, days off, admin days, meeting days, expected and submitted columns',['Working days','Days off','Admin days','Meeting days','Expected','Submitted'].every(h=>th.includes(h))&&!th.includes('Double visits'));
+ ok('reporting: late number opens the reports',!!byId('rpTable').querySelector('[data-rp-go][data-kind="late"]'));
+ coverageData=[{t:{label:''},d:{from:'2026-12-13',to:'2026-12-19',total:3,covered:1,missed:2,rows:[{id:'1',name:'Dr A',specialty:'Cardio',classification:'A',locations:'Mezzeh',visits:2,visited_by:'Kamal, Fatima',last_any:'2026-12-14'},{id:'2',name:'Dr B',specialty:'Derma',classification:'B',locations:'Malki',visits:0},{id:'3',name:'Dr C',specialty:'Cardio',classification:'A',locations:'Malki',visits:0}]}}];
+ byId('cvShow').innerHTML='<option value="missed">m</option><option value="visited">v</option><option value="all">a</option>';fillCoverageFilters();byId('cvShow').value='all';byId('cvSpec').value='Cardio';renderCoverage();
+ ok('coverage details: specialty filter and visited-by column',byId('cvResults').querySelectorAll('tbody tr').length===2&&byId('cvResults').textContent.includes('Kamal, Fatima'));
+ byId('cvSpec').value='';byId('cvBy').value='Fatima';renderCoverage();ok('coverage details: filter by who visited',byId('cvResults').querySelectorAll('tbody tr').length===1);
+ byId('cvBy').value='';byId('cvShow').value='missed';renderCoverage();}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;

@@ -67,6 +67,8 @@ const fire=(el,t='change')=>el.dispatchEvent(new Event(t,{bubbles:true}));
 
  // ---- coverage: supervisor ----
  currentProfile={id:'s1',role:'supervisor',status:'active'};scopeData.uid=null;calls.length=0;await loadCoverage();await wait(30);
+ ok('coverage: supervisor with two teams opens on the first team',calls.filter(x=>x[0]==='coverage_list').length===1);
+ byId('cvTeam').value='';calls.length=0;await loadCoverage();await wait(30);
  ok('coverage: supervisor sees one section per team with escaped names',byId('cvResults').querySelectorAll('section').length===2&&byId('cvResults').textContent.includes('Team <1>')&&!byId('cvResults').querySelector('h3 b'));
  ok('coverage: each team uses its own cycle and team id',calls.filter(x=>x[0]==='coverage_list').map(x=>x[1].p_team_id).sort().join()==='t1,t2');
  byId('cvMember').value='m1';calls.length=0;fire(byId('cvMember'));await wait(60);
