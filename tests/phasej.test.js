@@ -1002,6 +1002,17 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  scopeData.mta=[{member_id:'a',team_id:'t1'},{member_id:'b',team_id:'t1'}];renderTeamToday({members:[{member_id:'a',name:'Kamal',status:'not_started'},{member_id:'b',name:'Fatima',status:'not_started'}]});
  ok("today's team: a single team shows its members directly",!byId('teamTodayList').querySelector('details')&&byId('teamTodayList').querySelector('table'));
  scopeData.mta=sm;scopeData.teams=stt;tt.supByTeam=null;}
+ // speed: team week remembered, saved copies shown at once, cleared on sign-out
+ {const rr=supabaseClient.rpc;let n=0;supabaseClient.rpc=(f,a)=>{if(f==='team_cycle'){n++;return Promise.resolve({data:{start:'2026-12-13',end:'2026-12-19'},error:null});}return rr(f,a);};
+ swrClear();cycleMem.clear();await teamCycleCached('tq');await teamCycleCached('tq');
+ ok('speed: the team week is asked for once per day',n===1);
+ cycleMem.clear();await teamCycleCached('tq');ok('speed: the team week survives a page refresh in the same tab',n===1);
+ supabaseClient.rpc=rr;
+ const cp=currentProfile;currentProfile={id:'u9',role:'member',status:'active'};
+ swrSet('demo',{a:1});ok('speed: a saved copy is read back for the same user',swrGet('demo').a===1);
+ currentProfile={id:'u8',role:'member',status:'active'};ok('speed: another user never sees that copy',swrGet('demo')===null);
+ currentProfile={id:'u9',role:'member',status:'active'};swrClear();ok('speed: sign-out clears saved copies',swrGet('demo')===null&&!Object.keys(sessionStorage).some(k=>k.startsWith('zy.cyc.')));
+ currentProfile=cp;}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;

@@ -1162,6 +1162,7 @@
       endingSession = true;
       showLogin();
       let failed = false;
+      try{swrClear();}catch(_){}
       try { if (supabaseClient) failed = !!(await supabaseClient.auth.signOut())?.error; } catch (_) { failed = true; }
       // Offline, the library can keep the stored session; remove it so the reload cannot sign back in.
       if (failed) { try { localStorage.removeItem(`sb-${new URL(SUPABASE_URL).hostname.split(".")[0]}-auth-token`); } catch (_) {} }
@@ -1556,11 +1557,12 @@
     async function loadDoctorsData(){
       if(!supabaseClient||!currentProfile)return;
       const role=currentProfile.role;
-      ["doctorDirectoryTable","doctorPendingTable","doctorAssignmentsTable"].forEach(id=>byId(id).innerHTML='<div class="skel" role="status"><span class="sr-only">Loading…</span><i></i><i></i><i></i></div>');
+      const dCached=!doctorData||!doctorData.doctors?swrGet("doctors"):null;
+      if(!dCached)["doctorDirectoryTable","doctorPendingTable","doctorAssignmentsTable"].forEach(id=>byId(id).innerHTML='<div class="skel" role="status"><span class="sr-only">Loading…</span><i></i><i></i><i></i></div>');
       try{
         // All catalogue and membership lists are paged to completion, not just assignment history.
         const safeRows=fn=>fetchAllStage8Rows(fn).catch(()=>[]);
-        const [doctors,locations,classifications,doctorLocations,profiles,assignmentRows,supLocRows,supervisorRows,mtaRows,teamRows,editReqRows]=await Promise.all([
+        const doctorJobs=()=>[
           fetchAllStage8Rows(()=>supabaseClient.from("doctors").select("id,full_name,specialty,classification_id,notes,status,created_by,approved_by,created_at").order("full_name").order("id")),
           fetchAllStage8Rows(()=>supabaseClient.from("locations").select("id,name,address,is_active").order("name").order("id")),
           fetchAllStage8Rows(()=>supabaseClient.from("doctor_classifications").select("id,name,is_active").order("name").order("id")),
@@ -1572,7 +1574,8 @@
           safeRows(()=>supabaseClient.from("member_team_assignments").select("member_id,team_id,supervisor_id").eq("is_current",true).order("member_id")),
           safeRows(()=>supabaseClient.from("teams").select("id,name").order("name").order("id")),
           role==="member"?Promise.resolve([]):safeRows(()=>supabaseClient.from("doctor_edit_requests").select("id,doctor_id,requested_by,full_name,specialty,classification_id,notes,location_ids,created_at").eq("status","pending").order("created_at").order("id"))
-        ]);
+        ];
+        const applyDoctors=([doctors,locations,classifications,doctorLocations,profiles,assignmentRows,supLocRows,supervisorRows,mtaRows,teamRows,editReqRows])=>{
         let members=profiles||[];
         // The profiles SELECT policy already scopes supervisors to their personally assigned members and every team they actively supervise.
         // Keep that complete RLS-approved set so multi-team supervisors can assign doctors across all supervised teams.
@@ -1582,7 +1585,9 @@
         const allowedMemberIds=new Set(members.map(m=>m.id));
         const visibleAssignments=assignmentRows.filter(a=>allowedMemberIds.has(a.member_id));
         doctorData={doctors,locations,classifications,doctorLocations,assignments:visibleAssignments,members,supLocs:supLocRows||[],supervisors:supervisorRows||[],mta:mtaRows||[],teams:teamRows||[],editRequests:editReqRows||[]};
-        renderDoctorsData();
+        renderDoctorsData();};
+        if(dCached){try{applyDoctors(dCached);}catch(_){}}
+        const fresh=await Promise.all(doctorJobs());swrSet("doctors",fresh);applyDoctors(fresh);
         return true;
       }catch(err){
         showDoctorMessage(`Could not load doctor data: ${err.message}`,"error");
@@ -3944,13 +3949,28 @@
     mountPeriod("visits",true,"cycle",()=>{svUI.page=0;loadSupervisorReports(false);});
     mountPeriod("history",false,"today",()=>loadAccountHistory().catch(showHistoryError));
     mountPeriod("sc",true,"cycle",()=>loadScorecard());mountPeriod("rp",true,"cycle",()=>loadPunctuality());
+    // ---- Speed: remember recent data on this device and show it at once, then refresh quietly ----
+    const SWR_V="1";
+    function swrKey(k){return `zy.swr.${SWR_V}.${(currentProfile&&currentProfile.id)||"x"}.${k}`;}
+    function swrGet(k,maxAgeMs){try{const v=JSON.parse(localStorage.getItem(swrKey(k))||"null");if(v&&Date.now()-v.t<(maxAgeMs||7*864e5))return v.d;}catch(_){}return null;}
+    function swrSet(k,d){const val=JSON.stringify({t:Date.now(),d});try{localStorage.setItem(swrKey(k),val);}catch(_){try{swrClear();localStorage.setItem(swrKey(k),val);}catch(__){}}}
+    function swrClear(){try{Object.keys(localStorage).filter(x=>x.startsWith("zy.swr.")||x.startsWith("zy.cyc.")).forEach(x=>localStorage.removeItem(x));}catch(_){}try{Object.keys(sessionStorage).filter(x=>x.startsWith("zy.cyc.")).forEach(x=>sessionStorage.removeItem(x));}catch(_){}}
+    const cycleMem=new Map();
+    async function teamCycleCached(teamId){
+      const key=`zy.cyc.${teamId}.${todayISO()}`;if(cycleMem.has(key))return cycleMem.get(key);
+      try{const v=JSON.parse(sessionStorage.getItem(key)||"null");if(v&&v.start){cycleMem.set(key,v);return v;}}catch(_){}
+      const c=await supabaseClient.rpc("team_cycle",{p_team_id:teamId});if(c.error)throw c.error;
+      if(c.data&&c.data.start){cycleMem.set(key,c.data);try{sessionStorage.setItem(key,JSON.stringify(c.data));}catch(_){}}
+      return c.data;
+    }
+    const periodMem=new Map();
     // Resolve any period (weeks follow the team's meeting-to-meeting week) and show its working days.
     const periodInfo={};
     function calendarWeek(t){const d=new Date(t+"T00:00:00Z"),back=(d.getUTCDay()+1)%7;const f=shiftISO(t,-back);return {from:f,to:shiftISO(f,6)};}
     async function resolvePeriod(id,teamId){
       const mode=byId(id+"PMode").value;
       if(mode==="cycle"||mode==="last_cycle"){let r=null;
-        if(teamId){const c=await supabaseClient.rpc("team_cycle",{p_team_id:teamId});if(!c.error&&c.data&&c.data.start)r={from:c.data.start,to:c.data.end};}
+        if(teamId){try{const c=await teamCycleCached(teamId);if(c&&c.start)r={from:c.start,to:c.end};}catch(_){}}
         if(!r)r=calendarWeek(todayISO());
         if(mode==="last_cycle")r={from:shiftISO(r.from,-7),to:shiftISO(r.to,-7)};
         return {mode,...r};}
@@ -3963,7 +3983,7 @@
     }
     async function showPeriodInfo(id,from,to){
       const box=byId(id+"Period")?.querySelector("[data-wd]");periodInfo[id]={from,to};
-      try{const r=await supabaseClient.rpc("period_info",{p_from:from,p_to:to});if(r.error||!r.data)throw r.error||new Error("no data");const d=r.data;periodInfo[id]=d;
+      try{const pk=from+"|"+to+"|"+todayISO();let d=periodMem.get(pk);if(!d){const r=await supabaseClient.rpc("period_info",{p_from:from,p_to:to});if(r.error||!r.data)throw r.error||new Error("no data");d=r.data;periodMem.set(pk,d);}periodInfo[id]=d;
         if(box){const sofar=d.today>=from&&d.today<=to&&Number(d.so_far)<Number(d.working_days);
           box.innerHTML=`<bdi dir="ltr">${escapeHtml(fmtShortDate(from))} – ${escapeHtml(fmtShortDate(to))}</bdi> · ${sofar?`<b>${Number(d.so_far)}</b> <span>of</span> <b>${Number(d.working_days)}</b> <span>working days so far</span>`:`<b>${Number(d.working_days)}</b> <span>working days</span>`}`;}
         return d;}catch(_){if(box)box.innerHTML=`<bdi dir="ltr">${escapeHtml(from)} → ${escapeHtml(to)}</bdi>`;return null;}
@@ -4089,9 +4109,9 @@
           pick.classList.remove("hidden");
         }else pick.classList.add("hidden");
         await loadScopeLists();
-        if(!tt.supByTeam){tt.supByTeam={};try{const r=await supabaseClient.from("supervisor_team_assignments").select("team_id,supervisor_id").eq("is_active",true);(r.data||[]).forEach(x=>{const n=((scopeData.supervisors||[]).find(p=>p.id===x.supervisor_id)||{}).full_name;if(n)tt.supByTeam[x.team_id]=tt.supByTeam[x.team_id]?tt.supByTeam[x.team_id]+", "+n:n;});}catch(_){}
-          if(currentProfile.role==="supervisor")(scopeData.teams||[]).forEach(t=>{if(!tt.supByTeam[t.id])tt.supByTeam[t.id]=byId("userName").textContent||"";});}
-        const {data,error}=await supabaseClient.rpc("team_today_status",{p_team_id:admin&&pick.value?pick.value:null});if(error)throw error;renderTeamToday(data);
+        const supJob=(async()=>{if(!tt.supByTeam){tt.supByTeam={};try{const r=await supabaseClient.from("supervisor_team_assignments").select("team_id,supervisor_id").eq("is_active",true);(r.data||[]).forEach(x=>{const n=((scopeData.supervisors||[]).find(p=>p.id===x.supervisor_id)||{}).full_name;if(n)tt.supByTeam[x.team_id]=tt.supByTeam[x.team_id]?tt.supByTeam[x.team_id]+", "+n:n;});}catch(_){}
+          if(currentProfile.role==="supervisor")(scopeData.teams||[]).forEach(t=>{if(!tt.supByTeam[t.id])tt.supByTeam[t.id]=byId("userName").textContent||"";});}})();
+        const [{data,error}]=await Promise.all([supabaseClient.rpc("team_today_status",{p_team_id:admin&&pick.value?pick.value:null}),supJob]);if(error)throw error;renderTeamToday(data);
       }
       catch(err){byId("teamTodaySummary").textContent="Could not load today's team.";byId("teamTodayList").innerHTML="";byId("teamTodayChips").innerHTML="";console.warn("team_today_status failed:",err);}
     }
@@ -4879,8 +4899,15 @@
     const listAgeDays=iso=>Math.floor((Date.now()-new Date(iso).getTime())/864e5);
     const arNorm=s=>String(s||"").toLowerCase().normalize("NFKC").replace(/[ً-ٰٟـ]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/(\d)([a-z؀-ۿ])/g,"$1 $2").replace(/([a-z؀-ۿ])(\d)/g,"$1 $2").replace(/[^a-z0-9؀-ۿ]+/g," ").trim();
     const aliasKey=line=>arNorm(line).replace(/لا/g,"ال").split(" ").filter(t=>t&&!/^\d+$/.test(t)).join(" ");
+    function tpApply(prods,dists,avail,offers,ops){
+      tp.rows=prods||[];tp.dists=dists||[];tp.offers=offers||[];tp.offerProducts=ops||[];
+      tp.avail=new Map();(avail||[]).forEach(a=>{if(!tp.avail.has(a.distributor_id))tp.avail.set(a.distributor_id,new Set());tp.avail.get(a.distributor_id).add(a.product_id);});
+      fillTpFilter();renderTalkingPoints();
+      if(currentProfile.role==="platform_admin"){renderDistributors();renderOffers();}
+    }
     async function loadTalkingPoints(force){
       if(tp.rows&&!force){renderTalkingPoints();return;}
+      if(!tp.rows){const c=swrGet("tp");if(c){try{tpApply(...c);}catch(_){}}}
       const rows=fn=>fetchAllStage8Rows(fn);
       const [prods,dists,avail,offers,ops]=await Promise.all([
         rows(()=>supabaseClient.from("sample_products").select(TP_COLS).eq("is_active",true).order("name").order("id")),
@@ -4888,10 +4915,7 @@
         rows(()=>supabaseClient.from("distributor_availability").select("distributor_id,product_id").order("distributor_id").order("product_id")),
         rows(()=>supabaseClient.from("exceptional_offers").select("id,offer_text,notes,starts_on,ends_on,created_at").order("starts_on",{ascending:false}).order("id")),
         rows(()=>supabaseClient.from("exceptional_offer_products").select("offer_id,product_id").order("offer_id").order("product_id"))]);
-      tp.rows=prods||[];tp.dists=dists||[];tp.offers=offers||[];tp.offerProducts=ops||[];
-      tp.avail=new Map();(avail||[]).forEach(a=>{if(!tp.avail.has(a.distributor_id))tp.avail.set(a.distributor_id,new Set());tp.avail.get(a.distributor_id).add(a.product_id);});
-      fillTpFilter();renderTalkingPoints();
-      if(currentProfile.role==="platform_admin"){renderDistributors();renderOffers();}
+      swrSet("tp",[prods,dists,avail,offers,ops]);tpApply(prods,dists,avail,offers,ops);
     }
     function activeOffers(pid){const t=todayISO(),ids=new Set(tp.offerProducts.filter(x=>x.product_id===pid).map(x=>x.offer_id));return tp.offers.filter(o=>ids.has(o.id)&&o.starts_on<=t&&o.ends_on>=t);}
     function availOf(d,pid){return !d.list_uploaded_at?"unk":(tp.avail.get(d.id)?.has(pid)?"yes":"no");}
@@ -5347,18 +5371,21 @@
       let teams;
       if(isMember){const r=await supabaseClient.from("member_team_assignments").select("team_id").eq("member_id",currentProfile.id).eq("is_current",true).maybeSingle();if(r.error)throw r.error;teams=r.data?[{id:r.data.team_id,name:""}]:[];}
       else{const sd=await loadScopeLists();teams=team?sd.teams.filter(t=>t.id===team):sd.teams;if(member){const t=sd.mta.find(r=>r.member_id===member)?.team_id;teams=sd.teams.filter(x=>x.id===t);}}
-      const out=await Promise.all(teams.map(async t=>{const c=await supabaseClient.rpc("team_cycle",{p_team_id:t.id});if(c.error)throw c.error;const sh=mode==="last_cycle"?-7:0;return {label:t.name,from:shiftISO(c.data.start,sh),to:shiftISO(c.data.end,sh),member,team:member?null:t.id};}));
+      const out=await Promise.all(teams.map(async t=>{const c=await teamCycleCached(t.id);const sh=mode==="last_cycle"?-7:0;return {label:t.name,from:shiftISO(c.start,sh),to:shiftISO(c.end,sh),member,team:member?null:t.id};}));
       if(out[0])showPeriodInfo("coverage",out[0].from,out[0].to);return out;
     }
     async function loadCoverage(){
       if(!supabaseClient||!currentProfile)return;
       byId("wkSummarySection").classList.toggle("hidden",currentProfile.role==="member");if(currentProfile.role!=="member")wkDefaults();
-      const box=byId("cvResults");box.innerHTML='<div class="skel" role="status"><span class="sr-only">Loading…</span><i></i><i></i><i></i></div>';
+      let cvShownCache=false;const box=byId("cvResults");if(!box.querySelector("table"))box.innerHTML='<div class="skel" role="status"><span class="sr-only">Loading…</span><i></i><i></i><i></i></div>';
       try{
         const targets=await coverageTargets();
         if(!targets.length){coverageData=[];box.innerHTML='<div class="admin-empty">You are not assigned to a team yet.</div>';return;}
-        coverageData=await Promise.all(targets.map(async t=>{const r=await supabaseClient.rpc("coverage_list",{p_from:t.from,p_to:t.to,p_member_id:t.member,p_team_id:t.team});if(r.error)throw r.error;return {t,d:r.data};}));
-      }catch(err){coverageData=[];box.innerHTML=`<div class="admin-empty">${escapeHtml(err.message)}</div>`;return;}
+        const ck="cov:"+JSON.stringify(targets.map(t=>[t.from,t.to,t.member,t.team]));const cc=swrGet(ck,864e5);
+        if(cc){cvShownCache=true;coverageData=cc;Object.keys(cvPages).forEach(k=>delete cvPages[k]);fillCoverageFilters();renderCoverage();}
+        const fresh=await Promise.all(targets.map(async t=>{const r=await supabaseClient.rpc("coverage_list",{p_from:t.from,p_to:t.to,p_member_id:t.member,p_team_id:t.team});if(r.error)throw r.error;return {t,d:r.data};}));
+        coverageData=fresh;swrSet(ck,fresh);if(cc){fillCoverageFilters();renderCoverage();return;}
+      }catch(err){if(cvShownCache&&box.querySelector("table"))return;coverageData=[];box.innerHTML=`<div class="admin-empty">${escapeHtml(err.message)}</div>`;return;}
       Object.keys(cvPages).forEach(k=>delete cvPages[k]);fillCoverageFilters();renderCoverage();
     }
     function fillCoverageFilters(){
