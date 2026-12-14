@@ -602,6 +602,7 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('lists: review shows found products and lines not matched',dlg.textContent.includes('Argifull Syr')&&dlg.textContent.includes('mystery line'));
  const umi=dlg.querySelector('[data-umi="0"]');umi.value='Prod Y';umi.dispatchEvent(new window.Event('change',{bubbles:true}));await wait(5);
  dlg.querySelector('[data-ok]').click();const saved=await rv;
+ ok('lists: single upload has the notify box, ticked by default, and sends it',!!dlg.querySelector('[data-notify]')&&listArgs&&listArgs.p_notify===true);
  ok('lists: save sends ticked products, matched line and remembers it',listArgs&&listArgs.p_distributor_id==='d2'&&listArgs.p_product_ids.slice().sort().join()==='p2,p3'&&listArgs.p_aliases.some(a=>a.product_id==='p2'&&a.alias==='mystery line')&&listArgs.p_unmatched.length===0&&saved===2);
  // admin edits product info
  tp.specs=['أطفال','نسائية'];fillTpFilter();byId('tpFilter').value='missing';renderTalkingPoints();
@@ -1013,6 +1014,20 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  currentProfile={id:'u8',role:'member',status:'active'};ok('speed: another user never sees that copy',swrGet('demo')===null);
  currentProfile={id:'u9',role:'member',status:'active'};swrClear();ok('speed: sign-out clears saved copies',swrGet('demo')===null&&!Object.keys(sessionStorage).some(k=>k.startsWith('zy.cyc.')));
  currentProfile=cp;}
+ // distributor lists: notify can be turned off; offer changes shown and translated
+ {const realRpc3=supabaseClient.rpc;currentProfile={id:'a1',role:'platform_admin',status:'active'};tp.aliases=[];
+ let la=null;supabaseClient.rpc=async(n,a)=>{if(n==='admin_set_distributor_list'){la=a;return {data:1,error:null};}return realRpc3.call(supabaseClient,n,a);};
+ const pr=reviewDistributorList(tp.dists[0]||{id:'dz',name:'Dist Z'},{lines:['Argifull Syr'],source:'excel'});await wait(10);
+ const dz=document.querySelector('dialog');dz.querySelector('[data-notify]').checked=false;dz.querySelector('[data-ok]').click();await pr;
+ ok('lists: unticking notify sends p_notify false',la&&la.p_notify===false);
+ supabaseClient.rpc=realRpc3;
+ ok('lists: Arabic for a notification with offer changes',trAr('Offer changed (2): A، B · Available now (1): C · Not available now (1): D')==='تغيّر العرض (2): A، B · أصبح متوفراً (1): C · لم يعد متوفراً (1): D'&&trAr('Offer changed (1): A')==='تغيّر العرض (1): A'&&trAr('Offer changed (1): A · Not available now (2): B')==='تغيّر العرض (1): A · لم يعد متوفراً (2): B'&&trAr('Available now (1): C')==='أصبح متوفراً (1): C');}
+ {const snapR=tp.rows,snapD=tp.dists,snapA=tp.avail;currentProfile={id:'a1',role:'platform_admin',status:'active'};
+ tp.rows=[{id:'z1',name:'Zeta Syrup',target_specialties:[]},{id:'z2',name:'Omega Drops',target_specialties:[]}];
+ tp.dists=[{id:'dd1',name:'Dist One',list_uploaded_at:'2026-12-14',list_changes:{at:'2026-12-14',first:false,gained:[],lost:[],offers:['z1']}}];tp.avail=new Map([['dd1',new Set(['z1'])]]);
+ tp.offers=[];tp.offerProducts=[];tp.page=0;fillTpFilter();byId('tpSearch').value='';byId('tpFilter').value='d:dd1';renderTalkingPoints();
+ ok('products page: latest list shows offer changes',byId('tpNote').textContent.includes('Offer changed')&&byId('tpNote').textContent.includes('Zeta Syrup'));
+ byId('tpFilter').value='';tp.rows=snapR;tp.dists=snapD;tp.avail=snapA;renderTalkingPoints();}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;

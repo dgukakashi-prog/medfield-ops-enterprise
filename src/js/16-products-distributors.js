@@ -80,8 +80,8 @@
       const qRank=p=>{if(!q)return 0;let best=3;[p.name,p.name_ar].filter(Boolean).forEach(n=>{const t=arNorm(n);if(t.startsWith(q))best=0;else if(best>1&&t.split(/[\s\-\/(]+/).some(w=>w.startsWith(q)))best=1;else if(best>2&&t.includes(q))best=2;});return best;};
       list.sort((a,b)=>qRank(a)-qRank(b)||availCount(b)-availCount(a)||String(a.name||"").localeCompare(String(b.name||""),"en",{sensitivity:"base",numeric:true}));
       const notes=tp.dists.map(d=>!d.list_uploaded_at?`<div><span>No list yet from</span> <bdi>${escapeHtml(d.name)}</bdi> <span>— availability shows as Unknown.</span></div>`:listAgeDays(d.list_uploaded_at)>LIST_STALE_DAYS?`<div><bdi>${escapeHtml(d.name)}</bdi> <span>list is old</span> (<bdi dir="ltr">${escapeHtml(String(d.list_uploaded_at).slice(0,10))}</bdi>) <span>— availability may be out of date.</span></div>`:"").filter(Boolean);
-      if(f.startsWith("d:")){const d=tp.dists.find(x=>x.id===f.slice(2)),ch=d&&d.list_changes;if(ch&&!ch.first&&((ch.gained||[]).length||(ch.lost||[]).length)){const nm=ids=>(ids||[]).map(id=>(rows.find(p=>p.id===id)||{}).name).filter(Boolean).sort((a,b)=>a.localeCompare(b));const g=nm(ch.gained),l=nm(ch.lost),e=escapeHtml;
-        notes.unshift(`<div class="dist-changes"><strong><span>Changes in the latest list</span> (<bdi dir="ltr">${e(String(ch.at||"").slice(0,10))}</bdi>)</strong>${g.length?`<div><span class="status-tag active">Available now</span> <bdi>${e(g.join("، "))}</bdi></div>`:""}${l.length?`<div><span class="status-tag suspended">Not available now</span> <bdi>${e(l.join("، "))}</bdi></div>`:""}</div>`);}}
+      if(f.startsWith("d:")){const d=tp.dists.find(x=>x.id===f.slice(2)),ch=d&&d.list_changes;if(ch&&!ch.first&&((ch.gained||[]).length||(ch.lost||[]).length||(ch.offers||[]).length)){const nm=ids=>(ids||[]).map(id=>(rows.find(p=>p.id===id)||{}).name).filter(Boolean).sort((a,b)=>a.localeCompare(b));const g=nm(ch.gained),l=nm(ch.lost),o=nm(ch.offers),e=escapeHtml;
+        notes.unshift(`<div class="dist-changes"><strong><span>Changes in the latest list</span> (<bdi dir="ltr">${e(String(ch.at||"").slice(0,10))}</bdi>)</strong>${o.length?`<div><span class="status-tag pending">Offer changed</span> <bdi>${e(o.join("، "))}</bdi></div>`:""}${g.length?`<div><span class="status-tag active">Available now</span> <bdi>${e(g.join("، "))}</bdi></div>`:""}${l.length?`<div><span class="status-tag suspended">Not available now</span> <bdi>${e(l.join("، "))}</bdi></div>`:""}</div>`);}}
       byId("tpNote").innerHTML=notes.length?`<div class="admin-note">${notes.join("")}</div>`:"";byId("tpNote").classList.toggle("hidden",!notes.length);
       const pages=Math.max(1,Math.ceil(list.length/PG_SIZE));if(tp.page>=pages)tp.page=pages-1;
       const shown=list.slice(tp.page*PG_SIZE,(tp.page+1)*PG_SIZE);
@@ -274,6 +274,7 @@
         <div class="pick-list" data-items style="max-height:34vh"></div>
         <div style="display:flex;gap:6px;flex-wrap:wrap"><input data-addp list="dlProdList" dir="auto" placeholder="Add a product by name" style="flex:1 1 200px"><button type="button" class="action-btn secondary" data-addp-btn>Add</button></div>
         <div data-umwrap><strong>Lines not matched</strong> <span class="fine">Match a line to a product and the app will remember it next time.</span><div class="pick-list" data-um style="max-height:26vh"></div></div>
+        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-notify checked> <span>Notify members and supervisors about what changed</span></label>
         <p class="hidden" data-err style="margin:0;color:var(--badfg)"></p>
         <div class="admin-actions"><button type="button" class="action-btn" data-ok>Save list</button> <button type="button" class="action-btn secondary" data-cancel>Cancel</button></div></div>`,
         (dlg,fin)=>{dlg.style.maxWidth="760px";dlg.style.width="95%";const $=q=>dlg.querySelector(q);
@@ -300,7 +301,7 @@
               const chosen=items.filter(x=>x.checked),lines={};chosen.forEach(x=>{if(x.line)lines[x.id]=x.line;});
               const aliases=items.filter(x=>(x.checked||x.na)&&x.alias).map(x=>({alias:aliasKey(x.alias||x.line),product_id:x.id})).filter(a=>a.alias);
               items.forEach(x=>{if((x.checked||x.na)&&x.line&&found.get(x.id)&&!found.get(x.id).sure){const k=aliasKey(x.line);if(k&&!aliases.some(a=>a.alias===k))aliases.push({alias:k,product_id:x.id});}});
-              const r=await supabaseClient.rpc("admin_set_distributor_list",{p_distributor_id:d.id,p_product_ids:chosen.map(x=>x.id),p_lines:lines,p_aliases:aliases,p_unmatched:um.filter(u=>!u.pid&&u.likely).map(u=>u.line),p_file_name:src.file?src.file.name:null,p_file_path:path,p_source:src.source||"manual"});
+              const r=await supabaseClient.rpc("admin_set_distributor_list",{p_distributor_id:d.id,p_product_ids:chosen.map(x=>x.id),p_lines:lines,p_aliases:aliases,p_unmatched:um.filter(u=>!u.pid&&u.likely).map(u=>u.line),p_file_name:src.file?src.file.name:null,p_file_path:path,p_source:src.source||"manual",p_notify:$("[data-notify]").checked});
               if(r.error)throw r.error;fin(chosen.length);
             }catch(err){$("[data-err]").textContent=err.message;$("[data-err]").classList.remove("hidden");setButtonBusy(b,false);}});
           draw();});
