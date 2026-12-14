@@ -1,7 +1,7 @@
 // Dark theme: palette completeness, contrast, toggle behaviour and persistence.
 const {JSDOM,VirtualConsole}=require("jsdom");const fs=require("fs");
 const lines=[];const nok=(n,c)=>lines.push((c?"PASS ":"FAIL ")+n);
-const html0=fs.readFileSync("index.html","utf8");
+const html0=fs.readFileSync(process.env.ZYARA_HTML||"build/index.full.html","utf8");
 const css=html0.slice(html0.indexOf("<style>"),html0.indexOf("</style>"));
 const rootBlock=css.match(/:root\{([^}]*)\}/)[1],darkBlock=css.match(/html\[data-theme=dark\]\{([^}]*)\}/)[1];
 const vars=b=>Object.fromEntries([...b.matchAll(/--([\w-]+):([^;}]+)/g)].map(m=>[m[1],m[2].trim()]));

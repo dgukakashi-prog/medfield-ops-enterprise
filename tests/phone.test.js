@@ -3,7 +3,7 @@ const {JSDOM,VirtualConsole}=require("jsdom");const fs=require("fs");
 const lines=[];const nok=(n,c)=>lines.push((c?"PASS ":"FAIL ")+n);
 // ---- static files ----
 const pngSize=f=>{const b=fs.readFileSync(f);return b.slice(1,4).toString()==="PNG"?[b.readUInt32BE(16),b.readUInt32BE(20)]:null;};
-const man=JSON.parse(fs.readFileSync("manifest.webmanifest","utf8")),sw=fs.readFileSync("sw.js","utf8"),html0=fs.readFileSync("index.html","utf8");
+const man=JSON.parse(fs.readFileSync("manifest.webmanifest","utf8")),sw=fs.readFileSync("sw.js","utf8"),html0=fs.readFileSync(process.env.ZYARA_HTML||"build/index.full.html","utf8");
 nok("icons: 192, 512, maskable 512 and apple-touch 180 are real PNGs of the right size",JSON.stringify([pngSize("icon-192.png"),pngSize("icon-512.png"),pngSize("icon-maskable-512.png"),pngSize("apple-touch-icon.png")])===JSON.stringify([[192,192],[512,512],[512,512],[180,180]]));
 nok("manifest lists the PNG icons, including a maskable one",["icon-192.png","icon-512.png"].every(f=>man.icons.some(i=>i.src===f&&i.type==="image/png"&&i.purpose==="any"))&&man.icons.some(i=>i.src==="icon-maskable-512.png"&&i.purpose==="maskable"));
 nok("manifest keeps its name, standalone display and start page",man.name==="Zyara — Medical promotion field management"&&man.short_name==="Zyara"&&man.display==="standalone"&&man.start_url==="./");

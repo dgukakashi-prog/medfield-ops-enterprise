@@ -1,7 +1,17 @@
 {
   "name": "medfield-ops",
   "private": true,
-  "description": "Medfield Ops Enterprise - static app tests",
-  "scripts": { "test": "node tests/run-all.js" },
-  "devDependencies": { "@e965/xlsx": "0.20.3", "jsdom": "^31.0.0" }
+  "description": "Zyara (Medfield Ops Enterprise) - static app, built with Vite",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node tests/run-all.js",
+    "assemble": "node tools/assemble.js"
+  },
+  "devDependencies": {
+    "@e965/xlsx": "0.20.3",
+    "jsdom": "^31.0.0",
+    "vite": "^8.4.3"
+  }
 }

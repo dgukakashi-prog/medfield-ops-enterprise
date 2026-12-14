@@ -1,6 +1,6 @@
 // Sub-navigation: long pages show one section at a time.
 const {JSDOM,VirtualConsole}=require("jsdom");const fs=require("fs");
-const html0=fs.readFileSync("index.html","utf8");
+const html0=fs.readFileSync(process.env.ZYARA_HTML||"build/index.full.html","utf8");
 const html=html0.replace(/<script[^>]*src=[^>]*><\/script>/g,"").replace(/<script>[\s\S]*<\/script>/,"");
 const app=fs.readFileSync("app.js","utf8");
 const dom=new JSDOM(html,{runScripts:"outside-only",url:"https://x.test/",pretendToBeVisual:true,virtualConsole:new VirtualConsole()});const w=dom.window;

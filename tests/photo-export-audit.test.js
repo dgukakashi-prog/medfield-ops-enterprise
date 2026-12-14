@@ -1,5 +1,5 @@
 const {JSDOM}=require("jsdom");const fs=require("fs");const nodeCrypto=require("crypto");
-const html=fs.readFileSync("index.html","utf8").replace(/<script[^>]*src=[^>]*><\/script>/g,"").replace(/<script>[\s\S]*<\/script>/,"");
+const html=fs.readFileSync(process.env.ZYARA_HTML||"build/index.full.html","utf8").replace(/<script[^>]*src=[^>]*><\/script>/g,"").replace(/<script>[\s\S]*<\/script>/,"");
 const app=fs.readFileSync("app.js","utf8");const xl=fs.readFileSync(["node_modules/@e965/xlsx/dist/xlsx.full.min.js","xl/package/dist/xlsx.full.min.js"].find(f=>fs.existsSync(f)),"utf8");
 const w=new JSDOM(html,{runScripts:"outside-only",url:"https://x.test/",pretendToBeVisual:true}).window;
 w.eval(xl);
