@@ -958,12 +958,13 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('attention: member with nothing pending sees the submitted report only',byId('attnStrip').querySelectorAll('.attn-item').length===1&&byId('attnStrip').querySelector('.attn-item.ok'));
  supabaseClient.rpc=rr;currentProfile=cp;
  setAcct(true);ok('account menu opens with profile, language, theme and sign out',!byId('acctMenu').classList.contains('hidden')&&byId('acctMenu').querySelectorAll('[data-acct]').length===4);setAcct(false);}
- // filters fold behind a button on phones
- {const bar=byId('tpFilter').parentElement;
- ok('filters: product filters get a Filters button',!!bar._fbBtn&&bar.classList.contains('fb-collapsible')&&byId('tpSearch').classList.contains('fb-hide')===false);
- byId('tpFilter').innerHTML='<option value="">All</option><option value="z">Z</option>';byId('tpFilter').value='z';fbUpdate(bar);
- ok('filters: button shows how many filters are on',bar._fbBtn.querySelector('b').textContent==='1');
- byId('tpFilter').value='';fbUpdate(bar);ok('filters: count clears',bar._fbBtn.querySelector('b').textContent==='');}
+ // filter bars: one row, "More filters", chips
+ {const bar=byId('tpBar');
+ ok('filter bar: search and Show stay on the bar, group and form go under More filters',!!bar&&bar.querySelector('.fbar-row').contains(byId('tpSearch'))&&bar.querySelector('.fbar-row').contains(byId('tpFilter'))&&byId('tpBarPanel').contains(byId('tpCat'))&&byId('tpBarPanel').contains(byId('tpForm')));
+ byId('tpCat').innerHTML='<option value="">All groups</option><option value="drops">Drops</option>';byId('tpCat').value='drops';refreshFilterBars();
+ ok('filter bar: active extra filter shows as a chip and a count',bar.querySelector('.fb-n').textContent==='1'&&bar.querySelector('.fb-chip').textContent.includes('Drops'));
+ bar.querySelector('.fb-chip').click();await wait(10);ok('filter bar: tapping the chip clears that filter',byId('tpCat').value===''&&bar.querySelector('.fb-n').textContent==='');
+ ok('filter bar: coverage, reports, scorecard and reporting have bars',['cvBar','svBar','scBar','rpBar'].every(id=>byId(id))&&byId('cvBarPanel').contains(byId('cvClass'))&&byId('cvBar').contains(byId('cvSearch')));}
  // periods, remembered team, reporting breakdown, coverage filters
  {ok('period: last week and month comparisons',previousPeriod({mode:'cycle',from:'2026-12-13',to:'2026-12-19'}).from==='2026-12-06'&&previousPeriod({mode:'this_month',from:'2026-12-01',to:'2026-12-31'}).from==='2026-11-01'&&previousPeriod({mode:'range',from:'2026-12-10',to:'2026-12-12'}).to==='2026-12-09');
  ok('period: calendar week starts on Saturday',calendarWeek('2026-12-14').from==='2026-12-12'&&calendarWeek('2026-12-12').from==='2026-12-12');
