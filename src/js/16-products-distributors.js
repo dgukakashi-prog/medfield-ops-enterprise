@@ -40,7 +40,7 @@
       const open=!!(o.open||tp.open?.has(p.id));
       const money=v=>v!=null?e(fmtMoney(v)):"—";
       const sub=[(tpPackOf(p)||tpFormOf(p))?`<bdi>${e(tpPackOf(p)||tpFormOf(p))}</bdi>`:"",(p.net_price!=null||p.public_price!=null)?`<bdi dir="ltr">${money(p.net_price)} / ${money(p.public_price)}</bdi>`:"",p.normal_offer?`<bdi>${e(p.normal_offer)}</bdi>`:""].filter(Boolean).join(" · ");
-      const dots=tp.dists.length?tp.dists.map(d=>{const a=availOf(d,p.id);return `<span class="avail-dot ${a}" title="${e(d.name)}: ${a==="yes"?"Available":a==="no"?"Not available":"Unknown"}" aria-label="${e(d.name)}: ${a==="yes"?"Available":a==="no"?"Not available":"Unknown"}"></span>`;}).join(""):"";
+      const dots=tp.dists.length?tp.dists.map(d=>{const a=availOf(d,p.id);return `<span class="avail-dot ${a}" title="${e(d.name)}: ${a==="yes"?"Available":a==="no"?"Not available":"Unknown"}" aria-label="${e(d.name)}: ${a==="yes"?"Available":a==="no"?"Not available":"Unknown"}">${e(distInitial(d))}</span>`;}).join(""):"";
       const avail=tp.dists.length?`<div class="tp-avail">${tp.dists.map(d=>{const a=availOf(d,p.id);return `<span class="avail ${a}" title="${e(d.list_uploaded_at?String(d.list_uploaded_at).slice(0,10):"")}"><bdi>${e(d.name)}</bdi> <span>${a==="yes"?"Available":a==="no"?"Not available":"Unknown"}</span></span>`;}).join("")}</div>`:`<div class="tp-avail"><span class="avail unk"><span>Availability</span>: <span>Unknown</span></span></div>`;
       const block=(label,text)=>text?`<div class="tp-block"><div class="tp-label">${label}</div><div class="tp-text tp-plain">${e(text)}</div></div>`:"";
       return `<article class="tp-card${hasInfo(p)?"":" empty"}${o.focus?" focus":""}${open?" open":""}" data-tp-id="${e(p.id)}">
@@ -339,6 +339,10 @@
 
 
     // Upload all distributor lists from one Excel file: one sheet per distributor, named after it.
+    // Letter shown in a distributor's availability circle: its first letter, or the first two when another distributor shares it.
+    function distInitial(d){const first=n=>[...String(n||"").trim()][0]||"?",two=n=>[...String(n||"").trim()].slice(0,2).join("")||"?";
+      const f=first(d.name).toUpperCase(),clash=(tp.dists||[]).some(x=>x!==d&&first(x.name).toUpperCase()===f);
+      if(!clash)return f;const t=two(d.name);return t.charAt(0).toUpperCase()+t.slice(1).toLowerCase();}
     function distSheetMatch(sheet){
       const k=arNorm(sheet).replace(/\b\d+\b/g," ").replace(/\s+/g," ").trim(),kw=k.split(" ").filter(w=>w.length>=3);
       if(!k)return null;

@@ -1028,6 +1028,9 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  tp.offers=[];tp.offerProducts=[];tp.page=0;fillTpFilter();byId('tpSearch').value='';byId('tpFilter').value='d:dd1';renderTalkingPoints();
  ok('products page: latest list shows offer changes',byId('tpNote').textContent.includes('Offer changed')&&byId('tpNote').textContent.includes('Zeta Syrup'));
  byId('tpFilter').value='';tp.rows=snapR;tp.dists=snapD;tp.avail=snapA;renderTalkingPoints();}
+ {const snapD=tp.dists;tp.dists=[{id:'x1',name:'Hiba'},{id:'x2',name:'Samman'},{id:'x3',name:'Sham'},{id:'x4',name:'داما'}];
+ ok('products page: distributor circles show a letter, two letters when names share one',distInitial(tp.dists[0])==='H'&&distInitial(tp.dists[1])==='Sa'&&distInitial(tp.dists[2])==='Sh'&&distInitial(tp.dists[3])==='د');
+ tp.dists=snapD;}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
