@@ -1,0 +1,209 @@
+    // Add your Supabase Project URL and Publishable (anon) key below.
+    const SUPABASE_URL = "https://kvetzehfntwznqisasiw.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_Jhras31Slm_cKXi4qFDWAw_aLJ6lzFz";
+    const INACTIVITY_LIMIT_MS = 30 * 60 * 1000;
+
+    const loginPage = document.getElementById("loginPage");
+    const appPage = document.getElementById("appPage");
+    const loginForm = document.getElementById("loginForm");
+    const loginError = document.getElementById("loginError");
+    const loginButton = document.getElementById("loginButton");
+    let supabaseClient = null;
+    let inactivityTimer = null;
+    let lastActivityReset = 0;
+    const throttledReset = () => { const n = Date.now(); if (n - lastActivityReset > 5000) { lastActivityReset = n; resetInactivityTimer(); } };
+    let currentProfile = null;
+    let orgData = { teams: [], profiles: [], supervisorAssignments: [], memberAssignments: [], permissionGrants: [] };
+
+    function showError(message) {
+      loginError.textContent = message;
+      loginError.classList.remove("hidden");
+    }
+    function showLogin() {
+      appPage.classList.add("hidden");
+      loginPage.classList.remove("hidden");
+    }
+    function showApp(profile) {
+      currentProfile = profile;
+      setTimeout(()=>{try{schedulePreload();}catch(_){}} ,0);
+      setupTasksGiftsRoles();if(typeof setupQuickAdd==="function")setupQuickAdd();if(typeof restoreFilters==="function")restoreFilters();
+      const suspendedReadOnly = profile.role === "member" && profile.status === "suspended";
+      document.querySelector('[data-page="teams"]').classList.toggle("hidden", profile.role !== "platform_admin" || suspendedReadOnly);
+      document.querySelector('[data-page="approvals"]').classList.toggle("hidden", profile.role === "member" || suspendedReadOnly);
+      document.querySelector('[data-page="history"]').classList.toggle("hidden", profile.role !== "member");
+      if (suspendedReadOnly) {
+        document.querySelectorAll('#navigation .navitem').forEach(item => item.classList.toggle('hidden', item.dataset.page !== 'history'));
+        document.querySelector('#navigation').previousElementSibling?.classList.add('hidden');
+      } else {
+        document.querySelectorAll('#navigation .navitem').forEach(item => item.classList.remove('hidden'));
+        document.querySelector('[data-page="teams"]').classList.toggle("hidden", profile.role !== "platform_admin");
+        document.querySelector('[data-page="audit"]').classList.toggle("hidden", profile.role !== "platform_admin");
+        document.querySelector('[data-page="approvals"]').classList.toggle("hidden", profile.role === "member");
+        document.querySelector('[data-page="coaching"]').classList.toggle("hidden", profile.role === "member");
+        document.querySelector('[data-page="finance"]').classList.toggle("hidden", profile.role !== "platform_admin");
+        document.querySelector('[data-page="history"]').classList.remove("hidden");
+        document.querySelector('[data-page="history"]').lastChild.textContent = profile.role === "member" ? "My history" : "History";
+        document.querySelector('#navigation').previousElementSibling?.classList.remove('hidden');
+      }
+      loginPage.classList.add("hidden");
+      appPage.classList.remove("hidden");
+      const name = profile.full_name || profile.email || "Medfield User";
+      document.getElementById("userName").textContent = name;
+      document.getElementById("userRole").textContent = (profile.role || "user").replaceAll("_", " ") + (suspendedReadOnly ? " · suspended · read only" : "");
+      renderAvatar(profile);
+      document.getElementById("roleMetric").textContent = (profile.role || "—").replaceAll("_", " ");
+      document.getElementById("statusMetric").textContent = profile.status || "—";
+      document.getElementById("pageTitle").textContent = suspendedReadOnly ? "Your historical records" : `Welcome, ${name.split(" ")[0]}`;
+      if (suspendedReadOnly) {
+        document.getElementById("overviewPage").classList.add("hidden");
+        document.querySelectorAll('#appPage .content > div[id$="Page"], #appPage .content > div[id$="ManagementPage"]').forEach(el => el.classList.add('hidden'));
+        document.getElementById("historyPage").classList.remove("hidden");
+        document.getElementById("crumbPage").textContent = "My history";
+        document.getElementById("pageTitle").textContent = "Your historical records";
+        document.getElementById("pageSubtitle").textContent = "Read-only access to your own records while your account is suspended.";
+        loadAccountHistory().catch(err => showHistoryError(err));
+      } else if (supabaseClient) {
+        loadDashboardData().catch(err => console.warn("Dashboard load failed:",err));
+        updateOfflineBanner(); syncOfflineQueue(); startRealtime();
+      }
+    }
+    async function loadProfile(user) {
+      const { data, error } = await supabaseClient
+        .from("profiles")
+        .select("id, email, role, status, full_name, phone, address, date_of_birth, photo_path, member_code, joining_date")
+        .eq("id", user.id)
+        .maybeSingle();
+      if (error) throw error;
+      const suspendedMember = data?.role === "member" && data?.status === "suspended";
+      if (!data || (data.status !== "active" && !suspendedMember)) {
+        await supabaseClient.auth.signOut();
+        throw new Error("Your account is not active. Please contact the Platform Administrator.");
+      }
+      await mfaGate(data);
+      cacheProfile(data);showApp(data);
+    }
+    // ---- Two-step sign-in (TOTP). Required at sign-in only once a person has turned it on. ----
+    const mfaRole=r=>r==="platform_admin"||r==="supervisor";
+    const cleanCode=v=>String(v||"").replace(/[^0-9]/g,"").slice(0,6);
+    async function mfaVerifyCode(factorId,code){
+      const ch=await supabaseClient.auth.mfa.challenge({factorId});if(ch.error)throw ch.error;
+      const v=await supabaseClient.auth.mfa.verify({factorId,challengeId:ch.data.id,code});if(v.error)throw v.error;
+    }
+    async function mfaGate(profile){
+      if(!mfaRole(profile.role))return;
+      const a=await supabaseClient.auth.mfa.getAuthenticatorAssuranceLevel();if(a.error)throw a.error;
+      const d=a.data||{};
+      if(d.nextLevel!=="aal2"||d.currentLevel==="aal2")return;
+      const f=await supabaseClient.auth.mfa.listFactors();if(f.error)throw f.error;
+      const factor=(f.data.totp||[]).find(x=>x.status==="verified");if(!factor)return;
+      for(;;){
+        const code=await openDialog(`<form class="doctor-form" style="grid-template-columns:1fr"><h2 style="margin:0;font-size:17px">Two-step sign-in</h2><p style="margin:0;color:var(--soft)">Enter the 6-digit code from your authenticator app.</p><div><label for="mfaCode">Code</label><input id="mfaCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></div><p id="mfaErr" class="fine" role="alert" style="color:var(--danger,#b42318)"></p><div class="admin-actions"><button class="action-btn" type="submit">Verify</button><button class="action-btn secondary" type="button" data-cancel>Sign out</button></div></form>`,
+          (dlg,fin)=>{const inp=dlg.querySelector("#mfaCode");setTimeout(()=>inp.focus(),30);dlg.querySelector("[data-cancel]").addEventListener("click",()=>fin(null));
+            dlg.querySelector("form").addEventListener("submit",async e=>{e.preventDefault();const c=cleanCode(inp.value);if(c.length!==6){dlg.querySelector("#mfaErr").textContent="Enter the 6-digit code.";return;}
+              const b=dlg.querySelector("button[type=submit]");b.disabled=true;
+              try{await mfaVerifyCode(factor.id,c);fin(true);}catch(err){dlg.querySelector("#mfaErr").textContent=isNetworkError(err)?err.message:"That code is not correct. Try again.";b.disabled=false;inp.select();}});});
+        if(code===true)return;
+        await supabaseClient.auth.signOut();throw new Error("Two-step sign-in was cancelled.");
+      }
+    }
+    async function refreshMfaPanel(){
+      const p=byId("mfaPanel");if(!p)return;
+      const on=currentProfile&&mfaRole(currentProfile.role);p.classList.toggle("hidden",!on);if(!on)return;
+      try{const f=await supabaseClient.auth.mfa.listFactors();if(f.error)throw f.error;
+        const v=(f.data.totp||[]).find(x=>x.status==="verified");p.dataset.factor=v?v.id:"";
+        byId("mfaState").textContent=v?"Two-step sign-in is on.":"Two-step sign-in is off. Turn it on to protect this account with a code from your phone.";
+        byId("mfaSetupButton").classList.toggle("hidden",!!v);byId("mfaOffButton").classList.toggle("hidden",!v);
+      }catch(err){byId("mfaState").textContent=err.message;}
+    }
+    document.getElementById("mfaSetupButton").addEventListener("click",async e=>{
+      const b=e.currentTarget;setButtonBusy(b,true,"Working…");
+      try{
+        const old=await supabaseClient.auth.mfa.listFactors();
+        for(const x of (old.data?.all||[]))if(x.status!=="verified")await supabaseClient.auth.mfa.unenroll({factorId:x.id});
+        const en=await supabaseClient.auth.mfa.enroll({factorType:"totp",friendlyName:"Zyara"});if(en.error)throw en.error;
+        const {id,totp}=en.data;
+        const ok=await openDialog(`<form class="doctor-form" style="grid-template-columns:1fr"><h2 style="margin:0;font-size:17px">Set up two-step sign-in</h2><p style="margin:0;color:var(--soft)">Scan this code with an authenticator app (Google Authenticator, Microsoft Authenticator, Authy), then enter the 6-digit code it shows.</p><img alt="QR code" src="${escapeHtml(totp.qr_code)}" style="width:180px;height:180px;background:#fff;justify-self:center"><p class="fine" style="margin:0;text-align:center">Or type this key: <bdi dir="ltr" style="user-select:all">${escapeHtml(totp.secret)}</bdi></p><div><label for="mfaSetCode">Code</label><input id="mfaSetCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></div><p id="mfaSetErr" class="fine" role="alert" style="color:var(--danger,#b42318)"></p><div class="admin-actions"><button class="action-btn" type="submit">Turn on</button><button class="action-btn secondary" type="button" data-cancel>Cancel</button></div></form>`,
+          (dlg,fin)=>{dlg.querySelector("[data-cancel]").addEventListener("click",()=>fin(false));
+            dlg.querySelector("form").addEventListener("submit",async ev=>{ev.preventDefault();const c=cleanCode(dlg.querySelector("#mfaSetCode").value);if(c.length!==6){dlg.querySelector("#mfaSetErr").textContent="Enter the 6-digit code.";return;}
+              const sb=dlg.querySelector("button[type=submit]");sb.disabled=true;try{await mfaVerifyCode(id,c);fin(true);}catch(err){dlg.querySelector("#mfaSetErr").textContent="That code is not correct. Try again.";sb.disabled=false;}});});
+        if(ok)toast("Two-step sign-in is on.","success");else await supabaseClient.auth.mfa.unenroll({factorId:id});
+      }catch(err){toast(err.message,"error");}finally{setButtonBusy(b,false);await refreshMfaPanel();}
+    });
+    document.getElementById("mfaOffButton").addEventListener("click",async e=>{
+      const b=e.currentTarget,id=byId("mfaPanel").dataset.factor;if(!id||!await askConfirm("Turn off two-step sign-in?","Your account will be protected by your password only.","Turn off",true))return;
+      setButtonBusy(b,true,"Working…");try{const r=await supabaseClient.auth.mfa.unenroll({factorId:id});if(r.error)throw r.error;toast("Two-step sign-in is off.","info");}catch(err){toast(err.message,"error");}finally{setButtonBusy(b,false);await refreshMfaPanel();}
+    });
+    // Leaving an account always reloads the page, so nothing from one user is left for the next one.
+    // The offline visit queue is stored per user on the device and is deliberately kept.
+    let endingSession = false;
+    let reloadApp = () => location.reload();
+    function endSession(message) {
+      endingSession = true;
+      try { stopRealtime(); } catch (_) {}
+      clearTimeout(inactivityTimer);
+      currentProfile = null;
+      loginForm.reset();
+      showLogin();
+      try { if (message) sessionStorage.setItem("medfield_signin_message", message); } catch (_) {}
+      reloadApp();
+    }
+    async function signOutAndReset(message) {
+      if (endingSession) return;
+      endingSession = true;
+      showLogin();
+      let failed = false;
+      try{swrClear();}catch(_){}
+      try { if (supabaseClient) failed = !!(await supabaseClient.auth.signOut())?.error; } catch (_) { failed = true; }
+      // Offline, the library can keep the stored session; remove it so the reload cannot sign back in.
+      if (failed) { try { localStorage.removeItem(`sb-${new URL(SUPABASE_URL).hostname.split(".")[0]}-auth-token`); } catch (_) {} }
+      endSession(message);
+    }
+    let warnTimer = null;
+    const WARN_BEFORE_MS = 2 * 60 * 1000;
+    function hideTimeoutWarning() { const w = document.getElementById("timeoutWarn"); if (w) w.classList.add("hidden"); }
+    function scheduleTimeoutWarning() {
+      clearTimeout(warnTimer); hideTimeoutWarning();
+      warnTimer = setTimeout(() => { const w = document.getElementById("timeoutWarn"); if (w) w.classList.remove("hidden"); }, Math.max(0, INACTIVITY_LIMIT_MS - WARN_BEFORE_MS));
+    }
+    function resetInactivityTimer() {
+      if (!supabaseClient) return;
+      clearTimeout(inactivityTimer);
+      if (!appPage.classList.contains("hidden")) {
+        inactivityTimer = setTimeout(() => {
+          signOutAndReset("You have been signed out after 30 minutes of inactivity.");
+        }, INACTIVITY_LIMIT_MS);
+        scheduleTimeoutWarning();
+      }
+    }
+    ["click","keydown","mousemove","scroll","touchstart"].forEach(evt =>
+      document.addEventListener(evt, throttledReset, {passive:true})
+    );
+
+    loginForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      loginError.classList.add("hidden");
+      if (!window.supabase || SUPABASE_URL.includes("PASTE_") || SUPABASE_ANON_KEY.includes("PASTE_")) {
+        showError("Setup is not complete yet. Add your Supabase Project URL and Publishable key in the configuration section of this file.");
+        return;
+      }
+      loginButton.disabled = true;
+      loginButton.textContent = "Signing in…";
+      try {
+        if (!supabaseClient) supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        const { data, error } = await supabaseClient.auth.signInWithPassword({
+          email: document.getElementById("email").value.trim(),
+          password: document.getElementById("password").value
+        });
+        if (error) throw error;
+        await loadProfile(data.user);
+        resetInactivityTimer();
+      } catch (error) {
+        showLogin();
+        showError(error.message || "Sign-in failed. Please check your details and try again.");
+      } finally {
+        loginButton.disabled = false;
+        loginButton.textContent = "Sign in securely";
+      }
+    });
+
+    document.getElementById("logoutButton").addEventListener("click", () => signOutAndReset());

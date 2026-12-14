@@ -1,10 +1,15 @@
 # Medfield Ops Enterprise
 
-Static web app (GitHub Pages) + Supabase. Files at the repository root are the app:
-`index.html`, `sw.js`, `manifest.webmanifest`, `icon.svg`. Upload all four together.
+Static web app (GitHub Pages) + Supabase, built with [Vite](https://vite.dev).
+
+- `index.html`: page shell and markup. `src/css/app.css`: styles. `src/js/NN-*.js`: the app script, split by feature and joined in order.
+- `npm run dev`: local server with live reload. `npm run build`: production build in `dist/`.
+- Every push to `main` runs **Deploy to GitHub Pages** (Actions): it tests, builds and publishes `dist/`.
+  One-time setting: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 
 ## Tests (automatic)
-Every push runs `npm test` (GitHub → Actions → Tests). Locally: `npm install && npm test`.
+Every push runs `npm test` (GitHub → Actions → Tests). Locally: `npm ci && npm test`.
+The suite runs on the source and again on the minified build.
 
 ## Nightly encrypted backup + keep-alive (one-time setup)
 The workflow `.github/workflows/backup-and-keepalive.yml` pings Supabase and saves an **encrypted** dump
