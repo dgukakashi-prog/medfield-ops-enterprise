@@ -442,6 +442,108 @@
             if(r.error){err(r.error.message);setButtonBusy(b,false);return;}fin(true);});draw();})
         .then(async ok=>{if(ok){await loadTalkingPoints(true);toast("Offer saved.");}});
     }
+    // Upload offers: read an Excel sheet, review every row, then save all of them in one go.
+    const digitsEn=s=>String(s??"").normalize("NFKC").replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+    const offerCell=s=>{const t=digitsEn(s).replace(/\s*\+\s*/g,"+").replace(/\s+/g," ").trim();return /[\p{L}\p{N}]/u.test(t)&&!/^(لا يوجد|none|no offer|0)$/i.test(t)?t.slice(0,300):"";};
+    const offerUsual=t=>/^\d{1,3}\+\d{1,3}$/.test(t);
+    const monthEnd=(y,m)=>new Date(Date.UTC(y,m,0)).toISOString().slice(0,10);
+    function offerMonth(text){const t=digitsEn(text);let m=t.match(/(?:^|\D)(0?[1-9]|1[0-2])\s*[\/\-.]\s*(20\d\d)(?!\d)/),y,mo;if(m){mo=+m[1];y=+m[2];}else{m=t.match(/(?:^|\D)(20\d\d)\s*[\/\-.]\s*(1[0-2]|0?[1-9])(?!\d)/);if(!m)return null;y=+m[1];mo=+m[2];}
+      return {from:`${y}-${String(mo).padStart(2,"0")}-01`,to:monthEnd(y,mo)};}
+    function parseOfferSheets(sheets,fileName){
+      const items=[];let period=null,skipped=0,header=false;
+      const dist=new Set(tp.dists.map(d=>d.name.trim().toLowerCase()));
+      if(sheets.some(s=>dist.has(String(s.name).trim().toLowerCase())))throw new Error("This looks like a distributor list. Upload it under Distributors instead.");
+      sheets.forEach(sh=>{let cols=null;
+        sh.rows.forEach(r=>{const cells=r.map(c=>String(c??"").trim());
+          if(!cols){
+            const norm=cells.map(arNorm),name=norm.findIndex(c=>/^(اسم|الصنف|الماده|المنتج|المستحضر|product|item|name)/.test(c)),all=norm.map((c,i)=>i).filter(i=>i!==name&&/عرض|offer/.test(norm[i]));
+            const offers=all.filter(i=>!/طبيعي|عادي|نظامي|normal|regular/.test(norm[i]));
+            if(name>=0&&offers.length){cols={name,offers,note:norm.findIndex((c,i)=>i!==name&&/^(ملاحظ|note)/.test(c))};header=true;return;}
+            period=period||offerMonth(cells.join(" "));return;}
+          const nm=cells[cols.name];if(!nm||!/\p{L}/u.test(nm))return;
+          const offers=[...new Set(cols.offers.map(i=>offerCell(cells[i])).filter(Boolean))];
+          if(!offers.length){skipped++;return;}
+          items.push({line:nm,offers,note:cols.note>=0?cells[cols.note]:""});});
+        period=period||offerMonth(sh.name);});
+      if(!header)throw new Error("No offer columns were found. The sheet needs a heading row with the product name and the offer.");
+      if(!items.length)throw new Error("No offers were found in this file.");
+      return {items,skipped,period:period||offerMonth(fileName||"")};
+    }
+    function matchOfferName(line){
+      const n=arNorm(line),exact=(tp.rows||[]).filter(p=>arNorm(p.name)===n||arNorm(p.name_ar)===n);
+      if(exact.length===1)return {pid:exact[0].id,sure:true};
+      const hits=[...matchListLines([line],tp.aliases).found.entries()];
+      return hits.length===1?{pid:hits[0][0],sure:hits[0][1].sure}:{pid:null,sure:false};
+    }
+    function reviewOffers(src){
+      const e=escapeHtml,byPid=new Map((tp.rows||[]).map(p=>[p.id,p])),t=todayISO();
+      const byName=new Map((tp.rows||[]).flatMap(p=>[[p.name.trim().toLowerCase(),p.id]].concat(p.name_ar?[[p.name_ar.trim().toLowerCase(),p.id]]:[])));
+      const cols=Math.max(2,...src.items.map(x=>x.offers.length));
+      const items=src.items.map(x=>{const m=matchOfferName(x.line);return {line:x.line,note:x.note||"",offers:[...x.offers],pid:m.pid,typed:m.pid?byPid.get(m.pid).name:"",unsure:!m.sure,auto:m.sure?m.pid:null,on:true};});
+      // Rows that need a look come first.
+      const rank=x=>!x.pid?0:x.unsure||x.offers.some(o=>!offerUsual(o))?1:2;items.sort((a,b)=>rank(a)-rank(b));
+      const P=src.period||{from:t,to:shiftISO(t,30)};
+      return openDialog(`<div class="doctor-form" style="min-width:0"><h2 class="wide" style="margin:0;font-size:17px">Check the offers</h2>
+        <p class="hint wide" style="margin:0">Nothing is saved or sent until you press Save offers.</p>
+        <datalist id="ouProds">${(tp.rows||[]).map(p=>`<option value="${e(p.name)}">${e(p.name_ar||"")}</option>`).join("")}</datalist>
+        <div><label for="ouFrom">From *</label><input id="ouFrom" type="date" value="${e(P.from)}"></div><div><label for="ouTo">To *</label><input id="ouTo" type="date" value="${e(P.to)}"></div>
+        ${src.period?"":'<p class="fine wide" style="margin:0;color:var(--badfg)">The file does not say which month. Check the dates.</p>'}
+        <div class="wide fine" data-sum role="status"></div>
+        <div class="wide pick-list" data-rows style="max-height:44vh"></div>
+        <div class="wide"><button type="button" class="action-btn secondary" data-add>Add a product</button></div>
+        <label class="wide" data-repwrap style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-replace checked> <span data-reptext></span></label>
+        <label class="wide" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-notify checked> <span>Notify members and supervisors</span></label>
+        <p class="hidden wide" data-err role="alert" style="margin:0;color:var(--badfg)"></p>
+        <div class="admin-actions wide"><button type="button" class="action-btn" data-ok>Save offers</button> <button type="button" class="action-btn secondary" data-cancel>Cancel</button></div></div>`,
+        (dlg,fin)=>{dlg.style.maxWidth="820px";dlg.style.width="95%";const $=q=>dlg.querySelector(q),err=m=>{$("[data-err]").textContent=m;$("[data-err]").classList.toggle("hidden",!m);};
+          const tag=(c,x)=>`<span class="status-tag ${c}">${x}</span>`;
+          const status=it=>!it.on?"":!it.pid?tag("suspended","Choose the product"):it.unsure||it.offers.filter(Boolean).some(o=>!offerUsual(o))?tag("pending","Check this"):"";
+          const overlap=()=>{const f=$("#ouFrom").value,to=$("#ouTo").value,on=new Set(items.filter(x=>x.on&&x.pid).map(x=>x.pid)),ids=new Set(tp.offers.filter(o=>o.starts_on<=to&&o.ends_on>=f).map(o=>o.id));
+            return new Set(tp.offerProducts.filter(x=>ids.has(x.offer_id)&&on.has(x.product_id)).map(x=>x.product_id)).size;};
+          const sum=()=>{const on=items.filter(x=>x.on),bad=on.filter(x=>status(x)).length,n=overlap();
+            $("[data-sum]").innerHTML=`<span>${on.length} products to save</span> · <span>${bad} need a look</span>${src.skipped?` · <span>${src.skipped} left out because they have no offer</span>`:""}`;
+            $("[data-repwrap]").classList.toggle("hidden",!n);$("[data-repwrap]").style.display=n?"flex":"none";$("[data-reptext]").textContent=`${n} of these products already have an offer in this period. Replace it.`;};
+          const row=(it,i)=>`<div class="pick-row" data-row="${i}" style="flex-wrap:wrap;align-items:center;cursor:default"><input type="checkbox" data-on${it.on?" checked":""} aria-label="Include this offer">
+            <span style="flex:1 1 230px;min-width:0"><input data-prod list="ouProds" dir="auto" aria-label="Product" placeholder="Choose the product" value="${e(it.typed)}" style="width:100%;min-height:38px"><span class="fine" dir="auto">${e(it.line)}</span> <span data-st>${status(it)}</span></span>
+            ${Array.from({length:cols},(_,k)=>`<input data-of="${k}" maxlength="300" dir="auto" aria-label="Offer ${k+1}" placeholder="Offer ${k+1}" value="${e(it.offers[k]||"")}" style="flex:1 1 84px;width:84px;min-width:0;min-height:38px">`).join("")}</div>`;
+          const draw=()=>{$("[data-rows]").innerHTML=items.map(row).join("");sum();};
+          const edit=ev=>{const el=ev.target.closest("[data-row]");if(!el)return;const it=items[+el.dataset.row],q=ev.target;err("");
+            if(q.matches("[data-on]"))it.on=q.checked;
+            else if(q.matches("[data-prod]")){it.typed=q.value;it.pid=byName.get(q.value.trim().toLowerCase())||null;it.unsure=false;}
+            else if(q.matches("[data-of]"))it.offers[+q.dataset.of]=offerCell(q.value);
+            el.querySelector("[data-st]").innerHTML=status(it);sum();};
+          $("[data-rows]").addEventListener("input",edit);
+          ["#ouFrom","#ouTo"].forEach(q=>$(q).addEventListener("change",sum));
+          $("[data-add]").addEventListener("click",()=>{items.push({line:"",note:"",offers:[],pid:null,typed:"",unsure:false,auto:null,on:true});draw();const l=$("[data-rows]").lastElementChild;l.scrollIntoView({block:"nearest"});l.querySelector("[data-prod]").focus();});
+          $("[data-cancel]").addEventListener("click",()=>fin(null));
+          $("[data-ok]").addEventListener("click",async()=>{
+            const f=$("#ouFrom").value,to=$("#ouTo").value,on=items.filter(x=>x.on);
+            const stop=(m,it)=>{err(m);if(it){const el=$(`[data-row="${items.indexOf(it)}"]`);el.scrollIntoView({block:"center"});el.querySelector(it.pid?"[data-of]":"[data-prod]").focus();}};
+            if(!f||!to||to<f)return stop("Choose a valid offer period.");if(!on.length)return stop("Choose at least one product.");
+            let b=on.find(x=>!x.pid);if(b)return stop("Choose the product for every row, or untick the row.",b);
+            b=on.find(x=>!x.offers.some(Boolean));if(b)return stop("Type the offer for every row, or untick the row.",b);
+            const seen=new Set();b=on.find(x=>seen.has(x.pid)||!seen.add(x.pid));if(b)return stop(`${byPid.get(b.pid).name} is in the list twice. Untick one of them.`,b);
+            const groups=new Map();on.forEach(x=>[...new Set(x.offers.filter(Boolean))].forEach(o=>{const k=o+"|"+x.note;if(!groups.has(k))groups.set(k,{text:o,notes:x.note,products:[]});groups.get(k).products.push(x.pid);}));
+            // Remember hand-picked names, except ones with numbers: 100 ml and 200 ml would look the same.
+            const aliases=on.filter(x=>x.line&&x.pid!==x.auto&&!/\d/.test(digitsEn(x.line))).map(x=>({alias:aliasKey(x.line),product_id:x.pid})).filter(a=>a.alias);
+            const btn=$("[data-ok]");setButtonBusy(btn,true,"Saving…");
+            try{const r=await supabaseClient.rpc("admin_save_offers",{p_offers:[...groups.values()],p_starts:f,p_ends:to,p_replace:overlap()>0&&$("[data-replace]").checked,p_aliases:aliases,p_notify:$("[data-notify]").checked});
+              if(r.error)throw r.error;fin(on.length);}catch(x){err(x.message);setButtonBusy(btn,false);}});
+          draw();});
+    }
+    async function offerFileChosen(file){
+      if(file.size>15*1024*1024)throw new Error("The file is larger than 15 MB.");
+      if(!/\.(xlsx|xls|csv)$/i.test(file.name||""))throw new Error("Use an Excel or CSV file.");
+      await loadTalkingPoints(true);await ensureAliases();await ensureXLSX();
+      if(!window.XLSX)throw new Error("The spreadsheet library did not load. Check your connection and try again.");
+      const wb=XLSX.read(await file.arrayBuffer(),{type:"array"});
+      const src=parseOfferSheets(wb.SheetNames.map(n=>({name:n,rows:XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:"",raw:false})})),file.name);
+      const n=await reviewOffers(src);if(n==null)return;
+      tp.aliases=null;await loadTalkingPoints(true);toast(`Offers saved for ${n} products.`);
+    }
+    byId("offerUploadBtn").addEventListener("click",()=>{byId("offerFile").value="";byId("offerFile").click();});
+    byId("offerFile").addEventListener("change",async()=>{const f=byId("offerFile").files[0];if(!f)return;const b=byId("offerUploadBtn");setButtonBusy(b,true,"Reading…");
+      try{await offerFileChosen(f);}catch(err){toast(err.message,"error");}finally{setButtonBusy(b,false);}});
     byId("offerNewBtn").addEventListener("click",()=>{(tp.rows?Promise.resolve():loadTalkingPoints()).then(()=>editOffer(null)).catch(err=>toast(err.message,"error"));});
     byId("offersTable").addEventListener("click",async e=>{
       const ed=e.target.closest("[data-offer-edit]");if(ed){const o=tp.offers.find(x=>x.id===ed.dataset.offerEdit);if(o)editOffer(o);return;}
