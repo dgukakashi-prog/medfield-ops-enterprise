@@ -1075,7 +1075,7 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  SUB_LOADERS.inventory=keepL;SUB_LOADERS.coaching=keepC;byId('inventoryManagementPage').classList.add('hidden');subWarm={};currentProfile=keepP;}
  // upload offers from Excel
  {window.Element.prototype.scrollIntoView=window.Element.prototype.scrollIntoView||function(){};const keepP=currentProfile,keepR=tp.rows,keepRpc=supabaseClient.rpc,keepA=tp.aliases;currentProfile={id:'a1',role:'platform_admin',status:'active'};tp.aliases=[];
- tp.rows=[{id:'u1',name:'Osteofix Tablets',name_ar:'اوستيوفيكس مضغوطات'},{id:'u2',name:'Osteofix Syrup',name_ar:'اوستيوفيكس شراب'},{id:'u3',name:'Pronto Vita',name_ar:'برونتو فيتا'},{id:'u4',name:'Pronto Vita Plus',name_ar:'برونتو فيتا بلس'}];
+ tp.rows=[{id:'u1',name:'Osteofix Tablets',name_ar:'اوستيوفيكس مضغوطات',normal_offer:'5 + 10'},{id:'u2',name:'Osteofix Syrup',name_ar:'اوستيوفيكس شراب',normal_offer:'3+10'},{id:'u3',name:'Pronto Vita',name_ar:'برونتو فيتا',normal_offer:'5+5'},{id:'u4',name:'Pronto Vita Plus',name_ar:'برونتو فيتا بلس'}];
  tp.dists=[{id:'d1',name:'Dam'}];tp.offers=[{id:'e1',offer_text:'1+1',starts_on:'2026-12-01',ends_on:'2026-12-31'}];tp.offerProducts=[{offer_id:'e1',product_id:'u1'}];
  const R=[['العروض الاستثنائية للمتممات شهر 12/2026'],['الرقم','اسم الصنف','العرض الطبيعي','العرض 1','العرض 2'],[1,'اوستيوفيكس مضغوطات','5+10','8 + 10','--'],[2,'اوستيوفيكس شراب','3+10','٨+١٠',''],[3,'برونتو فيتا','10+10','18+15','65+50'],[4,'شيء مجهول','1+1','2+2','-'],[5,'برونتو فيتا بلس','10+10','--','--']];
  const src=parseOfferSheets([{name:'Sheet1',rows:R}],'x.xlsx');
@@ -1086,8 +1086,10 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('offer upload: a sheet without headings is refused',bad(()=>parseOfferSheets([{name:'S',rows:[['برونتو','1+1']]}],'')).includes('heading row'));
  let sent=[];supabaseClient.rpc=async(n,a)=>{sent.push([n,a]);return {data:3,error:null};};
  const pr=reviewOffers(src);await wait(10);const d=document.querySelector('dialog'),rowEl=i=>d.querySelector('[data-row="'+i+'"]');
- ok('offer upload: names are matched and unknown ones flagged',rowEl(1).querySelector('[data-prod]').value==='Osteofix Tablets'&&rowEl(3).querySelector('[data-prod]').value==='Pronto Vita'&&rowEl(0).querySelector('[data-prod]').value===''&&!!rowEl(0).querySelector('.status-tag.suspended'));
+ ok('offer upload: names are matched and unknown ones flagged',rowEl(2).querySelector('[data-prod]').value==='Osteofix Tablets'&&rowEl(1).querySelector('[data-prod]').value==='Pronto Vita'&&rowEl(0).querySelector('[data-prod]').value===''&&!!rowEl(0).querySelector('.status-tag.suspended'));
  ok('offer upload: products that already have an offer are pointed out',!d.querySelector('[data-repwrap]').classList.contains('hidden')&&d.querySelector('[data-reptext]').textContent.startsWith('1 of'));
+ ok('offer upload: a different normal offer is pointed out and not updated unless ticked',!!rowEl(1).querySelector('[data-setn]')&&!rowEl(1).querySelector('[data-setn]').checked&&!rowEl(2).querySelector('[data-setn]')&&!rowEl(3).querySelector('[data-setn]'));
+ rowEl(1).querySelector('[data-setn]').click();
  d.querySelector('[data-ok]').click();await wait(10);
  ok('offer upload: nothing is saved while a row has no product',sent.length===0&&!d.querySelector('[data-err]').classList.contains('hidden'));
  const set=(i,q,v)=>{const x=rowEl(i).querySelector(q);x.value=v;x.dispatchEvent(new window.Event('input',{bubbles:true}));};
@@ -1097,6 +1099,9 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  const a=sent[0]&&sent[0][1];
  ok('offer upload: one save with products grouped by offer',n===4&&sent.length===1&&sent[0][0]==='admin_save_offers'&&a.p_offers.length===4&&a.p_offers.find(o=>o.text==='8+10').products.join()==='u1,u2'&&a.p_offers.find(o=>o.text==='3+3').products.join()==='u4');
  ok('offer upload: period, replace and notify are sent as chosen',a.p_starts==='2026-12-01'&&a.p_ends==='2026-12-31'&&a.p_replace===true&&a.p_notify===false);
+ ok('offer upload: only the ticked normal offer is updated',a.p_normals.length===1&&a.p_normals[0].product_id==='u3'&&a.p_normals[0].normal==='10+10');
+ ok('offer upload: offer order is kept',a.p_offers.find(o=>o.text==='18+15').position===0&&a.p_offers.find(o=>o.text==='65+50').position===1);
+ {const t0=todayISO();tp.offers=[{id:'z2',offer_text:'65+50',starts_on:t0,ends_on:t0,position:1},{id:'z1',offer_text:'18+15',starts_on:t0,ends_on:t0,position:0}];tp.offerProducts=[{offer_id:'z2',product_id:'u3'},{offer_id:'z1',product_id:'u3'}];const h=document.createElement('div');h.innerHTML=offerLines(activeOffers('u3'));ok('product card: two factory offers share one line in order',h.querySelectorAll('.tp-offer').length===1&&h.textContent.includes('18+15 or 65+50'));}
  ok('offer upload: a hand-picked name is remembered',a.p_aliases.length===1&&a.p_aliases[0].product_id==='u4');
  ok('offer upload: Arabic texts',['Upload offers','Check the offers','Save offers','Choose the product','New factory offers'].every(x=>trAr(x)&&trAr(x)!==x));
  currentProfile=keepP;tp.rows=keepR;tp.aliases=keepA;tp.dists=[];tp.offers=[];tp.offerProducts=[];supabaseClient.rpc=keepRpc;}

@@ -21,11 +21,14 @@
         rows(()=>supabaseClient.from("sample_products").select(TP_COLS).eq("is_active",true).order("name").order("id")),
         rows(()=>supabaseClient.from("distributors").select("id,name,contact_person,phone,notes,list_uploaded_at,list_file_name,list_file_path,list_source,list_unmatched,list_row_count,list_changes").order("name").order("id")),
         rows(()=>supabaseClient.from("distributor_availability").select("distributor_id,product_id").order("distributor_id").order("product_id")),
-        rows(()=>supabaseClient.from("exceptional_offers").select("id,offer_text,notes,starts_on,ends_on,created_at").order("starts_on",{ascending:false}).order("id")),
+        rows(()=>supabaseClient.from("exceptional_offers").select("id,offer_text,notes,starts_on,ends_on,created_at,position").order("starts_on",{ascending:false}).order("id")),
         rows(()=>supabaseClient.from("exceptional_offer_products").select("offer_id,product_id").order("offer_id").order("product_id"))]);
       swrSet("tp",[prods,dists,avail,offers,ops]);tpApply(prods,dists,avail,offers,ops);
     }
-    function activeOffers(pid){const t=todayISO(),ids=new Set(tp.offerProducts.filter(x=>x.product_id===pid).map(x=>x.offer_id));return tp.offers.filter(o=>ids.has(o.id)&&o.starts_on<=t&&o.ends_on>=t);}
+    function activeOffers(pid){const t=todayISO(),ids=new Set(tp.offerProducts.filter(x=>x.product_id===pid).map(x=>x.offer_id));return tp.offers.filter(o=>ids.has(o.id)&&o.starts_on<=t&&o.ends_on>=t).sort((a,b)=>a.ends_on.localeCompare(b.ends_on)||(a.position||0)-(b.position||0));}
+    // One line per end date, in the factory's order: "18+15 or 65+50 · until …".
+    function offerLines(offs){const e=escapeHtml,by=new Map();offs.forEach(o=>{if(!by.has(o.ends_on))by.set(o.ends_on,[]);const l=by.get(o.ends_on);if(!l.includes(o.offer_text))l.push(o.offer_text);});
+      return [...by].map(([end,l])=>`<div class="tp-offer"><span>${l.length>1?"Factory offers":"Factory offer"}</span>: ${l.map(x=>`<bdi>${e(x)}</bdi>`).join(" <span>or</span> ")} · <span>until</span> <bdi dir="ltr">${e(end)}</bdi></div>`).join("");}
     function availOf(d,pid){return !d.list_uploaded_at?"unk":(tp.avail.get(d.id)?.has(pid)?"yes":"no");}
     const hasInfo=p=>!!(p.composition||p.indication||p.talking_points||p.net_price!=null||p.public_price!=null||p.normal_offer||p.pack_form);
     function fillTpFilter(){
@@ -50,7 +53,7 @@
           <span class="tp-dots">${dots}</span><span class="tp-chev" aria-hidden="true">▾</span>
         </button>
         <div class="tp-detail">
-          ${offs.map(x=>`<div class="tp-offer"><span>Factory offer</span>: <bdi>${e(x.offer_text)}</bdi> · <span>until</span> <bdi dir="ltr">${e(x.ends_on)}</bdi></div>`).join("")}
+          ${offerLines(offs)}
           ${p.pack_form?`<div class="tp-comp"><bdi>${e(p.pack_form)}</bdi>${p.category?` · <span>${e(T((TP_CATS.find(c=>c[0]===p.category)||[])[1]||""))}</span>`:""}</div>`:""}
           ${(()=>{const cl=Array.isArray(p.competitor_list)?p.competitor_list:[],hasSell=!!(p.talking_points||specs.length||p.objections),hasCmp=!!(cl.length||p.competitors);
             const tabs=[["ov","Overview"],hasSell?["sell","Selling"]:null,hasCmp?["cmp",`Competitors (${cl.length||"…"})`]:null].filter(Boolean);
@@ -415,7 +418,7 @@
     function offerState(o){const t=todayISO();return o.ends_on<t?"ended":o.starts_on>t?"upcoming":"running";}
     function renderOffers(){
       const e=escapeHtml,nameOf=id=>((tp.rows||[]).find(p=>p.id===id)||{}).name||"";
-      const list=tp.offers.slice().sort((a,b)=>({running:0,upcoming:1,ended:2}[offerState(a)]-{running:0,upcoming:1,ended:2}[offerState(b)])||b.starts_on.localeCompare(a.starts_on));
+      const list=tp.offers.slice().sort((a,b)=>({running:0,upcoming:1,ended:2}[offerState(a)]-{running:0,upcoming:1,ended:2}[offerState(b)])||b.starts_on.localeCompare(a.starts_on)||(a.position||0)-(b.position||0));
       byId("offersTable").innerHTML=list.length?`<table class="admin-table"><thead><tr><th>Offer</th><th>Products</th><th>Period</th><th>Status</th><th>Actions</th></tr></thead><tbody>${list.map(o=>{const ps=tp.offerProducts.filter(x=>x.offer_id===o.id).map(x=>nameOf(x.product_id)).filter(Boolean).sort();const st=offerState(o);
         return `<tr><td><strong dir="auto">${e(o.offer_text)}</strong>${o.notes?`<div class="metric-note" dir="auto">${e(o.notes)}</div>`:""}</td><td><bdi>${e(ps.slice(0,4).join(", "))}</bdi>${ps.length>4?` <span class="fine">+${ps.length-4}</span>`:""}</td><td><bdi dir="ltr">${e(o.starts_on)} → ${e(o.ends_on)}</bdi></td><td><span class="status-tag ${st==="running"?"active":st==="upcoming"?"pending":"inactive"}">${st==="running"?"Running":st==="upcoming"?"Upcoming":"Ended"}</span></td><td><button type="button" class="action-btn secondary" data-offer-edit="${e(o.id)}">Edit</button> <button type="button" class="action-btn danger" data-offer-del="${e(o.id)}">Delete</button></td></tr>`;}).join("")}</tbody></table>`:'<div class="admin-empty">No factory offers yet.</div>';
     }
@@ -457,13 +460,13 @@
         sh.rows.forEach(r=>{const cells=r.map(c=>String(c??"").trim());
           if(!cols){
             const norm=cells.map(arNorm),name=norm.findIndex(c=>/^(اسم|الصنف|الماده|المنتج|المستحضر|product|item|name)/.test(c)),all=norm.map((c,i)=>i).filter(i=>i!==name&&/عرض|offer/.test(norm[i]));
-            const offers=all.filter(i=>!/طبيعي|عادي|نظامي|normal|regular/.test(norm[i]));
-            if(name>=0&&offers.length){cols={name,offers,note:norm.findIndex((c,i)=>i!==name&&/^(ملاحظ|note)/.test(c))};header=true;return;}
+            const usual=i=>/طبيعي|عادي|نظامي|normal|regular/.test(norm[i]),offers=all.filter(i=>!usual(i)),normal=all.find(usual);
+            if(name>=0&&offers.length){cols={name,offers,normal:normal??-1,note:norm.findIndex((c,i)=>i!==name&&/^(ملاحظ|note)/.test(c))};header=true;return;}
             period=period||offerMonth(cells.join(" "));return;}
           const nm=cells[cols.name];if(!nm||!/\p{L}/u.test(nm))return;
           const offers=[...new Set(cols.offers.map(i=>offerCell(cells[i])).filter(Boolean))];
           if(!offers.length){skipped++;return;}
-          items.push({line:nm,offers,note:cols.note>=0?cells[cols.note]:""});});
+          items.push({line:nm,offers,normal:cols.normal>=0?offerCell(cells[cols.normal]):"",note:cols.note>=0?cells[cols.note]:""});});
         period=period||offerMonth(sh.name);});
       if(!header)throw new Error("No offer columns were found. The sheet needs a heading row with the product name and the offer.");
       if(!items.length)throw new Error("No offers were found in this file.");
@@ -479,9 +482,11 @@
       const e=escapeHtml,byPid=new Map((tp.rows||[]).map(p=>[p.id,p])),t=todayISO();
       const byName=new Map((tp.rows||[]).flatMap(p=>[[p.name.trim().toLowerCase(),p.id]].concat(p.name_ar?[[p.name_ar.trim().toLowerCase(),p.id]]:[])));
       const cols=Math.max(2,...src.items.map(x=>x.offers.length));
-      const items=src.items.map(x=>{const m=matchOfferName(x.line);return {line:x.line,note:x.note||"",offers:[...x.offers],pid:m.pid,typed:m.pid?byPid.get(m.pid).name:"",unsure:!m.sure,auto:m.sure?m.pid:null,on:true};});
+      const items=src.items.map(x=>{const m=matchOfferName(x.line);return {line:x.line,note:x.note||"",normal:x.normal||"",setNormal:false,offers:[...x.offers],pid:m.pid,typed:m.pid?byPid.get(m.pid).name:"",unsure:!m.sure,auto:m.sure?m.pid:null,on:true};});
       // Rows that need a look come first.
-      const rank=x=>!x.pid?0:x.unsure||x.offers.some(o=>!offerUsual(o))?1:2;items.sort((a,b)=>rank(a)-rank(b));
+      // The file's normal offer, when it isn't the one in the app.
+      const newNormal=x=>x.on&&x.pid&&x.normal&&x.normal!==offerCell(byPid.get(x.pid).normal_offer)?x.normal:"";
+      const rank=x=>!x.pid?0:x.unsure||x.offers.some(o=>!offerUsual(o))?1:newNormal(x)?2:3;items.sort((a,b)=>rank(a)-rank(b));
       const P=src.period||{from:t,to:shiftISO(t,30)};
       return openDialog(`<div class="doctor-form" style="min-width:0"><h2 class="wide" style="margin:0;font-size:17px">Check the offers</h2>
         <p class="hint wide" style="margin:0">Nothing is saved or sent until you press Save offers.</p>
@@ -498,23 +503,26 @@
         (dlg,fin)=>{dlg.style.maxWidth="820px";dlg.style.width="95%";const $=q=>dlg.querySelector(q),err=m=>{$("[data-err]").textContent=m;$("[data-err]").classList.toggle("hidden",!m);};
           const tag=(c,x)=>`<span class="status-tag ${c}">${x}</span>`;
           const status=it=>!it.on?"":!it.pid?tag("suspended","Choose the product"):it.unsure||it.offers.filter(Boolean).some(o=>!offerUsual(o))?tag("pending","Check this"):"";
+          const normalBox=it=>{const n=newNormal(it);if(!n)return "";const cur=byPid.get(it.pid).normal_offer;
+            return `<label class="fine" style="display:flex;gap:8px;align-items:center;margin:0;font-weight:400"><input type="checkbox" data-setn${it.setNormal?" checked":""}> <span>${cur?`<span>Normal offer in the app</span>: <bdi>${e(cur)}</bdi> · <span>in the file</span>: <bdi>${e(n)}</bdi>`:`<span>No normal offer in the app</span> · <span>in the file</span>: <bdi>${e(n)}</bdi>`} · <strong>Update the app</strong></span></label>`;};
           const overlap=()=>{const f=$("#ouFrom").value,to=$("#ouTo").value,on=new Set(items.filter(x=>x.on&&x.pid).map(x=>x.pid)),ids=new Set(tp.offers.filter(o=>o.starts_on<=to&&o.ends_on>=f).map(o=>o.id));
             return new Set(tp.offerProducts.filter(x=>ids.has(x.offer_id)&&on.has(x.product_id)).map(x=>x.product_id)).size;};
-          const sum=()=>{const on=items.filter(x=>x.on),bad=on.filter(x=>status(x)).length,n=overlap();
-            $("[data-sum]").innerHTML=`<span>${on.length} products to save</span> · <span>${bad} need a look</span>${src.skipped?` · <span>${src.skipped} left out because they have no offer</span>`:""}`;
+          const sum=()=>{const on=items.filter(x=>x.on),bad=on.filter(x=>status(x)).length,nn=on.filter(newNormal).length,n=overlap();
+            $("[data-sum]").innerHTML=`<span>${on.length} products to save</span> · <span>${bad} need a look</span>${nn?` · <span>${nn} with a different normal offer</span>`:""}${src.skipped?` · <span>${src.skipped} left out because they have no offer</span>`:""}`;
             $("[data-repwrap]").classList.toggle("hidden",!n);$("[data-repwrap]").style.display=n?"flex":"none";$("[data-reptext]").textContent=`${n} of these products already have an offer in this period. Replace it.`;};
           const row=(it,i)=>`<div class="pick-row" data-row="${i}" style="flex-wrap:wrap;align-items:center;cursor:default"><input type="checkbox" data-on${it.on?" checked":""} aria-label="Include this offer">
             <span style="flex:1 1 230px;min-width:0"><input data-prod list="ouProds" dir="auto" aria-label="Product" placeholder="Choose the product" value="${e(it.typed)}" style="width:100%;min-height:38px"><span class="fine" dir="auto">${e(it.line)}</span> <span data-st>${status(it)}</span></span>
-            ${Array.from({length:cols},(_,k)=>`<input data-of="${k}" maxlength="300" dir="auto" aria-label="Offer ${k+1}" placeholder="Offer ${k+1}" value="${e(it.offers[k]||"")}" style="flex:1 1 84px;width:84px;min-width:0;min-height:38px">`).join("")}</div>`;
+            ${Array.from({length:cols},(_,k)=>`<input data-of="${k}" maxlength="300" dir="auto" aria-label="Offer ${k+1}" placeholder="Offer ${k+1}" value="${e(it.offers[k]||"")}" style="flex:1 1 84px;width:84px;min-width:0;min-height:38px">`).join("")}<span data-nd style="flex:1 1 100%">${normalBox(it)}</span></div>`;
           const draw=()=>{$("[data-rows]").innerHTML=items.map(row).join("");sum();};
           const edit=ev=>{const el=ev.target.closest("[data-row]");if(!el)return;const it=items[+el.dataset.row],q=ev.target;err("");
+            if(q.matches("[data-setn]")){it.setNormal=q.checked;return;}
             if(q.matches("[data-on]"))it.on=q.checked;
-            else if(q.matches("[data-prod]")){it.typed=q.value;it.pid=byName.get(q.value.trim().toLowerCase())||null;it.unsure=false;}
+            else if(q.matches("[data-prod]")){it.typed=q.value;it.pid=byName.get(q.value.trim().toLowerCase())||null;it.unsure=false;it.setNormal=false;}
             else if(q.matches("[data-of]"))it.offers[+q.dataset.of]=offerCell(q.value);
-            el.querySelector("[data-st]").innerHTML=status(it);sum();};
+            el.querySelector("[data-st]").innerHTML=status(it);if(!q.matches("[data-of]"))el.querySelector("[data-nd]").innerHTML=normalBox(it);sum();};
           $("[data-rows]").addEventListener("input",edit);
           ["#ouFrom","#ouTo"].forEach(q=>$(q).addEventListener("change",sum));
-          $("[data-add]").addEventListener("click",()=>{items.push({line:"",note:"",offers:[],pid:null,typed:"",unsure:false,auto:null,on:true});draw();const l=$("[data-rows]").lastElementChild;l.scrollIntoView({block:"nearest"});l.querySelector("[data-prod]").focus();});
+          $("[data-add]").addEventListener("click",()=>{items.push({line:"",note:"",normal:"",setNormal:false,offers:[],pid:null,typed:"",unsure:false,auto:null,on:true});draw();const l=$("[data-rows]").lastElementChild;l.scrollIntoView({block:"nearest"});l.querySelector("[data-prod]").focus();});
           $("[data-cancel]").addEventListener("click",()=>fin(null));
           $("[data-ok]").addEventListener("click",async()=>{
             const f=$("#ouFrom").value,to=$("#ouTo").value,on=items.filter(x=>x.on);
@@ -523,11 +531,11 @@
             let b=on.find(x=>!x.pid);if(b)return stop("Choose the product for every row, or untick the row.",b);
             b=on.find(x=>!x.offers.some(Boolean));if(b)return stop("Type the offer for every row, or untick the row.",b);
             const seen=new Set();b=on.find(x=>seen.has(x.pid)||!seen.add(x.pid));if(b)return stop(`${byPid.get(b.pid).name} is in the list twice. Untick one of them.`,b);
-            const groups=new Map();on.forEach(x=>[...new Set(x.offers.filter(Boolean))].forEach(o=>{const k=o+"|"+x.note;if(!groups.has(k))groups.set(k,{text:o,notes:x.note,products:[]});groups.get(k).products.push(x.pid);}));
+            const groups=new Map();on.forEach(x=>[...new Set(x.offers.filter(Boolean))].forEach((o,i)=>{const k=i+"|"+o+"|"+x.note;if(!groups.has(k))groups.set(k,{text:o,notes:x.note,position:i,products:[]});groups.get(k).products.push(x.pid);}));
             // Remember hand-picked names, except ones with numbers: 100 ml and 200 ml would look the same.
             const aliases=on.filter(x=>x.line&&x.pid!==x.auto&&!/\d/.test(digitsEn(x.line))).map(x=>({alias:aliasKey(x.line),product_id:x.pid})).filter(a=>a.alias);
             const btn=$("[data-ok]");setButtonBusy(btn,true,"Saving…");
-            try{const r=await supabaseClient.rpc("admin_save_offers",{p_offers:[...groups.values()],p_starts:f,p_ends:to,p_replace:overlap()>0&&$("[data-replace]").checked,p_aliases:aliases,p_notify:$("[data-notify]").checked});
+            try{const r=await supabaseClient.rpc("admin_save_offers",{p_offers:[...groups.values()],p_starts:f,p_ends:to,p_replace:overlap()>0&&$("[data-replace]").checked,p_aliases:aliases,p_notify:$("[data-notify]").checked,p_normals:on.filter(x=>x.setNormal&&newNormal(x)).map(x=>({product_id:x.pid,normal:newNormal(x)}))});
               if(r.error)throw r.error;fin(on.length);}catch(x){err(x.message);setButtonBusy(btn,false);}});
           draw();});
     }
