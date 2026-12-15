@@ -573,16 +573,16 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  const td=todayISO();
  tp.rows=[{id:'p1',name:'Prod X',composition:'Paracetamol 500 mg',net_price:1200,public_price:1500,normal_offer:'10+1',talking_points:'For mild pain.',target_specialties:['أطفال'],points_updated_at:'2026-12-01T00:00:00Z'},{id:'p2',name:'Prod Y',talking_points:null,target_specialties:[]},{id:'p3',name:'Argifull Syr',target_specialties:[]},{id:'p4',name:'Argifull Fort',target_specialties:[]},{id:'p5',name:'أموكسيل شراب',target_specialties:[]}];
  tp.dists=[{id:'d1',name:'Agent A',list_uploaded_at:new Date().toISOString(),list_unmatched:[]},{id:'d2',name:'Agent B',list_uploaded_at:null,list_unmatched:[]}];
- tp.avail=new Map([['d1',new Set(['p1'])]]);tp.offers=[{id:'o1',offer_text:'10+3',starts_on:shiftISO(td,-1),ends_on:shiftISO(td,5)},{id:'o2',offer_text:'Old',starts_on:shiftISO(td,-20),ends_on:shiftISO(td,-10)}];tp.offerProducts=[{offer_id:'o1',product_id:'p1'},{offer_id:'o2',product_id:'p2'}];tp.page=0;
+ tp.avail=new Map([['d1',new Set(['p1'])]]);tp.lines=new Map([['d1|p1',{line:'Prod X | 10+1 / 10+3',edited:false}]]);tp.page=0;
  fillTpFilter();byId('tpSearch').value='';byId('tpFilter').value='';renderTalkingPoints();
  const card=n=>[...byId('tpList').querySelectorAll('.tp-card')].find(c=>c.textContent.includes(n));
  ok('product info: everyone sees every product',!!card('Prod X')&&!!card('Prod Y')&&!byId('tpList').querySelector('[data-tp-edit]'));
  ok('product info: composition, prices and normal offer',card('Prod X').textContent.includes('Paracetamol 500 mg')&&card('Prod X').textContent.includes('1,200')&&card('Prod X').textContent.includes('1,500')&&card('Prod X').textContent.includes('10+1'));
- ok('product info: running factory offer shows, ended one does not',card('Prod X').textContent.includes('10+3')&&!card('Prod Y').textContent.includes('Old'));
+ ok('product info: the distributor offer shows, with only the better-than-normal deal marked',[...card('Prod X').querySelectorAll('.dist-offers .deal')].map(x=>x.textContent+(x.classList.contains('exc')?'!':'')).slice(0,2).join()==='10+1,10+3!'&&!!card('Prod X').querySelector('.status-tag.pending'));
  ok('product info: availability per distributor, Unknown before a list',card('Prod X').querySelector('.avail.yes')&&card('Prod Y').querySelector('.avail.no')&&card('Prod X').querySelector('.avail.unk')&&card('Prod X').querySelector('.avail.unk').textContent.includes('Agent B'));
  ok('product info: note about the distributor without a list',byId('tpNote').textContent.includes('Agent B')&&!byId('tpNote').classList.contains('hidden'));
  byId('tpFilter').value='offer';renderTalkingPoints();
- ok('product info: filter by factory offer',!!card('Prod X')&&!card('Prod Y'));
+ ok('product info: filter by exceptional offer',!!card('Prod X')&&!card('Prod Y'));
  byId('tpFilter').value='d:d1';renderTalkingPoints();
  ok('product info: filter by distributor availability',!!card('Prod X')&&!card('Prod Y'));
  byId('tpFilter').value='';renderTalkingPoints();
@@ -595,7 +595,7 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('lists: a remembered match is used next time',mm2.found.get('p1')&&mm2.found.get('p1').sure);
  // review and save a list
  currentProfile={id:'a1',role:'platform_admin',status:'active'};tp.aliases=[];
- let listArgs=null;supabaseClient.rpc=async(n,a)=>{if(n==='admin_set_distributor_list'){listArgs=a;return {data:2,error:null};}if(n==='admin_set_product_info'||n==='admin_save_offer'){supabaseClient.__last=[n,a];return {data:'x',error:null};}return realRpc2.call(supabaseClient,n,a);};
+ let listArgs=null;supabaseClient.rpc=async(n,a)=>{if(n==='admin_set_distributor_list'){listArgs=a;return {data:2,error:null};}if(n==='admin_set_product_info'){supabaseClient.__last=[n,a];return {data:'x',error:null};}return realRpc2.call(supabaseClient,n,a);};
  const rv=reviewDistributorList(tp.dists[1],{lines:['Argifull Syr','mystery line'],source:'excel'});await wait(10);
  const dlg=document.querySelector('dialog');
  ok('lists: unlikely lines are folded away',!!dlg.querySelector('[data-um-all]'));dlg.querySelector('[data-um-all]').click();await wait(5);
@@ -615,11 +615,23 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  const la=supabaseClient.__last;
  ok('product info: admin saves all fields',la&&la[0]==='admin_set_product_info'&&la[1].p_product_id==='p2'&&la[1].p_info.composition==='Ibuprofen 400 mg'&&la[1].p_info.net_price===900&&la[1].p_info.target_specialties.join()==='نسائية'&&card('Prod Y').textContent.includes('Fast relief'));
  const tpSnap=tp.rows;
- // factory offer editor
- editOffer(null);await wait(10);const od=document.querySelector('dialog');
- od.querySelector('#ofText').value='5+2';od.querySelector('input[type=checkbox][value="p3"]').click();await wait(5);
- od.querySelector('[data-ok]').click();await wait(20);
- ok('offers: saving sends products, period and notify',supabaseClient.__last[0]==='admin_save_offer'&&supabaseClient.__last[1].p_product_ids.join()==='p3'&&supabaseClient.__last[1].p_notify===true&&supabaseClient.__last[1].p_offer_text==='5+2');
+ // offers: the rule, the editor and what an upload replaces
+ {const dl=(n,t)=>offerDeals(t).filter(x=>beatsNormal({normal_offer:n},x)).map(x=>x.t).join();
+ ok('offers: same deal written differently is not exceptional, a better one is',dl('10+5','2+1')===''&&dl('10+5','10+5 / 2+1 / 10+6')==='10+6'&&dl('10+2','5+2')==='5+2'&&dl('10+3','5+1')==='');
+ ok('offers: without a normal offer any offer is exceptional',dl(null,'10+3')==='10+3'&&dl('special price','10+3')==='');
+ ok('offers: read smallest first, Arabic digits and joined text included',dealText('x 500 | 15+18/50+65 /1+1')==='1+1 / 15+18 / 50+65'&&dealText('x | ١٠+٥')==='10+5'&&dealText('نوفولجين 12')==='');
+ const keep=[supabaseClient.rpc,tp.avail,tp.lines],sentO=[];supabaseClient.rpc=async(n,a)=>{sentO.push([n,a]);return {data:1,error:null};};
+ tp.avail=new Map([['d1',new Set(['p1','p3'])]]);tp.lines=new Map([['d1|p1',{line:'Prod X | 10+3 جديد',edited:true}],['d1|p3',{line:'Argi | 5+1',edited:false}]]);
+ ok('offers: the note beside an offer is kept',distOffer(tp.dists[0],tp.rows[0]).note==='جديد');
+ const ch=listOfferChanges(tp.dists[0],new Map([['p1','Prod X | 10+2'],['p3','Argi | 10+3']]));
+ ok('offers: an upload lists replaced edits apart from other changes',ch.edits.length===1&&ch.edits[0].x.old==='10+3'&&ch.edits[0].x.new==='10+2'&&ch.changed.length===1&&ch.changed[0].n==='Argifull Syr');
+ const rvh=reviewDistributorList(tp.dists[0],{lines:null,source:'manual'});await wait(10);document.querySelector('dialog [data-ok]').click();await rvh;
+ ok('offers: editing a list by hand keeps its offers',sentO[0][0]==='admin_set_distributor_list'&&sentO[0][1].p_lines.p3==='Argi | 5+1');
+ const eo=editOffers(tp.rows.find(x=>x.id==='p1'));await wait(10);const od=document.querySelector('dialog');
+ ok('offers: the editor shows the normal offer and distributors that have the product, notify off',od.querySelectorAll('[data-eo]').length===1&&od.querySelector('[data-eo]').value==='10+3 جديد'&&!od.querySelector('[data-notify]').checked);
+ od.querySelector('[data-eo]').value='10+6';od.querySelector('[data-ok]').click();await wait(20);
+ const so=sentO.find(x=>x[0]==='admin_set_product_offers')[1];ok('offers: saving sends only what changed',so.p_product_id==='p1'&&so.p_offers.d1==='10+6'&&so.p_notify===false);
+ await wait(20);[supabaseClient.rpc,tp.avail,tp.lines]=keep;tp.rows=tpSnap;}
  // visit form: chosen product first, specialty match suggested
  await wait(30);tp.rows=tpSnap;tp.dists=[];tp.avail=new Map();
  currentProfile={id:'m1',role:'member',status:'active'};
@@ -634,7 +646,7 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  tp.rows=[{id:'q1',name:'Paramax 120 mg Suspension',name_ar:'باراماكس 120 ملغ معلق',is_sample:true,composition:'باراسيتامول 120 ملغ / 5 مل',target_specialties:[]},{id:'q2',name:'Azmatalin Syrup',name_ar:'ازماتالين شراب',is_sample:false,target_specialties:[]},{id:'q3',name:'Vita Zinc Drops',name_ar:'فيتا زنك نقط',is_sample:true,target_specialties:[]}];
  const mx=matchListLines(['باراماكس 120 ملغ معلق | 10800','ازماتالين شراب','VITA ZINC DROPS 50ml'],[]);
  ok('lists: Arabic and English lines both match',mx.found.get('q1')&&mx.found.get('q1').sure&&mx.found.get('q2')&&mx.found.get('q2').sure&&mx.found.get('q3')&&mx.found.get('q3').sure);
- tp.dists=[];tp.offers=[];tp.offerProducts=[];tp.page=0;fillTpFilter();byId('tpSearch').value='ازماتالين';byId('tpFilter').value='';renderTalkingPoints();
+ tp.dists=[];tp.page=0;fillTpFilter();byId('tpSearch').value='ازماتالين';byId('tpFilter').value='';renderTalkingPoints();
  ok('product info: search by Arabic name',byId('tpList').textContent.includes('Azmatalin Syrup')&&!byId('tpList').textContent.includes('Paramax'));
  byId('tpSearch').value='';byId('tpFilter').value='';tp.rows[0].category='medicines';tp.rows[1].category='supplements';renderTalkingPoints();byId('tpCat').value='medicines';renderTalkingPoints();
  ok('product info: no samples-only option; group filter',![...byId('tpFilter').options].some(o=>o.value==='samples')&&byId('tpCat').options.length===3);
@@ -666,7 +678,7 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  // product info compact list + coverage unassigned areas
  {const snap=tp.rows;currentProfile={id:'m1',role:'member',status:'active'};tp.open=new Set();
  tp.rows=[{id:'s1',name:'Zed 125 Syrup',name_ar:'زيد 125 شراب',pack_form:'شراب · 60 مل',net_price:22300,public_price:27000,normal_offer:'3+10',composition:'سيفوروكسيم 125 ملغ',target_specialties:[]},{id:'s2',name:'Zed 500 Tablets',name_ar:'زيد 500 مضغوطات',pack_form:'مضغوطات · 10 مضغوطات',target_specialties:[]}];
- tp.dists=[{id:'d1',name:'Agent A',list_uploaded_at:new Date().toISOString()}];tp.avail=new Map([['d1',new Set(['s1'])]]);tp.offers=[];tp.offerProducts=[];tp.page=0;
+ tp.dists=[{id:'d1',name:'Agent A',list_uploaded_at:new Date().toISOString()}];tp.avail=new Map([['d1',new Set(['s1'])]]);tp.page=0;
  byId('tpSearch').value='';byId('tpFilter').value='';byId('tpForm').value='';renderTalkingPoints();
  const c1=byId('tpList').querySelector('[data-tp-id="s1"]');
  ok('product info: one compact row per product, details folded',!!c1&&!c1.classList.contains('open')&&c1.querySelector('.tp-sub').textContent.includes('22,300')&&c1.querySelector('.avail-dot.yes'));
@@ -683,16 +695,16 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  currentProfile={id:'p3',role:'platform_admin',status:'active'};}
  // inventory subnav: admin-only subs appear on first open
  {buildSubnav();currentProfile={id:'p3',role:'platform_admin',status:'active'};delete subState.inventory;
- byId('distCard').classList.add('hidden');byId('offersCard').classList.add('hidden');applySub('inventory');
+ byId('distCard').classList.add('hidden');applySub('inventory');
  const bar=document.querySelector('.subnav[data-for="inventory"]');const distBtn=bar&&bar.querySelector('[data-sub-key="dist"]');
  const hiddenBefore=!!distBtn&&distBtn.classList.contains('hidden');
  try{renderInventoryData();}catch(e){}
- ok('inventory: Distributors and Factory offers tabs show on first open for admin',hiddenBefore&&!distBtn.classList.contains('hidden')&&!bar.querySelector('[data-sub-key="offers"]').classList.contains('hidden'));}
+ ok('inventory: Distributors tab shows on first open for admin, and Factory offers is gone',hiddenBefore&&!distBtn.classList.contains('hidden')&&!bar.querySelector('[data-sub-key="offers"]'));}
  // all products samples, availability sort, doctor personal info
  {const snap=tp.rows,sd=tp.dists,sa=tp.avail;currentProfile={id:'m1',role:'member',status:'active'};tp.open=new Set();
  tp.rows=[{id:'a',name:'Alpha',target_specialties:[]},{id:'b',name:'Beta',target_specialties:[]},{id:'c',name:'Gamma',target_specialties:[]},{id:'d',name:'Delta',target_specialties:[]}];
  const now=new Date().toISOString();tp.dists=[{id:'d1',name:'A',list_uploaded_at:now},{id:'d2',name:'B',list_uploaded_at:now},{id:'d3',name:'C',list_uploaded_at:now}];
- tp.avail=new Map([['d1',new Set(['c','b'])],['d2',new Set(['c','b'])],['d3',new Set(['c','d'])]]);tp.offers=[];tp.offerProducts=[];tp.page=0;
+ tp.avail=new Map([['d1',new Set(['c','b'])],['d2',new Set(['c','b'])],['d3',new Set(['c','d'])]]);tp.page=0;
  byId('tpSearch').value='';byId('tpFilter').value='';byId('tpForm').value='';renderTalkingPoints();
  const order=[...byId('tpList').querySelectorAll('[data-tp-id]')].map(x=>x.dataset.tpId).join('');
  ok('product info: products at the most distributors first, then A to Z',order==='cbda');
@@ -894,7 +906,7 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('finance: Excel model lists changes from last month',M.changes.some(x=>x.col==='Basic salary'&&x.was===550000&&x.now===600000)&&M.changes.some(x=>x.col==='Unpaid leave'));
  fin.period=null;fin.lines=[];fin.unpaid=[];}
  // product cards: tabs, dosage, competitor list
- {currentProfile={id:'p3',role:'platform_admin',status:'active'};tp.dists=[];tp.offers=[];tp.offerProducts=[];
+ {currentProfile={id:'p3',role:'platform_admin',status:'active'};tp.dists=[];
  const cl=Array.from({length:9},(_,i)=>({name:'Comp '+i,company:'Co',detail:'B1 100 mg',price:String(10000+i),pack:'20 Tab'}));
  const P={id:'zz',name:'Vita Nerve',composition:'B1 200 mg',dosage:'Once daily',talking_points:'Strong',target_specialties:[],competitor_list:cl,public_price:30000};
  const box=document.createElement('div');box.innerHTML=tpCard(P,{open:true});document.body.appendChild(box);const c=box.firstElementChild;
@@ -1024,9 +1036,9 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('lists: Arabic for a notification with offer changes',trAr('Offer changed (2): A، B · Available now (1): C · Not available now (1): D')==='تغيّر العرض (2): A، B · أصبح متوفراً (1): C · لم يعد متوفراً (1): D'&&trAr('Offer changed (1): A')==='تغيّر العرض (1): A'&&trAr('Offer changed (1): A · Not available now (2): B')==='تغيّر العرض (1): A · لم يعد متوفراً (2): B'&&trAr('Available now (1): C')==='أصبح متوفراً (1): C');}
  {const snapR=tp.rows,snapD=tp.dists,snapA=tp.avail;currentProfile={id:'a1',role:'platform_admin',status:'active'};
  tp.rows=[{id:'z1',name:'Zeta Syrup',target_specialties:[]},{id:'z2',name:'Omega Drops',target_specialties:[]}];
- tp.dists=[{id:'dd1',name:'Dist One',list_uploaded_at:'2026-12-14',list_changes:{at:'2026-12-14',first:false,gained:[],lost:[],offers:['z1']}}];tp.avail=new Map([['dd1',new Set(['z1'])]]);
- tp.offers=[];tp.offerProducts=[];tp.page=0;fillTpFilter();byId('tpSearch').value='';byId('tpFilter').value='d:dd1';renderTalkingPoints();
- ok('products page: latest list shows offer changes',byId('tpNote').textContent.includes('Offer changed')&&byId('tpNote').textContent.includes('Zeta Syrup'));
+ tp.dists=[{id:'dd1',name:'Dist One',list_uploaded_at:'2026-12-14',list_changes:{at:'2026-12-14',first:false,gained:[],lost:[],offers:['z1'],offer_text:{z1:{old:'10+8',new:'10+5'}}}}];tp.avail=new Map([['dd1',new Set(['z1'])]]);
+ tp.page=0;fillTpFilter();byId('tpSearch').value='';byId('tpFilter').value='d:dd1';renderTalkingPoints();
+ ok('products page: latest list shows offer changes',byId('tpNote').textContent.includes('Offer changed')&&byId('tpNote').textContent.includes('Zeta Syrup: 10+5 (was 10+8)'));
  byId('tpFilter').value='';tp.rows=snapR;tp.dists=snapD;tp.avail=snapA;renderTalkingPoints();}
  {const snapD=tp.dists;tp.dists=[{id:'x1',name:'Hiba'},{id:'x2',name:'Samman'},{id:'x3',name:'Sham'},{id:'x4',name:'داما'}];
  ok('products page: distributor circles show a letter, two letters when names share one',distInitial(tp.dists[0])==='H'&&distInitial(tp.dists[1])==='Sa'&&distInitial(tp.dists[2])==='Sh'&&distInitial(tp.dists[3])==='د');
@@ -1073,56 +1085,26 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('sub-tab hover: a failed load is tried again on press',!subWarm['coaching/score']);
  ok('sub-tab hover: Finance waits for the press',warmSub('finance','payroll')===false);
  SUB_LOADERS.inventory=keepL;SUB_LOADERS.coaching=keepC;byId('inventoryManagementPage').classList.add('hidden');subWarm={};currentProfile=keepP;}
- // upload offers from Excel
- {window.Element.prototype.scrollIntoView=window.Element.prototype.scrollIntoView||function(){};const keepP=currentProfile,keepR=tp.rows,keepRpc=supabaseClient.rpc,keepA=tp.aliases;currentProfile={id:'a1',role:'platform_admin',status:'active'};tp.aliases=[];
- tp.rows=[{id:'u1',name:'Osteofix Tablets',name_ar:'اوستيوفيكس مضغوطات',normal_offer:'5 + 10'},{id:'u2',name:'Osteofix Syrup',name_ar:'اوستيوفيكس شراب',normal_offer:'3+10'},{id:'u3',name:'Pronto Vita',name_ar:'برونتو فيتا',normal_offer:'5+5'},{id:'u4',name:'Pronto Vita Plus',name_ar:'برونتو فيتا بلس'}];
- tp.dists=[{id:'d1',name:'Dam'}];tp.offers=[{id:'e1',offer_text:'1+1',starts_on:'2026-12-01',ends_on:'2026-12-31'}];tp.offerProducts=[{offer_id:'e1',product_id:'u1'}];
- const R=[['العروض الاستثنائية للمتممات شهر 12/2026'],['الرقم','اسم الصنف','العرض الطبيعي','العرض 1','العرض 2'],[1,'اوستيوفيكس مضغوطات','5+10','8 + 10','--'],[2,'اوستيوفيكس شراب','3+10','٨+١٠',''],[3,'برونتو فيتا','10+10','18+15','65+50'],[4,'شيء مجهول','1+1','2+2','-'],[5,'برونتو فيتا بلس','10+10','--','--']];
- const src=parseOfferSheets([{name:'Sheet1',rows:R}],'x.xlsx');
- ok('offer upload: reads offer columns, not the normal offer',src.items.length===4&&src.items[0].offers.join()==='8+10'&&src.items[1].offers.join()==='8+10'&&src.items[2].offers.join()==='18+15,65+50');
- ok('offer upload: month in the title sets the period; rows without an offer are counted',src.period.from==='2026-12-01'&&src.period.to==='2026-12-31'&&src.skipped===1);
- const bad=f=>{try{f();return '';}catch(e){return e.message;}};
- ok('offer upload: a distributor workbook is refused',bad(()=>parseOfferSheets([{name:'Dam',rows:[['اسم المادة','العرض'],['x','1+1']]}],'')).includes('distributor list'));
- ok('offer upload: a sheet without headings is refused',bad(()=>parseOfferSheets([{name:'S',rows:[['برونتو','1+1']]}],'')).includes('heading row'));
- let sent=[];supabaseClient.rpc=async(n,a)=>{sent.push([n,a]);return {data:3,error:null};};
- const pr=reviewOffers(src);await wait(10);const d=document.querySelector('dialog'),rowEl=i=>d.querySelector('[data-row="'+i+'"]');
- ok('offer upload: names are matched and unknown ones flagged',rowEl(2).querySelector('[data-prod]').value==='Osteofix Tablets'&&rowEl(1).querySelector('[data-prod]').value==='Pronto Vita'&&rowEl(0).querySelector('[data-prod]').value===''&&!!rowEl(0).querySelector('.status-tag.suspended'));
- ok('offer upload: products that already have an offer are pointed out',!d.querySelector('[data-repwrap]').classList.contains('hidden')&&d.querySelector('[data-reptext]').textContent.startsWith('1 of'));
- ok('offer upload: a different normal offer is pointed out and not updated unless ticked',!!rowEl(1).querySelector('[data-setn]')&&!rowEl(1).querySelector('[data-setn]').checked&&!rowEl(2).querySelector('[data-setn]')&&!rowEl(3).querySelector('[data-setn]'));
- rowEl(1).querySelector('[data-setn]').click();
- d.querySelector('[data-ok]').click();await wait(10);
- ok('offer upload: nothing is saved while a row has no product',sent.length===0&&!d.querySelector('[data-err]').classList.contains('hidden'));
- const set=(i,q,v)=>{const x=rowEl(i).querySelector(q);x.value=v;x.dispatchEvent(new window.Event('input',{bubbles:true}));};
- set(0,'[data-prod]','Pronto Vita');d.querySelector('[data-ok]').click();await wait(10);
- ok('offer upload: the same product twice is refused',sent.length===0&&d.querySelector('[data-err]').textContent.includes('twice'));
- set(0,'[data-prod]','Pronto Vita Plus');set(0,'[data-of="0"]','3 + 3');d.querySelector('[data-notify]').click();d.querySelector('[data-ok]').click();const n=await pr;
- const a=sent[0]&&sent[0][1];
- ok('offer upload: one save with products grouped by offer',n===4&&sent.length===1&&sent[0][0]==='admin_save_offers'&&a.p_offers.length===4&&a.p_offers.find(o=>o.text==='8+10').products.join()==='u1,u2'&&a.p_offers.find(o=>o.text==='3+3').products.join()==='u4');
- ok('offer upload: period, replace and notify are sent as chosen',a.p_starts==='2026-12-01'&&a.p_ends==='2026-12-31'&&a.p_replace===true&&a.p_notify===false);
- ok('offer upload: only the ticked normal offer is updated',a.p_normals.length===1&&a.p_normals[0].product_id==='u3'&&a.p_normals[0].normal==='10+10');
- ok('offer upload: offer order is kept',a.p_offers.find(o=>o.text==='18+15').position===0&&a.p_offers.find(o=>o.text==='65+50').position===1);
- {const t0=todayISO();tp.offers=[{id:'z2',offer_text:'65+50',starts_on:t0,ends_on:t0,position:1},{id:'z1',offer_text:'18+15',starts_on:t0,ends_on:t0,position:0}];tp.offerProducts=[{offer_id:'z2',product_id:'u3'},{offer_id:'z1',product_id:'u3'}];const h=document.createElement('div');h.innerHTML=offerLines(activeOffers('u3'));ok('product card: two factory offers share one line in order',h.querySelectorAll('.tp-offer').length===1&&h.textContent.includes('18+15 or 65+50'));}
- ok('offer upload: a hand-picked name is remembered',a.p_aliases.length===1&&a.p_aliases[0].product_id==='u4');
- ok('offer upload: Arabic texts',['Upload offers','Check the offers','Save offers','Choose the product','New factory offers'].every(x=>trAr(x)&&trAr(x)!==x));
- currentProfile=keepP;tp.rows=keepR;tp.aliases=keepA;tp.dists=[];tp.offers=[];tp.offerProducts=[];supabaseClient.rpc=keepRpc;}
+ // offer changes say the new and the previous offer, in both languages
+ ok('lists: Arabic keeps old and new offers the right way round',trAr('Offer changed (1): Suprafix 200 mg: 10+5 (was 10+8)')==='تغيّر العرض (1): Suprafix 200 mg: \u206610+5\u2069 (كان \u206610+8\u2069)'&&trAr('Samman: 10+6 (was no offer)')==='Samman: \u206610+6\u2069 (كان بلا عرض)');
  // overview: quick product search
- {const K=[tp.rows,tp.dists,tp.offers,tp.offerProducts,tp.avail,currentProfile],t0=todayISO();currentProfile={id:'m1',role:'member',status:'active'};pq.at=Date.now();
+ {const K=[tp.rows,tp.dists,tp.lines,tp.avail,currentProfile];currentProfile={id:'m1',role:'member',status:'active'};pq.at=Date.now();
  tp.rows=[{id:'q1',name:'Pronto Vita',name_ar:'برونتو فيتا',normal_offer:'5+5',composition:'x',target_specialties:[]},{id:'q2',name:'Pronto Vita Plus',name_ar:'برونتو فيتا بلس',target_specialties:[]},{id:'q3',name:'Zed 125',name_ar:'زيد 125',target_specialties:[]}];
  tp.dists=[{id:'d1',name:'Hiba',list_uploaded_at:new Date().toISOString()},{id:'d2',name:'Dam',list_uploaded_at:new Date().toISOString()}];tp.avail=new Map([['d1',new Set(['q1'])]]);
- tp.offers=[{id:'b',offer_text:'65+50',starts_on:t0,ends_on:t0,position:1},{id:'a',offer_text:'18+15',starts_on:t0,ends_on:t0,position:0}];tp.offerProducts=[{offer_id:'a',product_id:'q1'},{offer_id:'b',product_id:'q1'}];
+ tp.lines=new Map([['d1|q1',{line:'x | 5+5 / 15+18 / 50+65',edited:false}]]);
  const type=async v=>{byId('pqSearch').value=v;byId('pqSearch').dispatchEvent(new window.Event('input',{bubbles:true}));await wait(180);},names=()=>[...byId('pqList').querySelectorAll('.tp-name bdi')].map(x=>x.textContent);
  renderPq();ok('overview search: nothing shows until something is typed',byId('pqOut').classList.contains('hidden')&&byId('overviewPage').firstElementChild.id==='pqCard');
  await type('برون');ok('overview search: Arabic letters find the product, available ones first',names().join()==='Pronto Vita,Pronto Vita Plus');
  const c1=byId('pqList').querySelector('.tp-card');
- ok('overview search: offer and distributors show without opening',!c1.classList.contains('open')&&c1.querySelector('.tp-facts').textContent.includes('18+15 or 65+50')&&!!c1.querySelector('.tp-facts .avail.yes')&&!!c1.querySelector('.tp-facts .avail.no')&&c1.querySelector('.tp-sub').textContent.includes('5+5'));
+ ok('overview search: offer and distributors show without opening',!c1.classList.contains('open')&&c1.querySelector('.tp-facts').textContent.includes('5+5 / 15+18 / 50+65')&&c1.querySelectorAll('.tp-facts .deal.exc').length===2&&!!c1.querySelector('.tp-facts .avail.yes')&&!!c1.querySelector('.tp-facts .avail.no')&&c1.querySelector('.tp-sub').textContent.includes('5+5'));
  c1.querySelector('[data-tp-toggle]').click();renderPq();ok('overview search: a quiet refresh keeps the open card open',byId('pqList').querySelector('.tp-card')===c1&&c1.classList.contains('open'));
  await type('pronto plus');ok('overview search: separate words match',names().join()==='Pronto Vita Plus');
- await type('');byId('pqOffers').click();ok('overview: Factory offers lists only products on offer',names().join()==='Pronto Vita'&&byId('pqOffers').getAttribute('aria-pressed')==='true');
+ await type('');byId('pqOffers').click();ok('overview: Exceptional offers lists only products with one',names().join()==='Pronto Vita'&&byId('pqOffers').getAttribute('aria-pressed')==='true');
  byId('pqClose').click();ok('overview search: Close clears everything',byId('pqOut').classList.contains('hidden')&&byId('pqOffers').getAttribute('aria-pressed')==='false');
  tp.rows=Array.from({length:12},(_,i)=>({id:'n'+i,name:'Many '+i,target_specialties:[]}));await type('many');
  ok('overview search: long results link to Product info',names().length===8&&byId('pqList').querySelector('[data-pq-all]').textContent.includes('12'));
  ok('overview search: members get no edit button',!byId('pqList').querySelector('[data-tp-edit]'));
- byId('pqClose').click();[tp.rows,tp.dists,tp.offers,tp.offerProducts,tp.avail,currentProfile]=K;}
+ byId('pqClose').click();[tp.rows,tp.dists,tp.lines,tp.avail,currentProfile]=K;}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;

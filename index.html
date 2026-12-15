@@ -74,7 +74,7 @@
         <div class="heading"><div><h1 id="pageTitle">Good day</h1><p class="sub" id="pageSubtitle">Your operational workspace at a glance.</p></div><span class="pill">● Secure session active</span></div>
         <div id="overviewPage">
           <section class="card pq" id="pqCard" aria-label="Find a product">
-            <div class="pq-bar"><input id="pqSearch" type="search" dir="auto" maxlength="100" autocomplete="off" enterkeyhint="search" placeholder="Search products" aria-label="Search products"><button type="button" class="action-btn secondary" id="pqOffers" aria-pressed="false">Factory offers</button></div>
+            <div class="pq-bar"><input id="pqSearch" type="search" dir="auto" maxlength="100" autocomplete="off" enterkeyhint="search" placeholder="Search products" aria-label="Search products"><button type="button" class="action-btn secondary" id="pqOffers" aria-pressed="false">Exceptional offers</button></div>
             <div id="pqOut" class="hidden"><div class="pq-head"><span class="fine" id="pqCount" role="status"></span><button type="button" class="link-btn hidden" id="pqClose">Close</button></div><div id="pqList"></div></div>
           </section>
           <section id="attnStrip" class="attn hidden" aria-label="Needs your attention"></section>
@@ -383,11 +383,6 @@
               <div id="distTable" class="admin-table-wrap" style="margin-top:14px"></div>
               <input type="file" id="distFile" class="hidden" accept=".xlsx,.xls,.csv,.pdf,image/*">
               <input type="file" id="distBulkFile" class="hidden" accept=".xlsx,.xls">
-            </section>
-            <section class="doctor-card hidden" data-sub="offers" id="offersCard">
-              <div class="doctor-toolbar"><div><h2>Factory offers</h2><p class="hint" style="margin:4px 0 0">Offers from the factory that apply at every distributor for a set period. They show on the product cards while they run.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="action-btn" id="offerUploadBtn">Upload offers</button> <button type="button" class="action-btn secondary" id="offerNewBtn">New offer</button></div></div>
-              <input type="file" id="offerFile" class="hidden" accept=".xlsx,.xls,.csv">
-              <div id="offersTable" class="admin-table-wrap" style="margin-top:12px"></div>
             </section>
             <section class="doctor-card" data-sub="stock">
               <div class="doctor-toolbar"><div><h2 id="catalogueTitle">Sample catalogue & stock</h2><p class="hint" id="catalogueHint" style="margin:4px 0 0">Live product balances. Platform Admin can also set minimum stock thresholds.</p></div><label class="sr-only" for="sampleSearch">Search sample products</label><input id="sampleSearch" type="search" placeholder="Search sample products"></div>

@@ -1,5 +1,5 @@
-    // ---- Product information, distributors (agents) and factory offers ----
-    const tp={open:new Set(),rows:null,dists:[],avail:new Map(),offers:[],offerProducts:[],aliases:null,specs:null,page:0,uploadFor:null};
+    // ---- Product information, distributors (agents) and their offers ----
+    const tp={open:new Set(),rows:null,dists:[],avail:new Map(),lines:new Map(),aliases:null,specs:null,page:0,uploadFor:null};
     const TP_COLS="id,name,name_ar,indication,is_sample,is_active,talking_points,points_updated_at,composition,pack_form,net_price,public_price,normal_offer,target_specialties,objections,competitors,price_updated_at,dosage,competitor_list,category";
     const TP_CATS=[["drops","Drops"],["ampoules","Ampoules"],["suppositories","Suppositories and ovules"],["supplements","Supplements"],["medicines","Medicines"],["antibiotics","Antibiotics"],["topicals","Creams, gels and ointments"],["psychiatric","Psychiatric"]];
     const LIST_BUCKET="distributor-lists",LIST_STALE_DAYS=14;
@@ -7,61 +7,74 @@
     const listAgeDays=iso=>Math.floor((Date.now()-new Date(iso).getTime())/864e5);
     const arNorm=s=>String(s||"").toLowerCase().normalize("NFKC").replace(/[ً-ٰٟـ]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/(\d)([a-z؀-ۿ])/g,"$1 $2").replace(/([a-z؀-ۿ])(\d)/g,"$1 $2").replace(/[^a-z0-9؀-ۿ]+/g," ").trim();
     const aliasKey=line=>arNorm(line).replace(/لا/g,"ال").split(" ").filter(t=>t&&!/^\d+$/.test(t)).join(" ");
-    function tpApply(prods,dists,avail,offers,ops){
-      tp.rows=prods||[];tp.dists=dists||[];tp.offers=offers||[];tp.offerProducts=ops||[];
-      tp.avail=new Map();(avail||[]).forEach(a=>{if(!tp.avail.has(a.distributor_id))tp.avail.set(a.distributor_id,new Set());tp.avail.get(a.distributor_id).add(a.product_id);});
+    function tpApply(prods,dists,avail){
+      tp.rows=prods||[];tp.dists=dists||[];
+      tp.avail=new Map();tp.lines=new Map();(avail||[]).forEach(a=>{if(!tp.avail.has(a.distributor_id))tp.avail.set(a.distributor_id,new Set());tp.avail.get(a.distributor_id).add(a.product_id);tp.lines.set(a.distributor_id+"|"+a.product_id,{line:a.source_line||"",edited:!!a.edited_at});});
       fillTpFilter();renderTalkingPoints();
-      if(currentProfile.role==="platform_admin"){renderDistributors();renderOffers();}
+      if(currentProfile.role==="platform_admin")renderDistributors();
       if(typeof renderPq==="function")renderPq();
     }
     async function loadTalkingPoints(force){
       if(tp.rows&&!force){renderTalkingPoints();return;}
       if(!tp.rows){const c=swrGet("tp");if(c){try{tpApply(...c);}catch(_){}}}
       const rows=fn=>fetchAllStage8Rows(fn);
-      const [prods,dists,avail,offers,ops]=await Promise.all([
+      const [prods,dists,avail]=await Promise.all([
         rows(()=>supabaseClient.from("sample_products").select(TP_COLS).eq("is_active",true).order("name").order("id")),
         rows(()=>supabaseClient.from("distributors").select("id,name,contact_person,phone,notes,list_uploaded_at,list_file_name,list_file_path,list_source,list_unmatched,list_row_count,list_changes").order("name").order("id")),
-        rows(()=>supabaseClient.from("distributor_availability").select("distributor_id,product_id").order("distributor_id").order("product_id")),
-        rows(()=>supabaseClient.from("exceptional_offers").select("id,offer_text,notes,starts_on,ends_on,created_at,position").order("starts_on",{ascending:false}).order("id")),
-        rows(()=>supabaseClient.from("exceptional_offer_products").select("offer_id,product_id").order("offer_id").order("product_id"))]);
-      swrSet("tp",[prods,dists,avail,offers,ops]);tpApply(prods,dists,avail,offers,ops);
+        rows(()=>supabaseClient.from("distributor_availability").select("distributor_id,product_id,source_line,edited_at").order("distributor_id").order("product_id"))]);
+      swrSet("tp",[prods,dists,avail]);tpApply(prods,dists,avail);
     }
-    function activeOffers(pid){const t=todayISO(),ids=new Set(tp.offerProducts.filter(x=>x.product_id===pid).map(x=>x.offer_id));return tp.offers.filter(o=>ids.has(o.id)&&o.starts_on<=t&&o.ends_on>=t).sort((a,b)=>a.ends_on.localeCompare(b.ends_on)||(a.position||0)-(b.position||0));}
-    // One line per end date, in the factory's order: "18+15 or 65+50 · until …".
-    function offerLines(offs,tag){tag=tag||"div";const e=escapeHtml,by=new Map();offs.forEach(o=>{if(!by.has(o.ends_on))by.set(o.ends_on,[]);const l=by.get(o.ends_on);if(!l.includes(o.offer_text))l.push(o.offer_text);});
-      return [...by].map(([end,l])=>`<${tag} class="tp-offer"><span>${l.length>1?"Factory offers":"Factory offer"}</span>: ${l.map(x=>`<bdi>${e(x)}</bdi>`).join(" <span>or</span> ")} · <span>until</span> <bdi dir="ltr">${e(end)}</bdi></${tag}>`).join("");}
+    // ---- Offers: each distributor's own offer, read from its list. An offer is exceptional when it beats the product's normal offer. ----
+    const digitsEn=s=>String(s??"").normalize("NFKC").replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+    const offerPart=line=>{const s=String(line||""),i=s.indexOf(" | ");return i<0?s:s.slice(i+3);};
+    function offerDeals(text){const seen=new Set();return [...digitsEn(text).matchAll(/(\d{1,3})\s*\+\s*(\d{1,3})/g)].map(m=>({q:+m[1],b:+m[2],t:`${+m[1]}+${+m[2]}`})).filter(x=>x.q>0&&!seen.has(x.t)&&seen.add(x.t)).map(x=>({...x,r:x.b/x.q})).sort((a,b)=>a.r-b.r||a.q-b.q);}
+    const dealText=line=>offerDeals(offerPart(line)).map(x=>x.t).join(" / ");
+    // No normal offer at all: every offer is exceptional. A normal offer written in words cannot be compared.
+    function beatsNormal(p,x){if(!String(p.normal_offer||"").trim())return true;const n=offerDeals(p.normal_offer);return n.length?x.r>n[0].r+1e-9:false;}
+    const lineOf=(d,pid)=>tp.lines.get(d.id+"|"+pid)||{line:"",edited:false};
+    function distOffer(d,p){const l=lineOf(d,p.id);return {deals:availOf(d,p.id)==="yes"?offerDeals(offerPart(l.line)).map(x=>({...x,exc:beatsNormal(p,x)})):[],edited:l.edited,
+      note:l.line.split(" | ").length===2?offerPart(l.line).replace(/[\d٠-٩]+\s*\+\s*[\d٠-٩]+/g," ").replace(/^[\s\/،,]+|[\s\/،,]+$/g,"").replace(/\s+/g," ").slice(0,60):""};}
+    const hasExc=p=>tp.dists.some(d=>distOffer(d,p).deals.some(x=>x.exc));
+    const dealsHtml=deals=>deals.length?`<bdi dir="ltr">${deals.map(x=>`<span class="deal${x.exc?" exc":""}">${escapeHtml(x.t)}</span>`).join(" / ")}</bdi>${deals.some(x=>x.exc)?'<span class="sr-only"> <span>Exceptional offer</span></span>':""}`:"";
     function availOf(d,pid){return !d.list_uploaded_at?"unk":(tp.avail.get(d.id)?.has(pid)?"yes":"no");}
+    const offerChangeHtml=(name,x)=>`<span class="och"><bdi>${escapeHtml(name)}</bdi>${x?`: <bdi dir="ltr">${x.new?escapeHtml(x.new):"—"}</bdi> <span class="fine">(<span>was</span> <bdi dir="ltr">${x.old?escapeHtml(x.old):"—"}</bdi>)</span>`:""}</span>`;
+    // Before saving a list: offers that will change, and the administrator's own edits it replaces.
+    function listOfferChanges(d,lines){const nameOf=id=>((tp.rows||[]).find(p=>p.id===id)||{}).name||"",ids=[...(tp.avail.get(d.id)||[])],out={changed:[],edits:[]};
+      ids.forEach(id=>{const cur=lineOf(d,id),has=lines.has(id),nw=has?dealText(lines.get(id)):"",old=dealText(cur.line);
+        if(cur.edited&&(!has||nw!==old))out.edits.push({n:nameOf(id),x:{new:nw,old}});else if(has&&cur.line&&lines.get(id)&&nw!==old)out.changed.push({n:nameOf(id),x:{new:nw,old}});});
+      const by=(a,b)=>a.n.localeCompare(b.n);out.changed.sort(by);out.edits.sort(by);return out;}
+    const listChangesHtml=c=>(c.edits.length?`<div class="fine"><span class="status-tag suspended">Your edits that this list replaces</span> ${c.edits.map(x=>offerChangeHtml(x.n,x.x)).join(" ")}</div>`:"")+(c.changed.length?`<details class="fine"><summary><span class="status-tag pending">Offer changed</span> ${c.changed.length}</summary>${c.changed.map(x=>offerChangeHtml(x.n,x.x)).join(" ")}</details>`:"");
     const hasInfo=p=>!!(p.composition||p.indication||p.talking_points||p.net_price!=null||p.public_price!=null||p.normal_offer||p.pack_form);
     function fillTpFilter(){
       const sel=byId("tpFilter"),old=sel.value,isAdmin=currentProfile.role==="platform_admin";
-      sel.innerHTML='<option value="">All products</option><option value="offer">With a factory offer</option>'+tp.dists.map(d=>`<option value="d:${escapeHtml(d.id)}">Available at ${escapeHtml(d.name)}</option>`).join("")+(isAdmin?'<option value="missing">Missing information</option>':"");
+      sel.innerHTML='<option value="">All products</option><option value="offer">With an exceptional offer</option>'+tp.dists.map(d=>`<option value="d:${escapeHtml(d.id)}">Available at ${escapeHtml(d.name)}</option>`).join("")+(isAdmin?'<option value="missing">Missing information</option>':"");
       if([...sel.options].some(o=>o.value===old))sel.value=old;
     }
     const tpFormOf=p=>String(p.pack_form||"").split("·")[0].replace(/\(.*?\)/g,"").trim().split(" ")[0]||"";
     const tpPackOf=p=>{const parts=String(p.pack_form||"").split("·");return (parts[1]||"").trim();};
     function tpCard(p,o){
-      o=o||{};const e=escapeHtml,isAdmin=currentProfile.role==="platform_admin"&&!o.noEdit,offs=activeOffers(p.id),specs=p.target_specialties||[];
+      o=o||{};const e=escapeHtml,isAdmin=currentProfile.role==="platform_admin"&&!o.noEdit,exc=hasExc(p),specs=p.target_specialties||[];
       const open=o.open!=null?!!o.open:!!tp.open?.has(p.id);
       const money=v=>v!=null?e(fmtMoney(v)):"—";
-      const sub=[(tpPackOf(p)||tpFormOf(p))?`<bdi>${e(tpPackOf(p)||tpFormOf(p))}</bdi>`:"",(p.net_price!=null||p.public_price!=null)?`<bdi dir="ltr">${money(p.net_price)} / ${money(p.public_price)}</bdi>`:"",p.normal_offer?`${o.facts?"<span>Normal offer</span>: ":""}<bdi>${e(p.normal_offer)}</bdi>`:""].filter(Boolean).join(" · ");
+      const sub=[(tpPackOf(p)||tpFormOf(p))?`<bdi>${e(tpPackOf(p)||tpFormOf(p))}</bdi>`:"",(p.net_price!=null||p.public_price!=null)?`<bdi dir="ltr">${money(p.net_price)} / ${money(p.public_price)}</bdi>`:"",p.normal_offer?`${o.facts?"<span>Normal offer</span>: ":""}<bdi dir="auto">${e(p.normal_offer)}</bdi>`:""].filter(Boolean).join(" · ");
       const dots=tp.dists.length?tp.dists.map(d=>{const a=availOf(d,p.id);return `<span class="avail-dot ${a}" title="${e(d.name)}: ${a==="yes"?"Available":a==="no"?"Not available":"Unknown"}" aria-label="${e(d.name)}: ${a==="yes"?"Available":a==="no"?"Not available":"Unknown"}">${e(distInitial(d))}</span>`;}).join(""):"";
-      const avail=tp.dists.length?`<div class="tp-avail">${tp.dists.map(d=>{const a=availOf(d,p.id);return `<span class="avail ${a}" title="${e(d.list_uploaded_at?String(d.list_uploaded_at).slice(0,10):"")}"><bdi>${e(d.name)}</bdi> <span>${a==="yes"?"Available":a==="no"?"Not available":"Unknown"}</span></span>`;}).join("")}</div>`:`<div class="tp-avail"><span class="avail unk"><span>Availability</span>: <span>Unknown</span></span></div>`;
+      const word=a=>a==="yes"?"Available":a==="no"?"Not available":"Unknown";
+      const avail=tp.dists.length?`<div class="dist-offers">${tp.dists.map(d=>{const a=availOf(d,p.id),o2=distOffer(d,p);return `<div><span class="avail ${a}" title="${e(d.list_uploaded_at?String(d.list_uploaded_at).slice(0,10):"")}"><bdi>${e(d.name)}</bdi> <span>${word(a)}</span></span>${a==="yes"?(o2.deals.length?dealsHtml(o2.deals):'<span class="fine">No offer listed</span>'):""}${a==="yes"&&o2.note?` <span class="fine" dir="auto">${e(o2.note)}</span>`:""}${isAdmin&&o2.edited?' <span class="status-tag inactive">Edited by you</span>':""}</div>`;}).join("")}${exc?`<p class="fine"><span class="deal exc">+</span> <span>Better than the normal offer</span></p>`:""}</div>`:`<div class="tp-avail"><span class="avail unk"><span>Availability</span>: <span>Unknown</span></span></div>`;
       // Offer and distributors right in the result, so most questions need no tap.
-      const facts=o.facts?`<span class="tp-facts">${offerLines(offs,"span")}${tp.dists.map(d=>{const a=availOf(d,p.id),w=a==="yes"?"Available":a==="no"?"Not available":"Unknown";return `<span class="avail ${a}" title="${e(d.name)}: ${w}"><span aria-hidden="true">${a==="yes"?"✓":a==="no"?"✕":"?"}</span> <bdi>${e(d.name)}</bdi><span class="sr-only">: ${w}</span></span>`;}).join("")}</span>`:"";
+      const facts=o.facts?`<span class="tp-facts">${tp.dists.map(d=>{const a=availOf(d,p.id),w=word(a),dl=distOffer(d,p).deals;return `<span class="avail ${a}" title="${e(d.name)}: ${w}"><span aria-hidden="true">${a==="yes"?"✓":a==="no"?"✕":"?"}</span> <bdi>${e(d.name)}</bdi><span class="sr-only">: ${w}</span>${dl.length?` · ${dealsHtml(dl)}`:""}</span>`;}).join("")}</span>`:"";
       const block=(label,text)=>text?`<div class="tp-block"><div class="tp-label">${label}</div><div class="tp-text tp-plain">${e(text)}</div></div>`:"";
       return `<article class="tp-card${hasInfo(p)?"":" empty"}${o.focus?" focus":""}${open?" open":""}" data-tp-id="${e(p.id)}">
         <button type="button" class="tp-row" data-tp-toggle="${e(p.id)}" aria-expanded="${open}">
-          <span class="tp-main"><span class="tp-name"><bdi>${e(p.name)}</bdi>${p.name_ar?` <span class="tp-ar" dir="rtl">${e(p.name_ar)}</span>`:""}${offs.length&&!o.facts?' <span class="status-tag pending">Factory offer</span>':""}${o.suggested?' <span class="status-tag active">Suggested for this doctor</span>':""}</span>
+          <span class="tp-main"><span class="tp-name"><bdi>${e(p.name)}</bdi>${p.name_ar?` <span class="tp-ar" dir="rtl">${e(p.name_ar)}</span>`:""}${exc&&!o.facts?' <span class="status-tag pending">Exceptional offer</span>':""}${o.suggested?' <span class="status-tag active">Suggested for this doctor</span>':""}</span>
           <span class="tp-sub">${sub||'<span>No information yet.</span>'}</span>${facts}</span>
           ${o.facts?"":`<span class="tp-dots">${dots}</span>`}<span class="tp-chev" aria-hidden="true">▾</span>
         </button>
         <div class="tp-detail">
-          ${offerLines(offs)}
           ${p.pack_form?`<div class="tp-comp"><bdi>${e(p.pack_form)}</bdi>${p.category?` · <span>${e(T((TP_CATS.find(c=>c[0]===p.category)||[])[1]||""))}</span>`:""}</div>`:""}
           ${(()=>{const cl=Array.isArray(p.competitor_list)?p.competitor_list:[],hasSell=!!(p.talking_points||specs.length||p.objections),hasCmp=!!(cl.length||p.competitors);
             const tabs=[["ov","Overview"],hasSell?["sell","Selling"]:null,hasCmp?["cmp",`Competitors (${cl.length||"…"})`]:null].filter(Boolean);
             const longComp=(p.composition||"").length>160;
-            const ov=`<div class="tp-tiles"><div><span class="tp-label">Net</span><b dir="ltr">${money(p.net_price)}</b></div><div><span class="tp-label">Public</span><b dir="ltr">${money(p.public_price)}</b></div><div><span class="tp-label">Offer</span><b><bdi>${e(p.normal_offer||"—")}</bdi></b></div></div>
+            const ov=`<div class="tp-tiles"><div><span class="tp-label">Net</span><b dir="ltr">${money(p.net_price)}</b></div><div><span class="tp-label">Public</span><b dir="ltr">${money(p.public_price)}</b></div><div><span class="tp-label">Normal offer</span><b><bdi>${e(p.normal_offer||"—")}</bdi></b></div></div>
               ${avail}
               ${p.dosage?`<div class="tp-block tp-dose"><div class="tp-label">Dosage</div><div class="tp-text tp-plain" dir="auto">${e(p.dosage)}</div></div>`:""}
               ${p.composition?`<div class="tp-block"><div class="tp-label">Composition</div><div class="tp-text tp-plain${longComp?" tp-clamp":""}" dir="auto">${e(p.composition)}</div>${longComp?'<button type="button" class="link-btn" data-tp-more>Show all</button>':""}</div>`:""}`;
@@ -71,7 +84,7 @@
               ${block("Notes",p.competitors)}`:"";
             return (tabs.length>1?`<div class="tp-tabs" role="tablist">${tabs.map((t,i)=>`<button type="button" role="tab" class="tp-tab${i?"":" on"}" data-tp-tab="${t[0]}" aria-selected="${!i}">${e(t[1])}</button>`).join("")}</div>`:"")
               +`<div class="tp-pane on" data-pane="ov">${ov}</div>`+(hasSell?`<div class="tp-pane" data-pane="sell">${sell}</div>`:"")+(hasCmp?`<div class="tp-pane" data-pane="cmp">${cmp}</div>`:"");})()}
-          <div class="tp-foot">${p.points_updated_at&&hasInfo(p)?`<span class="fine"><span>Updated</span> <bdi dir="ltr">${e(String(p.points_updated_at).slice(0,10))}</bdi></span>`:"<span></span>"}${isAdmin?`<button type="button" class="action-btn secondary" data-tp-edit="${e(p.id)}">${hasInfo(p)?"Edit":"Add information"}</button>`:""}</div>
+          <div class="tp-foot">${p.points_updated_at&&hasInfo(p)?`<span class="fine"><span>Updated</span> <bdi dir="ltr">${e(String(p.points_updated_at).slice(0,10))}</bdi></span>`:"<span></span>"}${isAdmin?`<button type="button" class="action-btn secondary" data-tp-offers="${e(p.id)}">Edit offers</button> <button type="button" class="action-btn secondary" data-tp-edit="${e(p.id)}">${hasInfo(p)?"Edit":"Add information"}</button>`:""}</div>
         </div></article>`;
     }
     // Every typed word has to be found; names that start with the text come first.
@@ -79,13 +92,13 @@
     const tpRank=(p,q)=>{if(!q)return 0;let best=3;[p.name,p.name_ar].filter(Boolean).forEach(n=>{const t=arNorm(n);if(t.startsWith(q))best=0;else if(best>1&&t.split(/[\s\-\/(]+/).some(w=>w.startsWith(q)))best=1;else if(best>2&&q.split(" ").every(w=>t.includes(w)))best=2;});return best;};
     const tpAvailCount=p=>tp.dists.reduce((n,d)=>n+(availOf(d,p.id)==="yes"?1:0),0);
     const tpByRank=q=>(a,b)=>tpRank(a,q)-tpRank(b,q)||tpAvailCount(b)-tpAvailCount(a)||String(a.name||"").localeCompare(String(b.name||""),"en",{sensitivity:"base",numeric:true});
-    // ---- Overview: quick product search and this month's factory offers ----
+    // ---- Overview: quick product search and the exceptional offers ----
     const PQ_MAX=8,pq={offers:false,open:new Set(),html:"",at:0,busy:false,failed:false};
     const pqQuery=()=>arNorm(byId("pqSearch").value||"");
     function pqBuild(){
-      const q=pqQuery(),all=tp.rows.filter(p=>(!pq.offers||activeOffers(p.id).length)&&(!q||tpFinds(p,q))).sort(tpByRank(q)),shown=pq.offers?all:all.slice(0,PQ_MAX);
+      const q=pqQuery(),all=tp.rows.filter(p=>(!pq.offers||hasExc(p))&&(!q||tpFinds(p,q))).sort(tpByRank(q)),shown=pq.offers?all:all.slice(0,PQ_MAX);
       return {n:all.length,html:shown.length?`<div class="tp-list">${shown.map(p=>tpCard(p,{facts:true,noEdit:true,open:pq.open.has(p.id)})).join("")}</div>${all.length>shown.length?`<button type="button" class="link-btn" data-pq-all style="margin-top:8px">See all ${all.length} in Product info</button>`:""}`
-        :`<div class="admin-empty">${pq.offers&&!q?"No factory offers are running now.":"No products match."}</div>`};
+        :`<div class="admin-empty">${pq.offers&&!q?"There are no exceptional offers now.":"No products match."}</div>`};
     }
     function renderPq(){
       const on=pq.offers||pqQuery().length>=2;
@@ -114,13 +127,13 @@
       const q=arNorm(byId("tpSearch").value||""),f=byId("tpFilter").value,fm=byId("tpForm").value,cat=byId("tpCat").value,rows=tp.rows||[];
       {const sel=byId("tpCat"),cnt={};rows.forEach(p=>{if(p.category)cnt[p.category]=(cnt[p.category]||0)+1;});sel.innerHTML='<option value="">'+escapeHtml(T("All groups"))+'</option>'+TP_CATS.filter(([k])=>cnt[k]).map(([k,l])=>`<option value="${k}"${k===cat?" selected":""}>${escapeHtml(T(l))} (${cnt[k]})</option>`).join("");if(cat&&!cnt[cat])sel.value="";}
       {const sel=byId("tpForm"),cnt={};rows.forEach(p=>{const k=tpFormOf(p);if(k)cnt[k]=(cnt[k]||0)+1;});sel.innerHTML='<option value="">All forms</option>'+Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]||a.localeCompare(b,"ar")).map(k=>`<option value="${escapeHtml(k)}"${k===fm?" selected":""}>${escapeHtml(k)} (${cnt[k]})</option>`).join("");if(fm&&!cnt[fm])sel.value="";}
-      const list=rows.filter(p=>{if(fm&&tpFormOf(p)!==fm)return false;if(f==="offer"&&!activeOffers(p.id).length)return false;if(f==="missing"&&hasInfo(p))return false;if(f.startsWith("d:")){const d=tp.dists.find(x=>x.id===f.slice(2));if(!d||availOf(d,p.id)!=="yes")return false;}
+      const list=rows.filter(p=>{if(fm&&tpFormOf(p)!==fm)return false;if(f==="offer"&&!hasExc(p))return false;if(f==="missing"&&hasInfo(p))return false;if(f.startsWith("d:")){const d=tp.dists.find(x=>x.id===f.slice(2));if(!d||availOf(d,p.id)!=="yes")return false;}
         if(cat&&p.category!==cat)return false;
         return !q||tpFinds(p,q);});
       list.sort(tpByRank(q));
       const notes=tp.dists.map(d=>!d.list_uploaded_at?`<div><span>No list yet from</span> <bdi>${escapeHtml(d.name)}</bdi> <span>— availability shows as Unknown.</span></div>`:listAgeDays(d.list_uploaded_at)>LIST_STALE_DAYS?`<div><bdi>${escapeHtml(d.name)}</bdi> <span>list is old</span> (<bdi dir="ltr">${escapeHtml(String(d.list_uploaded_at).slice(0,10))}</bdi>) <span>— availability may be out of date.</span></div>`:"").filter(Boolean);
-      if(f.startsWith("d:")){const d=tp.dists.find(x=>x.id===f.slice(2)),ch=d&&d.list_changes;if(ch&&!ch.first&&((ch.gained||[]).length||(ch.lost||[]).length||(ch.offers||[]).length)){const nm=ids=>(ids||[]).map(id=>(rows.find(p=>p.id===id)||{}).name).filter(Boolean).sort((a,b)=>a.localeCompare(b));const g=nm(ch.gained),l=nm(ch.lost),o=nm(ch.offers),e=escapeHtml;
-        notes.unshift(`<div class="dist-changes"><strong><span>Changes in the latest list</span> (<bdi dir="ltr">${e(String(ch.at||"").slice(0,10))}</bdi>)</strong>${o.length?`<div><span class="status-tag pending">Offer changed</span> <bdi>${e(o.join("، "))}</bdi></div>`:""}${g.length?`<div><span class="status-tag active">Available now</span> <bdi>${e(g.join("، "))}</bdi></div>`:""}${l.length?`<div><span class="status-tag suspended">Not available now</span> <bdi>${e(l.join("، "))}</bdi></div>`:""}</div>`);}}
+      if(f.startsWith("d:")){const d=tp.dists.find(x=>x.id===f.slice(2)),ch=d&&d.list_changes;if(ch&&!ch.first&&((ch.gained||[]).length||(ch.lost||[]).length||(ch.offers||[]).length)){const nm=ids=>(ids||[]).map(id=>(rows.find(p=>p.id===id)||{}).name).filter(Boolean).sort((a,b)=>a.localeCompare(b));const g=nm(ch.gained),l=nm(ch.lost),e=escapeHtml,ot=ch.offer_text||{},o=(ch.offers||[]).map(id=>({n:(rows.find(p=>p.id===id)||{}).name,x:ot[id]})).filter(x=>x.n).sort((a,b)=>a.n.localeCompare(b.n));
+        notes.unshift(`<div class="dist-changes"><strong><span>Changes in the latest list</span> (<bdi dir="ltr">${e(String(ch.at||"").slice(0,10))}</bdi>)</strong>${o.length?`<div><span class="status-tag pending">Offer changed</span> ${o.map(x=>offerChangeHtml(x.n,x.x)).join(" ")}</div>`:""}${g.length?`<div><span class="status-tag active">Available now</span> <bdi>${e(g.join("، "))}</bdi></div>`:""}${l.length?`<div><span class="status-tag suspended">Not available now</span> <bdi>${e(l.join("، "))}</bdi></div>`:""}</div>`);}}
       byId("tpNote").innerHTML=notes.length?`<div class="admin-note">${notes.join("")}</div>`:"";byId("tpNote").classList.toggle("hidden",!notes.length);
       const pages=Math.max(1,Math.ceil(list.length/PG_SIZE));if(tp.page>=pages)tp.page=pages-1;
       const shown=list.slice(tp.page*PG_SIZE,(tp.page+1)*PG_SIZE);
@@ -142,7 +155,7 @@
         ${fld("piAr","Arabic name",p.name_ar,'maxlength="180" dir="rtl"')}<div><label for="piCat">Group</label><select id="piCat"><option value="">—</option>${TP_CATS.map(([k,l])=>`<option value="${k}"${p.category===k?" selected":""}>${e(T(l))}</option>`).join("")}</select></div>
         ${fld("piPack","Form and pack size",p.pack_form,'maxlength="200" dir="auto" placeholder="e.g. 20 tablets"')}${area("piComp","Composition",p.composition,2000,"e.g. Paracetamol 500 mg")}${area("piDose","Dosage",p.dosage,500,"e.g. One tablet daily")}
         ${fld("piNet","Net price",p.net_price,'type="number" min="0" step="any" inputmode="decimal"')}${fld("piPub","Public price",p.public_price,'type="number" min="0" step="any" inputmode="decimal"')}
-        ${fld("piOffer","Normal offer",p.normal_offer,'maxlength="200" dir="auto" placeholder="e.g. 10+1"')}
+        ${fld("piOffer","Normal offer",p.normal_offer,'maxlength="200" dir="auto" placeholder="e.g. 10+5"')}
         <div><label for="piSpecIn">Who it is for (specialties)</label><div style="display:flex;gap:6px"><input id="piSpecIn" list="piSpecList" dir="auto" maxlength="80" placeholder="Pick or type a specialty"><button type="button" class="action-btn secondary" data-spec-add>Add</button></div><datalist id="piSpecList">${specs.map(s=>`<option value="${e(s)}"></option>`).join("")}</datalist><div class="tp-specs" data-spec-chips style="margin-top:6px"></div></div>
         ${area("piPoints","Selling points",p.talking_points,3000,"One point per line")}${area("piObj","Objections and answers",p.objections,3000,"e.g. It is expensive → cheaper per day than…")}${area("piCmpList","Competitor list",(Array.isArray(p.competitor_list)?p.competitor_list:[]).map(c=>[c.name,c.company,c.detail,c.price,c.pack].map(x=>x||"").join(" | ").replace(/( \| )+$/,"")).join("\n"),20000,"One per line: Name | Company | Composition | Price | Pack")}${area("piComp2","Competitor notes",p.competitors,1500,"How we compare, in a few words")}
         <p class="hidden wide" data-err style="margin:0;color:var(--badfg)"></p>
@@ -169,7 +182,7 @@
       return openDialog(`<div class="doctor-form" style="grid-template-columns:1fr;min-width:0"><h2 style="margin:0;font-size:17px">Product information</h2><input data-q type="search" placeholder="Search products" aria-label="Search products"><div data-list style="display:grid;gap:10px;max-height:62vh;overflow:auto"></div><div class="admin-actions"><button type="button" class="action-btn secondary" data-cancel>Close</button></div></div>`,
         (dlg,fin)=>{dlg.style.maxWidth="640px";dlg.style.width="94%";
           const rank=p=>p.id===pid?0:fits(p)?1:hasInfo(p)?2:3;
-          const draw=()=>{const q=arNorm(dlg.querySelector("[data-q]").value);const list=(tp.rows||[]).filter(p=>(q?arNorm(`${p.name} ${p.name_ar||""} ${p.composition||""} ${p.indication||""} ${p.talking_points||""}`).includes(q):(p.id===pid||hasInfo(p)||activeOffers(p.id).length))).sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name));
+          const draw=()=>{const q=arNorm(dlg.querySelector("[data-q]").value);const list=(tp.rows||[]).filter(p=>(q?arNorm(`${p.name} ${p.name_ar||""} ${p.composition||""} ${p.indication||""} ${p.talking_points||""}`).includes(q):(p.id===pid||hasInfo(p)||hasExc(p)))).sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name));
             dlg.querySelector("[data-list]").classList.add("tp-list");dlg.querySelector("[data-list]").innerHTML=list.length?list.slice(0,40).map(p=>tpCard(p,{focus:p.id===pid,open:p.id===pid,suggested:fits(p),noEdit:true})).join("")+(list.length>40?'<p class="fine">Search to see more products.</p>':""):`<div class="admin-empty">${q?"No products match.":"No product information has been added yet."}</div>`;};
           dlg.querySelector("[data-q]").addEventListener("input",debounce(draw,150));dlg.querySelector("[data-cancel]").addEventListener("click",()=>fin(null));draw();});
     }
@@ -181,6 +194,25 @@
     byId("tpForm").addEventListener("change",()=>{tp.page=0;renderTalkingPoints();});
     byId("tpCat").addEventListener("change",()=>{tp.page=0;renderTalkingPoints();});
     byId("tpList").addEventListener("click",e=>{const b=e.target.closest("[data-tp-edit]");if(!b)return;const p=(tp.rows||[]).find(x=>x.id===b.dataset.tpEdit);if(p)editTalkingPoints(p).catch(err=>toast(err.message,"error"));});
+    // The administrator can change the normal offer and any distributor's offer; a distributor's next list replaces its edit.
+    function editOffers(p){
+      const e=escapeHtml,ds=tp.dists.filter(d=>availOf(d,p.id)==="yes"),cur=d=>{const l=lineOf(d,p.id).line;return l.includes(" | ")?offerPart(l):dealText(l);};
+      return openDialog(`<div class="doctor-form" style="grid-template-columns:1fr;min-width:0"><h2 style="margin:0;font-size:17px"><span>Edit offers</span> · <bdi>${e(p.name)}</bdi></h2>
+        <div><label for="eoNormal">Normal offer</label><input id="eoNormal" maxlength="200" dir="ltr" placeholder="e.g. 10+5" value="${e(p.normal_offer||"")}"></div>
+        ${ds.map((d,i)=>`<div><label for="eo${i}"><bdi>${e(d.name)}</bdi></label><input id="eo${i}" data-eo="${e(d.id)}" maxlength="200" dir="auto" placeholder="e.g. 10+5 / 10+10" value="${e(cur(d))}"></div>`).join("")}
+        <p class="hint" style="margin:0">${ds.length?"Separate several offers with /. Your change to a distributor's offer stays until you upload that distributor's next list.":"No distributor has this product now."}</p>
+        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-notify> <span>Notify members and supervisors</span></label>
+        <p class="hidden" data-err role="alert" style="margin:0;color:var(--badfg)"></p>
+        <div class="admin-actions"><button type="button" class="action-btn" data-ok>Save offers</button> <button type="button" class="action-btn secondary" data-cancel>Cancel</button></div></div>`,
+        (dlg,fin)=>{const $=q=>dlg.querySelector(q);$("[data-cancel]").addEventListener("click",()=>fin(null));
+          $("[data-ok]").addEventListener("click",async()=>{const b=$("[data-ok]"),offers={};
+            dlg.querySelectorAll("[data-eo]").forEach(i=>{const d=ds.find(x=>x.id===i.dataset.eo),v=digitsEn(i.value).trim();if(v!==cur(d).trim())offers[d.id]=v;});
+            setButtonBusy(b,true,"Saving…");
+            const r=await supabaseClient.rpc("admin_set_product_offers",{p_product_id:p.id,p_normal:digitsEn($("#eoNormal").value).trim()||null,p_offers:offers,p_notify:$("[data-notify]").checked});
+            if(r.error){$("[data-err]").textContent=r.error.message;$("[data-err]").classList.remove("hidden");setButtonBusy(b,false);return;}fin(true);});})
+        .then(async ok=>{if(ok){await loadTalkingPoints(true);toast("Offers saved.");}});
+    }
+    byId("tpList").addEventListener("click",e=>{const b=e.target.closest("[data-tp-offers]");if(!b)return;const p=(tp.rows||[]).find(x=>x.id===b.dataset.tpOffers);if(p)editOffers(p).catch(err=>toast(err.message,"error"));});
     byId("tpSearch").addEventListener("input",debounce(()=>{tp.page=0;renderTalkingPoints();},200));
     byId("tpFilter").addEventListener("change",()=>{tp.page=0;renderTalkingPoints();});
     byId("visitTpBtn").addEventListener("click",()=>openTalkingPointsDialog(byId("visitSampleProduct").value||null));
@@ -301,7 +333,7 @@
     function reviewDistributorList(d,src){
       const e=escapeHtml,{found,unmatched}=src.lines?matchListLines(src.lines,tp.aliases):{found:new Map(),unmatched:[]};
       const items=[];found.forEach((v,id)=>items.push({id,line:v.line,checked:v.sure&&!v.na,unsure:!v.sure,na:!!v.na}));
-      if(!src.lines)(tp.avail.get(d.id)||new Set()).forEach(id=>items.push({id,line:"",checked:true}));
+      if(!src.lines)(tp.avail.get(d.id)||new Set()).forEach(id=>items.push({id,line:lineOf(d,id).line,checked:true}));
       const looks=u=>u.na||arNorm(u.line).split(" ").filter(w=>/^\d+$/.test(w)&&+w>=40).length>=2;
       const um=unmatched.map(u=>({line:u.line,na:!!u.na,pid:null,likely:looks(u)})).sort((a,b)=>b.likely-a.likely);let umAll=false;
       const nameOf=id=>((tp.rows||[]).find(p=>p.id===id)||{}).name||"";
@@ -309,6 +341,7 @@
       return openDialog(`<div class="doctor-form" style="grid-template-columns:1fr;min-width:0"><h2 style="margin:0;font-size:17px"><span>Product list</span> · <bdi>${e(d.name)}</bdi></h2>
         <p class="hint" style="margin:0" data-sum></p>
         <datalist id="dlProdList">${(tp.rows||[]).map(p=>`<option value="${e(p.name)}">${e(p.name_ar||"")}</option>`).join("")}</datalist>
+        <div data-och></div>
         <div><strong>Available products</strong> <span class="fine">Untick anything that is wrong. Products not ticked show as Not available.</span></div>
         <div class="pick-list" data-items style="max-height:34vh"></div>
         <div style="display:flex;gap:6px;flex-wrap:wrap"><input data-addp list="dlProdList" dir="auto" placeholder="Add a product by name" style="flex:1 1 200px"><button type="button" class="action-btn secondary" data-addp-btn>Add</button></div>
@@ -322,7 +355,8 @@
             $("[data-umwrap]").classList.toggle("hidden",!um.length);
             const showUm=umAll?um:um.filter(u=>u.likely||u.pid);
             $("[data-um]").innerHTML=showUm.map(u=>{const i=um.indexOf(u);return `<div class="pick-row" style="flex-wrap:wrap"><span style="flex:1 1 220px;min-width:0" class="fine" dir="auto">${u.na?'<span class="status-tag suspended">Not available</span> ':""}${e(u.line)}</span><input data-umi="${i}" list="dlProdList" dir="auto" placeholder="Match to a product…" value="${e(u.pid?nameOf(u.pid):"")}" style="flex:1 1 180px"></div>`;}).join("")+(um.length>showUm.length?`<button type="button" class="action-btn secondary" data-um-all>Show ${um.length-showUm.length} more lines</button>`:"");
-            const n=items.filter(x=>x.checked).length,nna=items.filter(x=>x.na&&!x.checked).length;$("[data-sum]").textContent=`${n} products will show as available. ${nna} marked not available. ${um.filter(u=>!u.pid&&u.likely).length} lines need a look.`;};
+            const n=items.filter(x=>x.checked).length,nna=items.filter(x=>x.na&&!x.checked).length;$("[data-sum]").textContent=`${n} products will show as available. ${nna} marked not available. ${um.filter(u=>!u.pid&&u.likely).length} lines need a look.`;
+            $("[data-och]").innerHTML=src.lines?listChangesHtml(listOfferChanges(d,new Map(items.filter(x=>x.checked).map(x=>[x.id,x.line||""])))):"";};
           $("[data-um]").addEventListener("click",ev=>{if(ev.target.closest("[data-um-all]")){umAll=true;draw();}});
           $("[data-items]").addEventListener("change",ev=>{const cb=ev.target.closest("[data-it]");if(!cb)return;const it=items.find(x=>x.id===cb.dataset.it);if(it){it.checked=cb.checked;}draw();});
           $("[data-um]").addEventListener("change",ev=>{const inp=ev.target.closest("[data-umi]");if(!inp)return;const u=um[Number(inp.dataset.umi)],pid=byName.get(inp.value.trim().toLowerCase())||null;
@@ -416,7 +450,7 @@
               if(d&&d.list_row_count&&it.rows<d.list_row_count*0.85)warn.push(`${T("Fewer rows than last time")}: ${it.rows} / ${d.list_row_count}. ${T("Check that nothing was cut off.")}`);
               if(!it.rows)warn.push(T("This sheet has no product rows."));
               let ch="";if(d&&d.list_uploaded_at){const old=tp.avail.get(d.id)||new Set(),nw=new Set(it.avail.map(x=>x.id));const g=[...nw].filter(x=>!old.has(x)).map(nameOf).sort(),l=[...old].filter(x=>!nw.has(x)).map(nameOf).sort();
-                ch=(g.length?`<div class="fine"><span class="status-tag active">Available now</span> <bdi>${e(g.join("، "))}</bdi></div>`:"")+(l.length?`<div class="fine"><span class="status-tag suspended">Not available now</span> <bdi>${e(l.join("، "))}</bdi></div>`:"")+(!g.length&&!l.length?`<div class="fine">${e(T("No changes in availability."))}</div>`:"");}
+                ch=(g.length?`<div class="fine"><span class="status-tag active">Available now</span> <bdi>${e(g.join("، "))}</bdi></div>`:"")+(l.length?`<div class="fine"><span class="status-tag suspended">Not available now</span> <bdi>${e(l.join("، "))}</bdi></div>`:"")+(!g.length&&!l.length?`<div class="fine">${e(T("No changes in availability."))}</div>`:"")+listChangesHtml(listOfferChanges(d,new Map(it.avail.map(x=>[x.id,x.line]))));}
               return `<div class="pick-row" style="display:grid;gap:6px;align-items:start"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><strong><span>Sheet</span>: <bdi>${e(it.sheet)}</bdi></strong> <span>→</span> <select data-di="${i}" aria-label="Distributor"><option value="">${e(T("Skip this sheet"))}</option>${tp.dists.map(x=>`<option value="${e(x.id)}"${x.id===it.distId?" selected":""}>${e(x.name)}</option>`).join("")}</select></div>
                 <div class="fine"><span>${it.rows} rows</span> · <span>${it.avail.length} available</span> · <span>${it.na.length} not available</span>${it.unmatched.length?` · <span class="status-tag pending">${it.unmatched.length} not matched</span>`:""}</div>
                 ${it.unmatched.length?`<div class="fine" dir="auto">${e(it.unmatched.slice(0,12).join(" · "))}${it.unmatched.length>12?" …":""}</div>`:""}${ch}
@@ -449,151 +483,3 @@
         toast(res.map(x=>`${x.name}: ${x.available}`).join(" · ")+" — "+T("lists saved."));
       }catch(err){toast(err.message,"error");}finally{setButtonBusy(btn,false);}
     });
-
-    // Factory offers (admin)
-    function offerState(o){const t=todayISO();return o.ends_on<t?"ended":o.starts_on>t?"upcoming":"running";}
-    function renderOffers(){
-      const e=escapeHtml,nameOf=id=>((tp.rows||[]).find(p=>p.id===id)||{}).name||"";
-      const list=tp.offers.slice().sort((a,b)=>({running:0,upcoming:1,ended:2}[offerState(a)]-{running:0,upcoming:1,ended:2}[offerState(b)])||b.starts_on.localeCompare(a.starts_on)||(a.position||0)-(b.position||0));
-      byId("offersTable").innerHTML=list.length?`<table class="admin-table"><thead><tr><th>Offer</th><th>Products</th><th>Period</th><th>Status</th><th>Actions</th></tr></thead><tbody>${list.map(o=>{const ps=tp.offerProducts.filter(x=>x.offer_id===o.id).map(x=>nameOf(x.product_id)).filter(Boolean).sort();const st=offerState(o);
-        return `<tr><td><strong dir="auto">${e(o.offer_text)}</strong>${o.notes?`<div class="metric-note" dir="auto">${e(o.notes)}</div>`:""}</td><td><bdi>${e(ps.slice(0,4).join(", "))}</bdi>${ps.length>4?` <span class="fine">+${ps.length-4}</span>`:""}</td><td><bdi dir="ltr">${e(o.starts_on)} → ${e(o.ends_on)}</bdi></td><td><span class="status-tag ${st==="running"?"active":st==="upcoming"?"pending":"inactive"}">${st==="running"?"Running":st==="upcoming"?"Upcoming":"Ended"}</span></td><td><button type="button" class="action-btn secondary" data-offer-edit="${e(o.id)}">Edit</button> <button type="button" class="action-btn danger" data-offer-del="${e(o.id)}">Delete</button></td></tr>`;}).join("")}</tbody></table>`:'<div class="admin-empty">No factory offers yet.</div>';
-    }
-    function editOffer(o){
-      const e=escapeHtml,chosen=new Set(o?tp.offerProducts.filter(x=>x.offer_id===o.id).map(x=>x.product_id):[]),t=todayISO();
-      return openDialog(`<div class="doctor-form" style="min-width:0"><h2 class="wide" style="margin:0;font-size:17px">${o?"Edit factory offer":"New factory offer"}</h2>
-        <div class="wide"><label for="ofText">Offer *</label><input id="ofText" maxlength="300" dir="auto" placeholder="e.g. 10+3 or 15% extra" value="${e(o?.offer_text||"")}"></div>
-        <div><label for="ofFrom">From *</label><input id="ofFrom" type="date" value="${e(o?.starts_on||t)}"></div><div><label for="ofTo">To *</label><input id="ofTo" type="date" value="${e(o?.ends_on||shiftISO(t,30))}"></div>
-        <div class="wide"><label for="ofNotes">Notes</label><input id="ofNotes" maxlength="1000" dir="auto" value="${e(o?.notes||"")}"></div>
-        <div class="wide"><label for="ofSearch">Products *</label><input id="ofSearch" type="search" placeholder="Search products"><div class="fine" data-count style="margin:4px 0"></div><div class="pick-list" data-list style="max-height:32vh"></div></div>
-        <label class="wide" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="ofNotify"${o?"":" checked"}> <span>Notify members and supervisors</span></label>
-        <p class="hidden wide" data-err style="margin:0;color:var(--badfg)"></p>
-        <div class="admin-actions wide"><button type="button" class="action-btn" data-ok>Save offer</button> <button type="button" class="action-btn secondary" data-cancel>Cancel</button></div></div>`,
-        (dlg,fin)=>{dlg.style.maxWidth="720px";dlg.style.width="94%";const $=q=>dlg.querySelector(q),err=m=>{$("[data-err]").textContent=m;$("[data-err]").classList.toggle("hidden",!m);};
-          const draw=()=>{const q=arNorm($("#ofSearch").value);const list=(tp.rows||[]).filter(p=>!q||arNorm(`${p.name} ${p.name_ar||""}`).includes(q)).sort((a,b)=>(chosen.has(b.id)-chosen.has(a.id))||a.name.localeCompare(b.name));
-            $("[data-list]").innerHTML=list.map(p=>`<label class="pick-row"><input type="checkbox" value="${e(p.id)}"${chosen.has(p.id)?" checked":""}><span dir="auto">${e(p.name)}</span></label>`).join("");$("[data-count]").textContent=`${chosen.size} selected`;};
-          $("#ofSearch").addEventListener("input",debounce(draw,150));
-          $("[data-list]").addEventListener("change",ev=>{const cb=ev.target.closest("input[type=checkbox]");if(!cb)return;cb.checked?chosen.add(cb.value):chosen.delete(cb.value);$("[data-count]").textContent=`${chosen.size} selected`;});
-          $("[data-cancel]").addEventListener("click",()=>fin(null));
-          $("[data-ok]").addEventListener("click",async()=>{const text=$("#ofText").value.trim(),f=$("#ofFrom").value,to=$("#ofTo").value;
-            if(!text){err("Describe the offer.");return;}if(!f||!to||to<f){err("Choose a valid offer period.");return;}if(!chosen.size){err("Choose at least one product.");return;}
-            const b=$("[data-ok]");setButtonBusy(b,true,"Saving…");
-            const r=await supabaseClient.rpc("admin_save_offer",{p_id:o?o.id:null,p_offer_text:text,p_notes:$("#ofNotes").value,p_starts:f,p_ends:to,p_product_ids:[...chosen],p_notify:$("#ofNotify").checked});
-            if(r.error){err(r.error.message);setButtonBusy(b,false);return;}fin(true);});draw();})
-        .then(async ok=>{if(ok){await loadTalkingPoints(true);toast("Offer saved.");}});
-    }
-    // Upload offers: read an Excel sheet, review every row, then save all of them in one go.
-    const digitsEn=s=>String(s??"").normalize("NFKC").replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
-    const offerCell=s=>{const t=digitsEn(s).replace(/\s*\+\s*/g,"+").replace(/\s+/g," ").trim();return /[\p{L}\p{N}]/u.test(t)&&!/^(لا يوجد|none|no offer|0)$/i.test(t)?t.slice(0,300):"";};
-    const offerUsual=t=>/^\d{1,3}\+\d{1,3}$/.test(t);
-    const monthEnd=(y,m)=>new Date(Date.UTC(y,m,0)).toISOString().slice(0,10);
-    function offerMonth(text){const t=digitsEn(text);let m=t.match(/(?:^|\D)(0?[1-9]|1[0-2])\s*[\/\-.]\s*(20\d\d)(?!\d)/),y,mo;if(m){mo=+m[1];y=+m[2];}else{m=t.match(/(?:^|\D)(20\d\d)\s*[\/\-.]\s*(1[0-2]|0?[1-9])(?!\d)/);if(!m)return null;y=+m[1];mo=+m[2];}
-      return {from:`${y}-${String(mo).padStart(2,"0")}-01`,to:monthEnd(y,mo)};}
-    function parseOfferSheets(sheets,fileName){
-      const items=[];let period=null,skipped=0,header=false;
-      const dist=new Set(tp.dists.map(d=>d.name.trim().toLowerCase()));
-      if(sheets.some(s=>dist.has(String(s.name).trim().toLowerCase())))throw new Error("This looks like a distributor list. Upload it under Distributors instead.");
-      sheets.forEach(sh=>{let cols=null;
-        sh.rows.forEach(r=>{const cells=r.map(c=>String(c??"").trim());
-          if(!cols){
-            const norm=cells.map(arNorm),name=norm.findIndex(c=>/^(اسم|الصنف|الماده|المنتج|المستحضر|product|item|name)/.test(c)),all=norm.map((c,i)=>i).filter(i=>i!==name&&/عرض|offer/.test(norm[i]));
-            const usual=i=>/طبيعي|عادي|نظامي|normal|regular/.test(norm[i]),offers=all.filter(i=>!usual(i)),normal=all.find(usual);
-            if(name>=0&&offers.length){cols={name,offers,normal:normal??-1,note:norm.findIndex((c,i)=>i!==name&&/^(ملاحظ|note)/.test(c))};header=true;return;}
-            period=period||offerMonth(cells.join(" "));return;}
-          const nm=cells[cols.name];if(!nm||!/\p{L}/u.test(nm))return;
-          const offers=[...new Set(cols.offers.map(i=>offerCell(cells[i])).filter(Boolean))];
-          if(!offers.length){skipped++;return;}
-          items.push({line:nm,offers,normal:cols.normal>=0?offerCell(cells[cols.normal]):"",note:cols.note>=0?cells[cols.note]:""});});
-        period=period||offerMonth(sh.name);});
-      if(!header)throw new Error("No offer columns were found. The sheet needs a heading row with the product name and the offer.");
-      if(!items.length)throw new Error("No offers were found in this file.");
-      return {items,skipped,period:period||offerMonth(fileName||"")};
-    }
-    function matchOfferName(line){
-      const n=arNorm(line),exact=(tp.rows||[]).filter(p=>arNorm(p.name)===n||arNorm(p.name_ar)===n);
-      if(exact.length===1)return {pid:exact[0].id,sure:true};
-      const hits=[...matchListLines([line],tp.aliases).found.entries()];
-      return hits.length===1?{pid:hits[0][0],sure:hits[0][1].sure}:{pid:null,sure:false};
-    }
-    function reviewOffers(src){
-      const e=escapeHtml,byPid=new Map((tp.rows||[]).map(p=>[p.id,p])),t=todayISO();
-      const byName=new Map((tp.rows||[]).flatMap(p=>[[p.name.trim().toLowerCase(),p.id]].concat(p.name_ar?[[p.name_ar.trim().toLowerCase(),p.id]]:[])));
-      const cols=Math.max(2,...src.items.map(x=>x.offers.length));
-      const items=src.items.map(x=>{const m=matchOfferName(x.line);return {line:x.line,note:x.note||"",normal:x.normal||"",setNormal:false,offers:[...x.offers],pid:m.pid,typed:m.pid?byPid.get(m.pid).name:"",unsure:!m.sure,auto:m.sure?m.pid:null,on:true};});
-      // Rows that need a look come first.
-      // The file's normal offer, when it isn't the one in the app.
-      const newNormal=x=>x.on&&x.pid&&x.normal&&x.normal!==offerCell(byPid.get(x.pid).normal_offer)?x.normal:"";
-      const rank=x=>!x.pid?0:x.unsure||x.offers.some(o=>!offerUsual(o))?1:newNormal(x)?2:3;items.sort((a,b)=>rank(a)-rank(b));
-      const P=src.period||{from:t,to:shiftISO(t,30)};
-      return openDialog(`<div class="doctor-form" style="min-width:0"><h2 class="wide" style="margin:0;font-size:17px">Check the offers</h2>
-        <p class="hint wide" style="margin:0">Nothing is saved or sent until you press Save offers.</p>
-        <datalist id="ouProds">${(tp.rows||[]).map(p=>`<option value="${e(p.name)}">${e(p.name_ar||"")}</option>`).join("")}</datalist>
-        <div><label for="ouFrom">From *</label><input id="ouFrom" type="date" value="${e(P.from)}"></div><div><label for="ouTo">To *</label><input id="ouTo" type="date" value="${e(P.to)}"></div>
-        ${src.period?"":'<p class="fine wide" style="margin:0;color:var(--badfg)">The file does not say which month. Check the dates.</p>'}
-        <div class="wide fine" data-sum role="status"></div>
-        <div class="wide pick-list" data-rows style="max-height:44vh"></div>
-        <div class="wide"><button type="button" class="action-btn secondary" data-add>Add a product</button></div>
-        <label class="wide" data-repwrap style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-replace checked> <span data-reptext></span></label>
-        <label class="wide" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-notify checked> <span>Notify members and supervisors</span></label>
-        <p class="hidden wide" data-err role="alert" style="margin:0;color:var(--badfg)"></p>
-        <div class="admin-actions wide"><button type="button" class="action-btn" data-ok>Save offers</button> <button type="button" class="action-btn secondary" data-cancel>Cancel</button></div></div>`,
-        (dlg,fin)=>{dlg.style.maxWidth="820px";dlg.style.width="95%";const $=q=>dlg.querySelector(q),err=m=>{$("[data-err]").textContent=m;$("[data-err]").classList.toggle("hidden",!m);};
-          const tag=(c,x)=>`<span class="status-tag ${c}">${x}</span>`;
-          const status=it=>!it.on?"":!it.pid?tag("suspended","Choose the product"):it.unsure||it.offers.filter(Boolean).some(o=>!offerUsual(o))?tag("pending","Check this"):"";
-          const normalBox=it=>{const n=newNormal(it);if(!n)return "";const cur=byPid.get(it.pid).normal_offer;
-            return `<label class="fine" style="display:flex;gap:8px;align-items:center;margin:0;font-weight:400"><input type="checkbox" data-setn${it.setNormal?" checked":""}> <span>${cur?`<span>Normal offer in the app</span>: <bdi>${e(cur)}</bdi> · <span>in the file</span>: <bdi>${e(n)}</bdi>`:`<span>No normal offer in the app</span> · <span>in the file</span>: <bdi>${e(n)}</bdi>`} · <strong>Update the app</strong></span></label>`;};
-          const overlap=()=>{const f=$("#ouFrom").value,to=$("#ouTo").value,on=new Set(items.filter(x=>x.on&&x.pid).map(x=>x.pid)),ids=new Set(tp.offers.filter(o=>o.starts_on<=to&&o.ends_on>=f).map(o=>o.id));
-            return new Set(tp.offerProducts.filter(x=>ids.has(x.offer_id)&&on.has(x.product_id)).map(x=>x.product_id)).size;};
-          const sum=()=>{const on=items.filter(x=>x.on),bad=on.filter(x=>status(x)).length,nn=on.filter(newNormal).length,n=overlap();
-            $("[data-sum]").innerHTML=`<span>${on.length} products to save</span> · <span>${bad} need a look</span>${nn?` · <span>${nn} with a different normal offer</span>`:""}${src.skipped?` · <span>${src.skipped} left out because they have no offer</span>`:""}`;
-            $("[data-repwrap]").classList.toggle("hidden",!n);$("[data-repwrap]").style.display=n?"flex":"none";$("[data-reptext]").textContent=`${n} of these products already have an offer in this period. Replace it.`;};
-          const row=(it,i)=>`<div class="pick-row" data-row="${i}" style="flex-wrap:wrap;align-items:center;cursor:default"><input type="checkbox" data-on${it.on?" checked":""} aria-label="Include this offer">
-            <span style="flex:1 1 230px;min-width:0"><input data-prod list="ouProds" dir="auto" aria-label="Product" placeholder="Choose the product" value="${e(it.typed)}" style="width:100%;min-height:38px"><span class="fine" dir="auto">${e(it.line)}</span> <span data-st>${status(it)}</span></span>
-            ${Array.from({length:cols},(_,k)=>`<input data-of="${k}" maxlength="300" dir="auto" aria-label="Offer ${k+1}" placeholder="Offer ${k+1}" value="${e(it.offers[k]||"")}" style="flex:1 1 84px;width:84px;min-width:0;min-height:38px">`).join("")}<span data-nd style="flex:1 1 100%">${normalBox(it)}</span></div>`;
-          const draw=()=>{$("[data-rows]").innerHTML=items.map(row).join("");sum();};
-          const edit=ev=>{const el=ev.target.closest("[data-row]");if(!el)return;const it=items[+el.dataset.row],q=ev.target;err("");
-            if(q.matches("[data-setn]")){it.setNormal=q.checked;return;}
-            if(q.matches("[data-on]"))it.on=q.checked;
-            else if(q.matches("[data-prod]")){it.typed=q.value;it.pid=byName.get(q.value.trim().toLowerCase())||null;it.unsure=false;it.setNormal=false;}
-            else if(q.matches("[data-of]"))it.offers[+q.dataset.of]=offerCell(q.value);
-            el.querySelector("[data-st]").innerHTML=status(it);if(!q.matches("[data-of]"))el.querySelector("[data-nd]").innerHTML=normalBox(it);sum();};
-          $("[data-rows]").addEventListener("input",edit);
-          ["#ouFrom","#ouTo"].forEach(q=>$(q).addEventListener("change",sum));
-          $("[data-add]").addEventListener("click",()=>{items.push({line:"",note:"",normal:"",setNormal:false,offers:[],pid:null,typed:"",unsure:false,auto:null,on:true});draw();const l=$("[data-rows]").lastElementChild;l.scrollIntoView({block:"nearest"});l.querySelector("[data-prod]").focus();});
-          $("[data-cancel]").addEventListener("click",()=>fin(null));
-          $("[data-ok]").addEventListener("click",async()=>{
-            const f=$("#ouFrom").value,to=$("#ouTo").value,on=items.filter(x=>x.on);
-            const stop=(m,it)=>{err(m);if(it){const el=$(`[data-row="${items.indexOf(it)}"]`);el.scrollIntoView({block:"center"});el.querySelector(it.pid?"[data-of]":"[data-prod]").focus();}};
-            if(!f||!to||to<f)return stop("Choose a valid offer period.");if(!on.length)return stop("Choose at least one product.");
-            let b=on.find(x=>!x.pid);if(b)return stop("Choose the product for every row, or untick the row.",b);
-            b=on.find(x=>!x.offers.some(Boolean));if(b)return stop("Type the offer for every row, or untick the row.",b);
-            const seen=new Set();b=on.find(x=>seen.has(x.pid)||!seen.add(x.pid));if(b)return stop(`${byPid.get(b.pid).name} is in the list twice. Untick one of them.`,b);
-            const groups=new Map();on.forEach(x=>[...new Set(x.offers.filter(Boolean))].forEach((o,i)=>{const k=i+"|"+o+"|"+x.note;if(!groups.has(k))groups.set(k,{text:o,notes:x.note,position:i,products:[]});groups.get(k).products.push(x.pid);}));
-            // Remember hand-picked names, except ones with numbers: 100 ml and 200 ml would look the same.
-            const aliases=on.filter(x=>x.line&&x.pid!==x.auto&&!/\d/.test(digitsEn(x.line))).map(x=>({alias:aliasKey(x.line),product_id:x.pid})).filter(a=>a.alias);
-            const btn=$("[data-ok]");setButtonBusy(btn,true,"Saving…");
-            try{const r=await supabaseClient.rpc("admin_save_offers",{p_offers:[...groups.values()],p_starts:f,p_ends:to,p_replace:overlap()>0&&$("[data-replace]").checked,p_aliases:aliases,p_notify:$("[data-notify]").checked,p_normals:on.filter(x=>x.setNormal&&newNormal(x)).map(x=>({product_id:x.pid,normal:newNormal(x)}))});
-              if(r.error)throw r.error;fin(on.length);}catch(x){err(x.message);setButtonBusy(btn,false);}});
-          draw();});
-    }
-    async function offerFileChosen(file){
-      if(file.size>15*1024*1024)throw new Error("The file is larger than 15 MB.");
-      if(!/\.(xlsx|xls|csv)$/i.test(file.name||""))throw new Error("Use an Excel or CSV file.");
-      await loadTalkingPoints(true);await ensureAliases();await ensureXLSX();
-      if(!window.XLSX)throw new Error("The spreadsheet library did not load. Check your connection and try again.");
-      const wb=XLSX.read(await file.arrayBuffer(),{type:"array"});
-      const src=parseOfferSheets(wb.SheetNames.map(n=>({name:n,rows:XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:"",raw:false})})),file.name);
-      const n=await reviewOffers(src);if(n==null)return;
-      tp.aliases=null;await loadTalkingPoints(true);toast(`Offers saved for ${n} products.`);
-    }
-    byId("offerUploadBtn").addEventListener("click",()=>{byId("offerFile").value="";byId("offerFile").click();});
-    byId("offerFile").addEventListener("change",async()=>{const f=byId("offerFile").files[0];if(!f)return;const b=byId("offerUploadBtn");setButtonBusy(b,true,"Reading…");
-      try{await offerFileChosen(f);}catch(err){toast(err.message,"error");}finally{setButtonBusy(b,false);}});
-    byId("offerNewBtn").addEventListener("click",()=>{(tp.rows?Promise.resolve():loadTalkingPoints()).then(()=>editOffer(null)).catch(err=>toast(err.message,"error"));});
-    byId("offersTable").addEventListener("click",async e=>{
-      const ed=e.target.closest("[data-offer-edit]");if(ed){const o=tp.offers.find(x=>x.id===ed.dataset.offerEdit);if(o)editOffer(o);return;}
-      const del=e.target.closest("[data-offer-del]");if(!del)return;
-      if(!await askConfirm("Delete this offer?","It disappears from the product cards.","Delete",true))return;
-      const r=await supabaseClient.rpc("admin_delete_offer",{p_id:del.dataset.offerDel});if(r.error){toast(r.error.message,"error");return;}await loadTalkingPoints(true);toast("Offer deleted.");
-    });
-
-

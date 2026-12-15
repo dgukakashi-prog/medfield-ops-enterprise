@@ -46,7 +46,7 @@
     function renderInventoryData(){
       const role=currentProfile.role,isAdmin=role==="platform_admin",isMember=role==="member";
       byId("adminInventoryControls").classList.toggle("hidden",!isAdmin);
-      byId("distCard").classList.toggle("hidden",!isAdmin);byId("offersCard").classList.toggle("hidden",!isAdmin);byId("missingCard").classList.toggle("hidden",isMember);
+      byId("distCard").classList.toggle("hidden",!isAdmin);byId("missingCard").classList.toggle("hidden",isMember);
       byId("memberCollectionCard").classList.toggle("hidden",!isMember);
       byId("memberInventoryCard").classList.toggle("hidden",!isMember);
       byId("inventoryHistoryCard").classList.toggle("hidden",isMember);applySub("inventory");
@@ -101,7 +101,7 @@
         ]);
         let people=[];if(currentProfile.role!=="member"){people=await peopleIndex();}
         inventoryData={products:productsRows||[],central:centralRows||[],ledger:(ledgerRows||[]).filter(x=>x.member_id===currentProfile.id),transactions:transactions||[],people:new Map(people.map(p=>[p.id,p.full_name]))};
-        renderInventoryData();if(["cards","dist","offers"].includes(subState.inventory))loadTalkingPoints(true).catch(err=>console.warn(err));await loadInventoryHistory();
+        renderInventoryData();if(["cards","dist"].includes(subState.inventory))loadTalkingPoints(true).catch(err=>console.warn(err));await loadInventoryHistory();
       }catch(err){showInventoryMessage(`Could not load inventory: ${err.message}`,"error");}
     }
     // A stock movement keeps the same idempotency key until it succeeds, so a retry after a timeout cannot record it twice.

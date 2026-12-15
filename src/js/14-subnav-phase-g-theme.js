@@ -2,7 +2,7 @@
     const SUBNAV={
       teams:{page:"teamsManagementPage",subs:[["dir","Teams"],["sup","Supervisors"],["people","People & accounts"]]},
       doctors:{page:"doctorsManagementPage",subs:[["browse","Browse doctors"],["birthdays","Birthdays"],["add","Add a doctor"],["assign","Assign locations"],["pending","Approval queue"],["directory","All doctors (administration)"],["locations","Manage locations"],["classes","Classifications"],["import","Import doctors"],["history","Assignment history"]]},
-      inventory:{page:"inventoryManagementPage",subs:[["mine","My samples"],["stock","Office stock"],["products","Products"],["cards","Product info"],["dist","Distributors"],["offers","Factory offers"],["missing","Missing at pharmacies"],["history","History"]]},
+      inventory:{page:"inventoryManagementPage",subs:[["mine","My samples"],["stock","Office stock"],["products","Products"],["cards","Product info"],["dist","Distributors"],["missing","Missing at pharmacies"],["history","History"]]},
       visits:{page:"visitsManagementPage",subs:[["report","Daily report"],["attend","Attendance"],["team","Team reports"]]},
       schedule:{page:"scheduleManagementPage",subs:[["meetings","Meetings"],["weekly","Weekly schedule"],["leave","Days off"],["holidays","National holidays"]]},
       tasks:{page:"tasksManagementPage",subs:[["mine","My tasks"],["assign","Assign a task"],["sent","Assigned tasks"]]},
@@ -13,7 +13,7 @@
       notifications:{page:"notificationsManagementPage",subs:[["inbox","Notifications"],["ann","Announcements"]]},
       gifts:{page:"giftsManagementPage",subs:[["request","Request a gift"],["mine","My requests"],["review","To review"],["all","All requests"]]}
     };
-    const subState={},SUBRENDER={inventory:k=>{if(k==="missing")loadMissingReport();if(k==="cards"||k==="dist"||k==="offers")loadTalkingPoints(k!=="cards"||!tp.rows).catch(err=>toast(err.message,"error"));},plan:k=>planRenderSub(k),finance:k=>{if(k==="people")finPeopleLoad().catch(err=>toast(err.message,"error"));else if(k==="setup")finSetupLoad().catch(err=>toast(err.message,"error"));else loadFinance();},coaching:k=>{if(k==="assess")loadAssess().catch(err=>toast(err.message,"error"));else if(k==="score")loadScorecard();else if(k==="reporting")loadPunctuality();},notifications:k=>{if(k==="ann")loadAnnouncements().catch(err=>toast(err.message,"error"));},doctors:renderDoctorsSection,tasks:renderTasksSection,gifts:renderGiftsSection};
+    const subState={},SUBRENDER={inventory:k=>{if(k==="missing")loadMissingReport();if(k==="cards"||k==="dist")loadTalkingPoints(k!=="cards"||!tp.rows).catch(err=>toast(err.message,"error"));},plan:k=>planRenderSub(k),finance:k=>{if(k==="people")finPeopleLoad().catch(err=>toast(err.message,"error"));else if(k==="setup")finSetupLoad().catch(err=>toast(err.message,"error"));else loadFinance();},coaching:k=>{if(k==="assess")loadAssess().catch(err=>toast(err.message,"error"));else if(k==="score")loadScorecard();else if(k==="reporting")loadPunctuality();},notifications:k=>{if(k==="ann")loadAnnouncements().catch(err=>toast(err.message,"error"));},doctors:renderDoctorsSection,tasks:renderTasksSection,gifts:renderGiftsSection};
     const subSections=(page,key)=>[...byId(SUBNAV[page].page).querySelectorAll(`[data-sub="${key}"]`)];
     const subAvailable=(page,key)=>subSections(page,key).some(e=>!e.classList.contains("hidden"));
     const activeSub=page=>subState[page]||null;
@@ -33,7 +33,7 @@
     function showSub(page,key){applySub(page);const f=SUBRENDER[page];if(f&&activeSub(page)&&!takeWarmSub(page,activeSub(page)))try{f(activeSub(page));}catch(e){console.warn(e);}}
     // ---- Speed: sub-tabs that fetch their own data start loading on hover/touch (Finance deliberately waits for the click) ----
     const SUB_LOADERS={
-      inventory:{cards:()=>loadTalkingPoints(!tp.rows),dist:()=>loadTalkingPoints(true),offers:()=>loadTalkingPoints(true),missing:()=>loadMissingReport()},
+      inventory:{cards:()=>loadTalkingPoints(!tp.rows),dist:()=>loadTalkingPoints(true),missing:()=>loadMissingReport()},
       coaching:{assess:()=>loadAssess(),score:()=>loadScorecard(),reporting:()=>loadPunctuality()},
       notifications:{ann:()=>loadAnnouncements()}
     };
