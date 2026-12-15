@@ -1055,6 +1055,24 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('requests: pending gift cards carry a question slot, decided ones do not',giftCard({id:'x1',status:'pending_supervisor',description:'d',estimated_price:1},true,'').includes('rq-slot')&&!giftCard({id:'x2',status:'approved',description:'d',estimated_price:1},true,'').includes('rq-slot'));
  ok('requests: Arabic for notes and notifications',trAr('This doctor was given a gift on 2026-09-14.')==='تم تقديم هدية لهذا الطبيب بتاريخ '+String.fromCharCode(0x2066)+'2026-09-14'+String.fromCharCode(0x2069)+'.'&&trAr('Gift request: Do you need it?')==='طلب هدية: Do you need it?'&&trAr('Questions (2)')==='الأسئلة (2)'&&trAr('Already 2 approved day(s) off this month (last: 2026-12-02).')==='2 يوم إجازة موافق عليه هذا الشهر مسبقاً (آخرها: '+String.fromCharCode(0x2066)+'2026-12-02'+String.fromCharCode(0x2069)+').');
  supabaseClient.rpc=realRpc4;}
+ // speed: sub-tabs load on hover
+ {const keepP=currentProfile,keepL=SUB_LOADERS.inventory,keepC=SUB_LOADERS.coaching;currentProfile={role:'supervisor',status:'active',id:'x'};endingSession=false;
+ let calls=[];SUB_LOADERS.inventory={cards:async()=>{calls.push('cards');},dist:async()=>{calls.push('dist');},missing:async()=>{calls.push('missing');}};
+ const sb=k=>document.querySelector('.subitem[data-sub-page="inventory"][data-sub-key="'+k+'"]'),fire=(k,t)=>sb(k).dispatchEvent(new window.Event(t,{bubbles:true}));
+ byId('inventoryManagementPage').classList.add('hidden');subState.inventory='products';subWarm={};
+ fire('missing','pointerover');await wait(40);fire('missing','pointerout');await wait(160);
+ ok('sub-tab hover: sweeping past loads nothing',calls.length===0);
+ fire('missing','pointerover');await wait(200);fire('missing','pointerover');await wait(200);
+ ok('sub-tab hover: resting on it loads once',calls.join()==='missing');
+ ok('sub-tab hover: a press uses the hover load once, the next press refreshes',(()=>{subTap=true;const a=takeWarmSub('inventory','missing'),b=takeWarmSub('inventory','missing');subTap=false;return a===true&&b===false;})());
+ subWarm={};calls=[];fire('dist','touchstart');ok('sub-tab: touching it starts the load',calls.join()==='dist');
+ ok('sub-tab: links from elsewhere always load fresh',takeWarmSub('inventory','dist')===false);
+ subWarm={};calls=[];byId('inventoryManagementPage').classList.remove('hidden');subState.inventory='missing';
+ ok('sub-tab hover: the open sub-tab is never reloaded',warmSub('inventory','missing')===false&&calls.length===0);
+ SUB_LOADERS.coaching={score:async()=>false};subState.coaching='notes';subWarm={};warmSub('coaching','score');await wait(10);
+ ok('sub-tab hover: a failed load is tried again on press',!subWarm['coaching/score']);
+ ok('sub-tab hover: Finance waits for the press',warmSub('finance','payroll')===false);
+ SUB_LOADERS.inventory=keepL;SUB_LOADERS.coaching=keepC;byId('inventoryManagementPage').classList.add('hidden');subWarm={};currentProfile=keepP;}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;

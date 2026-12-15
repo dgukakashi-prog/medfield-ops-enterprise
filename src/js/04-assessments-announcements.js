@@ -137,12 +137,12 @@
     async function loadScorecard(){
       if(!currentProfile||currentProfile.role==="member")return;
       const sd=await loadScopeLists();scopeTeamsSelect(byId("scTeam"),sd);
-      const seq=++sc.seq,team=byId("scTeam").value||null;let P0;try{P0=await resolvePeriod("sc",team||(sd.teams[0]||{}).id);}catch(err){byId("scTable").innerHTML=`<div class="admin-empty">${escapeHtml(err.message)}</div>`;return;}
+      const seq=++sc.seq,team=byId("scTeam").value||null;let P0;try{P0=await resolvePeriod("sc",team||(sd.teams[0]||{}).id);}catch(err){byId("scTable").innerHTML=`<div class="admin-empty">${escapeHtml(err.message)}</div>`;return false;}
       const f=P0.from,t=P0.to,PP=previousPeriod(P0),pf=PP.from,pt=PP.to;sc.prevLabel=PP.label;showPeriodInfo("sc",f,t);
       byId("scTable").innerHTML='<div class="skel" role="status"><span class="sr-only">Loading…</span><i></i><i></i></div>';
       try{const [a,b]=await Promise.all([supabaseClient.rpc("team_scorecard",{p_from:f,p_to:t,p_member_id:null,p_team_id:team}),supabaseClient.rpc("team_scorecard",{p_from:pf,p_to:pt,p_member_id:null,p_team_id:team})]);
         if(a.error)throw a.error;if(seq!==sc.seq)return;sc.data=a.data||{members:[]};sc.prev=b.error?null:b.data;renderScorecard();}
-      catch(err){if(seq===sc.seq)byId("scTable").innerHTML=`<div class="admin-empty">${escapeHtml(err.message)}</div>`;}
+      catch(err){if(seq===sc.seq)byId("scTable").innerHTML=`<div class="admin-empty">${escapeHtml(err.message)}</div>`;return false;}
     }
     function scTotals(d){const m=(d&&d.members)||[],sum=k=>m.reduce((s,x)=>s+Number(x[k]||0),0);const av=m.filter(x=>x.assessment_avg!=null);
       return {members:m.length,dv:sum("doctor_visits"),pv:sum("pharmacy_visits"),doctors:sum("doctors"),covered:sum("covered"),a:sum("a_doctors"),ac:sum("a_covered"),planned:sum("planned"),done:sum("plan_done"),
@@ -176,11 +176,11 @@
     async function loadPunctuality(){
       if(!currentProfile||currentProfile.role==="member")return;
       const sd=await loadScopeLists();scopeTeamsSelect(byId("rpTeam"),sd);
-      const seq=++rp.seq,team=byId("rpTeam").value||null;let P0;try{P0=await resolvePeriod("rp",team||(sd.teams[0]||{}).id);}catch(err){byId("rpTable").innerHTML=`<div class="admin-empty">${escapeHtml(err.message)}</div>`;return;}
+      const seq=++rp.seq,team=byId("rpTeam").value||null;let P0;try{P0=await resolvePeriod("rp",team||(sd.teams[0]||{}).id);}catch(err){byId("rpTable").innerHTML=`<div class="admin-empty">${escapeHtml(err.message)}</div>`;return false;}
       const f=P0.from,t=P0.to;showPeriodInfo("rp",f,t);
       byId("rpTable").innerHTML='<div class="skel" role="status"><span class="sr-only">Loading…</span><i></i><i></i></div>';
       try{const r=await supabaseClient.rpc("report_punctuality",{p_from:f,p_to:t,p_member_id:null,p_team_id:team});if(r.error)throw r.error;if(seq!==rp.seq)return;const rd=r.data||{};rp.data={from:f,to:t,counted_from:rd.counted_from,members:Array.isArray(rd)?rd:(rd.members||[])};renderPunctuality();}
-      catch(err){if(seq===rp.seq)byId("rpTable").innerHTML=`<div class="admin-empty">${escapeHtml(err.message)}</div>`;}
+      catch(err){if(seq===rp.seq)byId("rpTable").innerHTML=`<div class="admin-empty">${escapeHtml(err.message)}</div>`;return false;}
     }
     function renderPunctuality(){
       const e=escapeHtml,m=(rp.data&&rp.data.members)||[],sum=k=>m.reduce((s,x)=>s+Number(x[k]||0),0),dl=a=>(a||[]).map(d=>String(d).slice(5)).join(", ");
@@ -241,7 +241,7 @@
       const [f,t]=mpRange();if(f>t){toast("Choose a valid date range.","error");return;}
       const seq=++mp.seq;byId("mpTable").innerHTML='<div class="skel" role="status"><span class="sr-only">Loading…</span><i></i><i></i></div>';
       try{const r=await supabaseClient.rpc("missing_products_report",{p_from:f,p_to:t,p_member_id:byId("mpMember").value||null,p_team_id:byId("mpTeam").value||null});if(r.error)throw r.error;if(seq!==mp.seq)return;mp.report=r.data||{products:[]};renderMissingReport();}
-      catch(err){if(seq===mp.seq)byId("mpTable").innerHTML=`<div class="admin-empty">${escapeHtml(err.message)}</div>`;}
+      catch(err){if(seq===mp.seq)byId("mpTable").innerHTML=`<div class="admin-empty">${escapeHtml(err.message)}</div>`;return false;}
     }
     function renderMissingReport(){
       const e=escapeHtml,d=mp.report,list=d.products||[],ar=document.documentElement.lang==="ar";

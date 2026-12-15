@@ -30,7 +30,42 @@
       if(bar)bar.querySelectorAll(".subitem").forEach(b=>{b.classList.toggle("hidden",!subAvailable(page,b.dataset.subKey));b.classList.toggle("active",b.dataset.subKey===key);b.setAttribute("aria-current",b.dataset.subKey===key?"page":"false");});
       return key;
     }
-    function showSub(page,key){applySub(page);const f=SUBRENDER[page];if(f&&activeSub(page))try{f(activeSub(page));}catch(e){console.warn(e);}}
+    function showSub(page,key){applySub(page);const f=SUBRENDER[page];if(f&&activeSub(page)&&!takeWarmSub(page,activeSub(page)))try{f(activeSub(page));}catch(e){console.warn(e);}}
+    // ---- Speed: sub-tabs that fetch their own data start loading on hover/touch (Finance deliberately waits for the click) ----
+    const SUB_LOADERS={
+      inventory:{cards:()=>loadTalkingPoints(!tp.rows),dist:()=>loadTalkingPoints(true),offers:()=>loadTalkingPoints(true),missing:()=>loadMissingReport()},
+      coaching:{assess:()=>loadAssess(),score:()=>loadScorecard(),reporting:()=>loadPunctuality()},
+      notifications:{ann:()=>loadAnnouncements()}
+    };
+    let subWarm={},subTap=false,subHoverTimer=null;
+    const subWarmKey=(page,key)=>page==="inventory"&&key!=="missing"?"inventory/info":page+"/"+key;
+    function warmSub(page,key){
+      if(!currentProfile||endingSession||currentProfile.status==="suspended")return false;
+      const fn=SUB_LOADERS[page]&&SUB_LOADERS[page][key];if(!fn||!subAvailable(page,key))return false;
+      // Never reload what the person is looking at.
+      if(activeSub(page)===key&&!byId(SUBNAV[page].page).classList.contains("hidden"))return false;
+      const id=subWarmKey(page,key),old=subWarm[id];if(old&&Date.now()-old.t<30000)return false;
+      const w=subWarm[id]={t:Date.now(),used:false};
+      const failed=err=>{if(subWarm[id]===w)delete subWarm[id];if(w.used&&err)toast(err.message,"error");};
+      try{Promise.resolve(fn()).then(r=>{if(r===false)failed();},failed);}catch(err){failed(err);}
+      return true;
+    }
+    // A press in the menu uses a hover load once; pressing again refreshes as before. Links from elsewhere always load.
+    function takeWarmSub(page,key){
+      if(!(SUB_LOADERS[page]&&SUB_LOADERS[page][key]))return false;
+      const id=subWarmKey(page,key),w=subWarm[id];
+      if(subTap&&w&&!w.used&&Date.now()-w.t<20000){w.used=true;return true;}
+      subWarm[id]={t:Date.now(),used:true};return false;
+    }
+    (function(){
+      const nav=byId("navigation"),item=e=>e.target.closest&&e.target.closest("button.subitem"),stop=()=>clearTimeout(subHoverTimer);
+      const later=e=>{const b=item(e);if(!b)return;stop();subHoverTimer=setTimeout(()=>warmSub(b.dataset.subPage,b.dataset.subKey),150);};
+      nav.addEventListener("pointerover",e=>{if(e.pointerType!=="touch")later(e);});
+      nav.addEventListener("pointerout",stop);
+      nav.addEventListener("focusin",later);nav.addEventListener("focusout",stop);
+      nav.addEventListener("touchstart",e=>{const b=item(e);if(b)warmSub(b.dataset.subPage,b.dataset.subKey);},{passive:true});
+      nav.addEventListener("click",stop);
+    })();
     function buildSubnav(){
       Object.entries(SUBNAV).forEach(([page,cfg])=>{
         const parent=document.querySelector(`#navigation [data-page="${page}"]`);if(!parent||document.querySelector(`.subnav[data-for="${page}"]`))return;
@@ -45,13 +80,19 @@
       if(sub){
         const page=sub.dataset.subPage,parent=document.querySelector(`#navigation [data-page="${page}"]`);
         subState[page]=sub.dataset.subKey;
-        if(parent.classList.contains("active")){showSub(page);}else{parent.click();}
+        subTap=true;try{if(parent.classList.contains("active")){showSub(page);}else{parent.click();}}finally{subTap=false;}
         if(phoneNav())setNav(false);
         return;
       }
       const item=e.target.closest("button[data-page]");if(!item)return;
-      document.querySelectorAll(".subnav").forEach(b=>b.classList.toggle("open",b.dataset.for===item.dataset.page&&!!SUBNAV[item.dataset.page]));
+      const bar=document.querySelector(`.subnav[data-for="${item.dataset.page}"]`),wasOpen=!!bar&&bar.classList.contains("open");
+      document.querySelectorAll(".subnav").forEach(b=>b.classList.toggle("open",b===bar));
       if(SUBNAV[item.dataset.page])showSub(item.dataset.page);
+      if(!phoneNav()||!navOpen())return;
+      // Phones: keep the menu open when there are sub-tabs to choose from; a second press on the same tab closes it.
+      const choices=bar?bar.querySelectorAll(".subitem:not(.hidden)").length:0;
+      if(wasOpen||choices<2||currentProfile?.status==="suspended"){setNav(false);return;}
+      bar.scrollIntoView({block:"nearest"});item.scrollIntoView({block:"nearest"});
     });
 
     // ---- Phase G: recent doctors, drafts, quick-add, sync badge ----

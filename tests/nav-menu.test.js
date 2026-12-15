@@ -27,8 +27,20 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('phone: menu starts closed whatever the desktop choice was',!shell.classList.contains('nav-open')&&!shell.classList.contains('nav-collapsed')&&btn.getAttribute('aria-expanded')==='false');
  btn.click();ok('phone: button opens the drawer',shell.classList.contains('nav-open')&&btn.getAttribute('aria-expanded')==='true');
  ok('phone: opening does not overwrite the desktop choice',stored()==='open');
- document.querySelector('#navigation [data-page="doctors"]').click();await wait(20);
- ok('phone: choosing a page closes the drawer',!shell.classList.contains('nav-open'));
+ document.querySelector('#navigation [data-page="profile"]').click();await wait(20);
+ ok('phone: choosing a page without sub-tabs closes the drawer',!shell.classList.contains('nav-open'));
+ const tab=document.querySelector('#navigation [data-page="inventory"]'),sbar=document.querySelector('.subnav[data-for="inventory"]');
+ btn.click();tab.click();await wait(20);
+ ok('phone: a tab with sub-tabs keeps the drawer open and shows them',shell.classList.contains('nav-open')&&sbar.classList.contains('open'));
+ sbar.querySelector('[data-sub-key="cards"]').click();await wait(20);
+ ok('phone: choosing a sub-tab closes the drawer on that sub-tab',!shell.classList.contains('nav-open')&&activeSub('inventory')==='cards');
+ btn.click();tab.click();await wait(20);ok('phone: pressing the open tab again closes the drawer',!shell.classList.contains('nav-open'));
+ document.querySelector('#navigation [data-page="profile"]').click();await wait(20);
+ ok('phone: a link from elsewhere does not open the drawer',(()=>{tab.click();return !shell.classList.contains('nav-open');})());
+ const annParts=[...byId('notificationsManagementPage').querySelectorAll('[data-sub="ann"]')],annWas=annParts.map(x=>x.classList.contains('hidden'));annParts.forEach(x=>x.classList.add('hidden'));
+ btn.click();document.querySelector('#navigation [data-page="notifications"]').click();
+ ok('phone: a tab with only one sub-tab available closes the drawer',!shell.classList.contains('nav-open'));
+ annParts.forEach((x,i)=>x.classList.toggle('hidden',annWas[i]));
  btn.click();byId('navScrim').click();ok('phone: tapping outside closes the drawer',!shell.classList.contains('nav-open'));
  btn.click();document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));ok('phone: Escape closes the drawer',!shell.classList.contains('nav-open'));
  // ---- back to a wide screen ----

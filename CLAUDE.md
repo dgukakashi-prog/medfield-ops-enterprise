@@ -24,7 +24,7 @@ This repo is public. Never commit secrets, emails, user ids or passwords here.
 - `const`/`let` declared later in the joined script cause load-time errors (TDZ) if used earlier at startup. "Later" now includes later-numbered parts.
 - Translation: English text is the key. Arabic goes in `I18N_AR` (lowercase keys) and `I18N_RX` (anchored regexes, `$1` substitution). Use `tools/arlib.py` → `add_ar(s, pairs, rx)`. Check a key isn't already there first. A MutationObserver translates text on screen; `T()` translates in code.
 - Shared helpers: `openDialog`, `askConfirm`, `toast`, `setButtonBusy`, `escapeHtml`, `fetchAllStage8Rows`, `loadScopeLists`/`scopeData`, `mountPeriod`/`resolvePeriod`/`readPeriod`, `buildFilterBar`, `teamCycleCached`, `swrGet`/`swrSet`/`swrClear` (saved copies per user, cleared on sign-out).
-- Pages: `SUBNAV`/`SUBRENDER` for sub-pages, `PAGE_LOADERS` for loading.
+- Pages: `SUBNAV`/`SUBRENDER` for sub-pages, `PAGE_LOADERS` for loading. A sub-page that fetches its own data also goes in `SUB_LOADERS` so it loads on hover/touch (Finance is left out on purpose).
 - Questions on pending requests: put `rqSlot(kind,id)` in a pending request's row and it fills itself (notes, Ask/Reply). A new request type also needs a branch in the database functions `_rq_ctx` (who decides) and `_rq_notes` (notes), and a label in `RQ_LABEL`.
 - `sw.js` is the offline cache. Bump the cache name (`medfield-shell-vN`) on every release, and the matching name in `tests/service-worker.test.js`. The build adds the hashed CSS/JS files to its offline list and a build id to the cache name in `dist/sw.js`.
 

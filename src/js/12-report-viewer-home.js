@@ -270,7 +270,6 @@
     function shell_reset(){const s=byId("appPage");s.classList.remove("nav-open","nav-collapsed");}
     byId("menuButton").addEventListener("click",()=>setNav(!navOpen()));
     byId("navScrim").addEventListener("click",()=>setNav(false));
-    byId("navigation").addEventListener("click",e=>{if(phoneNav()&&e.target.closest("button[data-page]"))setNav(false);});
     document.addEventListener("keydown",e=>{if(e.key==="Escape"&&phoneNav()&&navOpen())setNav(false);});
     try{const mq=window.matchMedia&&window.matchMedia("(max-width:680px)");if(mq&&mq.addEventListener)mq.addEventListener("change",initNav);}catch(_){}
     initNav();
