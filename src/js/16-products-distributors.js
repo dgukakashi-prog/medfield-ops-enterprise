@@ -12,6 +12,7 @@
       tp.avail=new Map();(avail||[]).forEach(a=>{if(!tp.avail.has(a.distributor_id))tp.avail.set(a.distributor_id,new Set());tp.avail.get(a.distributor_id).add(a.product_id);});
       fillTpFilter();renderTalkingPoints();
       if(currentProfile.role==="platform_admin"){renderDistributors();renderOffers();}
+      if(typeof renderPq==="function")renderPq();
     }
     async function loadTalkingPoints(force){
       if(tp.rows&&!force){renderTalkingPoints();return;}
@@ -27,8 +28,8 @@
     }
     function activeOffers(pid){const t=todayISO(),ids=new Set(tp.offerProducts.filter(x=>x.product_id===pid).map(x=>x.offer_id));return tp.offers.filter(o=>ids.has(o.id)&&o.starts_on<=t&&o.ends_on>=t).sort((a,b)=>a.ends_on.localeCompare(b.ends_on)||(a.position||0)-(b.position||0));}
     // One line per end date, in the factory's order: "18+15 or 65+50 · until …".
-    function offerLines(offs){const e=escapeHtml,by=new Map();offs.forEach(o=>{if(!by.has(o.ends_on))by.set(o.ends_on,[]);const l=by.get(o.ends_on);if(!l.includes(o.offer_text))l.push(o.offer_text);});
-      return [...by].map(([end,l])=>`<div class="tp-offer"><span>${l.length>1?"Factory offers":"Factory offer"}</span>: ${l.map(x=>`<bdi>${e(x)}</bdi>`).join(" <span>or</span> ")} · <span>until</span> <bdi dir="ltr">${e(end)}</bdi></div>`).join("");}
+    function offerLines(offs,tag){tag=tag||"div";const e=escapeHtml,by=new Map();offs.forEach(o=>{if(!by.has(o.ends_on))by.set(o.ends_on,[]);const l=by.get(o.ends_on);if(!l.includes(o.offer_text))l.push(o.offer_text);});
+      return [...by].map(([end,l])=>`<${tag} class="tp-offer"><span>${l.length>1?"Factory offers":"Factory offer"}</span>: ${l.map(x=>`<bdi>${e(x)}</bdi>`).join(" <span>or</span> ")} · <span>until</span> <bdi dir="ltr">${e(end)}</bdi></${tag}>`).join("");}
     function availOf(d,pid){return !d.list_uploaded_at?"unk":(tp.avail.get(d.id)?.has(pid)?"yes":"no");}
     const hasInfo=p=>!!(p.composition||p.indication||p.talking_points||p.net_price!=null||p.public_price!=null||p.normal_offer||p.pack_form);
     function fillTpFilter(){
@@ -40,17 +41,19 @@
     const tpPackOf=p=>{const parts=String(p.pack_form||"").split("·");return (parts[1]||"").trim();};
     function tpCard(p,o){
       o=o||{};const e=escapeHtml,isAdmin=currentProfile.role==="platform_admin"&&!o.noEdit,offs=activeOffers(p.id),specs=p.target_specialties||[];
-      const open=!!(o.open||tp.open?.has(p.id));
+      const open=o.open!=null?!!o.open:!!tp.open?.has(p.id);
       const money=v=>v!=null?e(fmtMoney(v)):"—";
-      const sub=[(tpPackOf(p)||tpFormOf(p))?`<bdi>${e(tpPackOf(p)||tpFormOf(p))}</bdi>`:"",(p.net_price!=null||p.public_price!=null)?`<bdi dir="ltr">${money(p.net_price)} / ${money(p.public_price)}</bdi>`:"",p.normal_offer?`<bdi>${e(p.normal_offer)}</bdi>`:""].filter(Boolean).join(" · ");
+      const sub=[(tpPackOf(p)||tpFormOf(p))?`<bdi>${e(tpPackOf(p)||tpFormOf(p))}</bdi>`:"",(p.net_price!=null||p.public_price!=null)?`<bdi dir="ltr">${money(p.net_price)} / ${money(p.public_price)}</bdi>`:"",p.normal_offer?`${o.facts?"<span>Normal offer</span>: ":""}<bdi>${e(p.normal_offer)}</bdi>`:""].filter(Boolean).join(" · ");
       const dots=tp.dists.length?tp.dists.map(d=>{const a=availOf(d,p.id);return `<span class="avail-dot ${a}" title="${e(d.name)}: ${a==="yes"?"Available":a==="no"?"Not available":"Unknown"}" aria-label="${e(d.name)}: ${a==="yes"?"Available":a==="no"?"Not available":"Unknown"}">${e(distInitial(d))}</span>`;}).join(""):"";
       const avail=tp.dists.length?`<div class="tp-avail">${tp.dists.map(d=>{const a=availOf(d,p.id);return `<span class="avail ${a}" title="${e(d.list_uploaded_at?String(d.list_uploaded_at).slice(0,10):"")}"><bdi>${e(d.name)}</bdi> <span>${a==="yes"?"Available":a==="no"?"Not available":"Unknown"}</span></span>`;}).join("")}</div>`:`<div class="tp-avail"><span class="avail unk"><span>Availability</span>: <span>Unknown</span></span></div>`;
+      // Offer and distributors right in the result, so most questions need no tap.
+      const facts=o.facts?`<span class="tp-facts">${offerLines(offs,"span")}${tp.dists.map(d=>{const a=availOf(d,p.id),w=a==="yes"?"Available":a==="no"?"Not available":"Unknown";return `<span class="avail ${a}" title="${e(d.name)}: ${w}"><span aria-hidden="true">${a==="yes"?"✓":a==="no"?"✕":"?"}</span> <bdi>${e(d.name)}</bdi><span class="sr-only">: ${w}</span></span>`;}).join("")}</span>`:"";
       const block=(label,text)=>text?`<div class="tp-block"><div class="tp-label">${label}</div><div class="tp-text tp-plain">${e(text)}</div></div>`:"";
       return `<article class="tp-card${hasInfo(p)?"":" empty"}${o.focus?" focus":""}${open?" open":""}" data-tp-id="${e(p.id)}">
         <button type="button" class="tp-row" data-tp-toggle="${e(p.id)}" aria-expanded="${open}">
-          <span class="tp-main"><span class="tp-name"><bdi>${e(p.name)}</bdi>${p.name_ar?` <span class="tp-ar" dir="rtl">${e(p.name_ar)}</span>`:""}${offs.length?' <span class="status-tag pending">Factory offer</span>':""}${o.suggested?' <span class="status-tag active">Suggested for this doctor</span>':""}</span>
-          <span class="tp-sub">${sub||'<span>No information yet.</span>'}</span></span>
-          <span class="tp-dots">${dots}</span><span class="tp-chev" aria-hidden="true">▾</span>
+          <span class="tp-main"><span class="tp-name"><bdi>${e(p.name)}</bdi>${p.name_ar?` <span class="tp-ar" dir="rtl">${e(p.name_ar)}</span>`:""}${offs.length&&!o.facts?' <span class="status-tag pending">Factory offer</span>':""}${o.suggested?' <span class="status-tag active">Suggested for this doctor</span>':""}</span>
+          <span class="tp-sub">${sub||'<span>No information yet.</span>'}</span>${facts}</span>
+          ${o.facts?"":`<span class="tp-dots">${dots}</span>`}<span class="tp-chev" aria-hidden="true">▾</span>
         </button>
         <div class="tp-detail">
           ${offerLines(offs)}
@@ -71,6 +74,41 @@
           <div class="tp-foot">${p.points_updated_at&&hasInfo(p)?`<span class="fine"><span>Updated</span> <bdi dir="ltr">${e(String(p.points_updated_at).slice(0,10))}</bdi></span>`:"<span></span>"}${isAdmin?`<button type="button" class="action-btn secondary" data-tp-edit="${e(p.id)}">${hasInfo(p)?"Edit":"Add information"}</button>`:""}</div>
         </div></article>`;
     }
+    // Every typed word has to be found; names that start with the text come first.
+    const tpFinds=(p,q)=>{const t=arNorm(`${p.name} ${p.name_ar||""} ${p.composition||""} ${p.indication||""} ${p.talking_points||""} ${(p.target_specialties||[]).join(" ")}`);return q.split(" ").every(w=>t.includes(w));};
+    const tpRank=(p,q)=>{if(!q)return 0;let best=3;[p.name,p.name_ar].filter(Boolean).forEach(n=>{const t=arNorm(n);if(t.startsWith(q))best=0;else if(best>1&&t.split(/[\s\-\/(]+/).some(w=>w.startsWith(q)))best=1;else if(best>2&&q.split(" ").every(w=>t.includes(w)))best=2;});return best;};
+    const tpAvailCount=p=>tp.dists.reduce((n,d)=>n+(availOf(d,p.id)==="yes"?1:0),0);
+    const tpByRank=q=>(a,b)=>tpRank(a,q)-tpRank(b,q)||tpAvailCount(b)-tpAvailCount(a)||String(a.name||"").localeCompare(String(b.name||""),"en",{sensitivity:"base",numeric:true});
+    // ---- Overview: quick product search and this month's factory offers ----
+    const PQ_MAX=8,pq={offers:false,open:new Set(),html:"",at:0,busy:false,failed:false};
+    const pqQuery=()=>arNorm(byId("pqSearch").value||"");
+    function pqBuild(){
+      const q=pqQuery(),all=tp.rows.filter(p=>(!pq.offers||activeOffers(p.id).length)&&(!q||tpFinds(p,q))).sort(tpByRank(q)),shown=pq.offers?all:all.slice(0,PQ_MAX);
+      return {n:all.length,html:shown.length?`<div class="tp-list">${shown.map(p=>tpCard(p,{facts:true,noEdit:true,open:pq.open.has(p.id)})).join("")}</div>${all.length>shown.length?`<button type="button" class="link-btn" data-pq-all style="margin-top:8px">See all ${all.length} in Product info</button>`:""}`
+        :`<div class="admin-empty">${pq.offers&&!q?"No factory offers are running now.":"No products match."}</div>`};
+    }
+    function renderPq(){
+      const on=pq.offers||pqQuery().length>=2;
+      byId("pqOut").classList.toggle("hidden",!on);byId("pqOffers").setAttribute("aria-pressed",String(pq.offers));byId("pqClose").classList.toggle("hidden",!on);
+      if(!on){pq.html="";byId("pqList").innerHTML="";byId("pqCount").textContent="";return;}
+      if(!tp.rows){pq.html="";byId("pqCount").textContent="";byId("pqList").innerHTML=pq.failed?'<div class="admin-empty">Products could not be loaded. Check your connection and try again.</div>':'<div class="skel" role="status"><span class="sr-only">Loading…</span><i></i><i></i></div>';return;}
+      const r=pqBuild();byId("pqCount").textContent=r.n?`${r.n} products`:"";
+      // A quiet refresh with the same data must not close what the person is reading.
+      if(r.html!==pq.html){pq.html=r.html;byId("pqList").innerHTML=r.html;}
+    }
+    // Saved copy first, then a quiet refresh when it is older than five minutes.
+    async function pqLoad(){
+      if(pq.busy||(tp.rows&&Date.now()-pq.at<300000))return;
+      pq.busy=true;pq.failed=false;
+      try{await loadTalkingPoints(true);pq.at=Date.now();}catch(err){pq.failed=true;console.warn(err);}finally{pq.busy=false;renderPq();}
+    }
+    byId("pqSearch").addEventListener("focus",()=>{pqLoad();});
+    byId("pqSearch").addEventListener("input",debounce(()=>{pq.open.clear();renderPq();if(pqQuery())pqLoad();},120));
+    byId("pqSearch").addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();byId("pqSearch").blur();}});
+    byId("pqOffers").addEventListener("click",()=>{pq.offers=!pq.offers;pq.open.clear();renderPq();pqLoad();});
+    byId("pqClose").addEventListener("click",()=>{pq.offers=false;pq.open.clear();byId("pqSearch").value="";renderPq();});
+    byId("pqList").addEventListener("click",ev=>{if(!ev.target.closest("[data-pq-all]"))return;const v=byId("pqSearch").value;
+      goPage("inventory",["inventory","cards"],()=>{["tpFilter","tpForm","tpCat"].forEach(i=>{byId(i).value="";});byId("tpSearch").value=v;tp.page=0;});if(tp.rows)renderTalkingPoints();});
     function renderTalkingPoints(){
       if(tp.wantDist&&tp.dists.some(d=>d.id===tp.wantDist)){byId("tpFilter").value="d:"+tp.wantDist;byId("tpForm").value="";byId("tpCat").value="";byId("tpSearch").value="";tp.page=0;tp.wantDist=null;}
       const q=arNorm(byId("tpSearch").value||""),f=byId("tpFilter").value,fm=byId("tpForm").value,cat=byId("tpCat").value,rows=tp.rows||[];
@@ -78,10 +116,8 @@
       {const sel=byId("tpForm"),cnt={};rows.forEach(p=>{const k=tpFormOf(p);if(k)cnt[k]=(cnt[k]||0)+1;});sel.innerHTML='<option value="">All forms</option>'+Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]||a.localeCompare(b,"ar")).map(k=>`<option value="${escapeHtml(k)}"${k===fm?" selected":""}>${escapeHtml(k)} (${cnt[k]})</option>`).join("");if(fm&&!cnt[fm])sel.value="";}
       const list=rows.filter(p=>{if(fm&&tpFormOf(p)!==fm)return false;if(f==="offer"&&!activeOffers(p.id).length)return false;if(f==="missing"&&hasInfo(p))return false;if(f.startsWith("d:")){const d=tp.dists.find(x=>x.id===f.slice(2));if(!d||availOf(d,p.id)!=="yes")return false;}
         if(cat&&p.category!==cat)return false;
-        return !q||arNorm(`${p.name} ${p.name_ar||""} ${p.composition||""} ${p.indication||""} ${p.talking_points||""} ${(p.target_specialties||[]).join(" ")}`).includes(q);});
-      const availCount=p=>tp.dists.reduce((n,d)=>n+(availOf(d,p.id)==="yes"?1:0),0);
-      const qRank=p=>{if(!q)return 0;let best=3;[p.name,p.name_ar].filter(Boolean).forEach(n=>{const t=arNorm(n);if(t.startsWith(q))best=0;else if(best>1&&t.split(/[\s\-\/(]+/).some(w=>w.startsWith(q)))best=1;else if(best>2&&t.includes(q))best=2;});return best;};
-      list.sort((a,b)=>qRank(a)-qRank(b)||availCount(b)-availCount(a)||String(a.name||"").localeCompare(String(b.name||""),"en",{sensitivity:"base",numeric:true}));
+        return !q||tpFinds(p,q);});
+      list.sort(tpByRank(q));
       const notes=tp.dists.map(d=>!d.list_uploaded_at?`<div><span>No list yet from</span> <bdi>${escapeHtml(d.name)}</bdi> <span>— availability shows as Unknown.</span></div>`:listAgeDays(d.list_uploaded_at)>LIST_STALE_DAYS?`<div><bdi>${escapeHtml(d.name)}</bdi> <span>list is old</span> (<bdi dir="ltr">${escapeHtml(String(d.list_uploaded_at).slice(0,10))}</bdi>) <span>— availability may be out of date.</span></div>`:"").filter(Boolean);
       if(f.startsWith("d:")){const d=tp.dists.find(x=>x.id===f.slice(2)),ch=d&&d.list_changes;if(ch&&!ch.first&&((ch.gained||[]).length||(ch.lost||[]).length||(ch.offers||[]).length)){const nm=ids=>(ids||[]).map(id=>(rows.find(p=>p.id===id)||{}).name).filter(Boolean).sort((a,b)=>a.localeCompare(b));const g=nm(ch.gained),l=nm(ch.lost),o=nm(ch.offers),e=escapeHtml;
         notes.unshift(`<div class="dist-changes"><strong><span>Changes in the latest list</span> (<bdi dir="ltr">${e(String(ch.at||"").slice(0,10))}</bdi>)</strong>${o.length?`<div><span class="status-tag pending">Offer changed</span> <bdi>${e(o.join("، "))}</bdi></div>`:""}${g.length?`<div><span class="status-tag active">Available now</span> <bdi>${e(g.join("، "))}</bdi></div>`:""}${l.length?`<div><span class="status-tag suspended">Not available now</span> <bdi>${e(l.join("، "))}</bdi></div>`:""}</div>`);}}
@@ -141,7 +177,7 @@
       if(t.dataset.tpTab){card.querySelectorAll(".tp-tab").forEach(b=>{const on=b===t;b.classList.toggle("on",on);b.setAttribute("aria-selected",String(on));});card.querySelectorAll(".tp-pane").forEach(x=>x.classList.toggle("on",x.dataset.pane===t.dataset.tpTab));return;}
       if(t.matches("[data-tp-more]")){const c=t.previousElementSibling;const open=c.classList.toggle("tp-clamp");t.textContent=T(open?"Show all":"Show less");return;}
       if(t.matches("[data-tp-cmpall]")){const l=card.querySelector(".cmp-list");l.classList.remove("cmp-cut");t.remove();}});
-    document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-tp-toggle]");if(!t)return;const id=t.dataset.tpToggle,card=t.closest(".tp-card");const open=!card.classList.contains("open");card.classList.toggle("open",open);t.setAttribute("aria-expanded",String(open));if(card.closest("#tpList")){open?tp.open.add(id):tp.open.delete(id);}});
+    document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-tp-toggle]");if(!t)return;const id=t.dataset.tpToggle,card=t.closest(".tp-card");const open=!card.classList.contains("open");card.classList.toggle("open",open);t.setAttribute("aria-expanded",String(open));if(card.closest("#tpList")){open?tp.open.add(id):tp.open.delete(id);}else if(card.closest("#pqList")){open?pq.open.add(id):pq.open.delete(id);pq.html=pqBuild().html;}});
     byId("tpForm").addEventListener("change",()=>{tp.page=0;renderTalkingPoints();});
     byId("tpCat").addEventListener("change",()=>{tp.page=0;renderTalkingPoints();});
     byId("tpList").addEventListener("click",e=>{const b=e.target.closest("[data-tp-edit]");if(!b)return;const p=(tp.rows||[]).find(x=>x.id===b.dataset.tpEdit);if(p)editTalkingPoints(p).catch(err=>toast(err.message,"error"));});

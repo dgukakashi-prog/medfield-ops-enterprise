@@ -73,6 +73,10 @@
       <div class="content">
         <div class="heading"><div><h1 id="pageTitle">Good day</h1><p class="sub" id="pageSubtitle">Your operational workspace at a glance.</p></div><span class="pill">● Secure session active</span></div>
         <div id="overviewPage">
+          <section class="card pq" id="pqCard" aria-label="Find a product">
+            <div class="pq-bar"><input id="pqSearch" type="search" dir="auto" maxlength="100" autocomplete="off" enterkeyhint="search" placeholder="Search products" aria-label="Search products"><button type="button" class="action-btn secondary" id="pqOffers" aria-pressed="false">Factory offers</button></div>
+            <div id="pqOut" class="hidden"><div class="pq-head"><span class="fine" id="pqCount" role="status"></span><button type="button" class="link-btn hidden" id="pqClose">Close</button></div><div id="pqList"></div></div>
+          </section>
           <section id="attnStrip" class="attn hidden" aria-label="Needs your attention"></section>
           <div class="card hidden" id="myDayCard" style="margin-bottom:16px"><div class="metric-label">My day</div>
             <div id="myDayHoliday" class="metric-value hidden" style="font-size:20px"></div>

@@ -1105,6 +1105,24 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('offer upload: a hand-picked name is remembered',a.p_aliases.length===1&&a.p_aliases[0].product_id==='u4');
  ok('offer upload: Arabic texts',['Upload offers','Check the offers','Save offers','Choose the product','New factory offers'].every(x=>trAr(x)&&trAr(x)!==x));
  currentProfile=keepP;tp.rows=keepR;tp.aliases=keepA;tp.dists=[];tp.offers=[];tp.offerProducts=[];supabaseClient.rpc=keepRpc;}
+ // overview: quick product search
+ {const K=[tp.rows,tp.dists,tp.offers,tp.offerProducts,tp.avail,currentProfile],t0=todayISO();currentProfile={id:'m1',role:'member',status:'active'};pq.at=Date.now();
+ tp.rows=[{id:'q1',name:'Pronto Vita',name_ar:'برونتو فيتا',normal_offer:'5+5',composition:'x',target_specialties:[]},{id:'q2',name:'Pronto Vita Plus',name_ar:'برونتو فيتا بلس',target_specialties:[]},{id:'q3',name:'Zed 125',name_ar:'زيد 125',target_specialties:[]}];
+ tp.dists=[{id:'d1',name:'Hiba',list_uploaded_at:new Date().toISOString()},{id:'d2',name:'Dam',list_uploaded_at:new Date().toISOString()}];tp.avail=new Map([['d1',new Set(['q1'])]]);
+ tp.offers=[{id:'b',offer_text:'65+50',starts_on:t0,ends_on:t0,position:1},{id:'a',offer_text:'18+15',starts_on:t0,ends_on:t0,position:0}];tp.offerProducts=[{offer_id:'a',product_id:'q1'},{offer_id:'b',product_id:'q1'}];
+ const type=async v=>{byId('pqSearch').value=v;byId('pqSearch').dispatchEvent(new window.Event('input',{bubbles:true}));await wait(180);},names=()=>[...byId('pqList').querySelectorAll('.tp-name bdi')].map(x=>x.textContent);
+ renderPq();ok('overview search: nothing shows until something is typed',byId('pqOut').classList.contains('hidden')&&byId('overviewPage').firstElementChild.id==='pqCard');
+ await type('برون');ok('overview search: Arabic letters find the product, available ones first',names().join()==='Pronto Vita,Pronto Vita Plus');
+ const c1=byId('pqList').querySelector('.tp-card');
+ ok('overview search: offer and distributors show without opening',!c1.classList.contains('open')&&c1.querySelector('.tp-facts').textContent.includes('18+15 or 65+50')&&!!c1.querySelector('.tp-facts .avail.yes')&&!!c1.querySelector('.tp-facts .avail.no')&&c1.querySelector('.tp-sub').textContent.includes('5+5'));
+ c1.querySelector('[data-tp-toggle]').click();renderPq();ok('overview search: a quiet refresh keeps the open card open',byId('pqList').querySelector('.tp-card')===c1&&c1.classList.contains('open'));
+ await type('pronto plus');ok('overview search: separate words match',names().join()==='Pronto Vita Plus');
+ await type('');byId('pqOffers').click();ok('overview: Factory offers lists only products on offer',names().join()==='Pronto Vita'&&byId('pqOffers').getAttribute('aria-pressed')==='true');
+ byId('pqClose').click();ok('overview search: Close clears everything',byId('pqOut').classList.contains('hidden')&&byId('pqOffers').getAttribute('aria-pressed')==='false');
+ tp.rows=Array.from({length:12},(_,i)=>({id:'n'+i,name:'Many '+i,target_specialties:[]}));await type('many');
+ ok('overview search: long results link to Product info',names().length===8&&byId('pqList').querySelector('[data-pq-all]').textContent.includes('12'));
+ ok('overview search: members get no edit button',!byId('pqList').querySelector('[data-tp-edit]'));
+ byId('pqClose').click();[tp.rows,tp.dists,tp.offers,tp.offerProducts,tp.avail,currentProfile]=K;}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;

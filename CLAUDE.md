@@ -26,6 +26,7 @@ This repo is public. Never commit secrets, emails, user ids or passwords here.
 - Shared helpers: `openDialog`, `askConfirm`, `toast`, `setButtonBusy`, `escapeHtml`, `fetchAllStage8Rows`, `loadScopeLists`/`scopeData`, `mountPeriod`/`resolvePeriod`/`readPeriod`, `buildFilterBar`, `teamCycleCached`, `swrGet`/`swrSet`/`swrClear` (saved copies per user, cleared on sign-out).
 - Pages: `SUBNAV`/`SUBRENDER` for sub-pages, `PAGE_LOADERS` for loading. A sub-page that fetches its own data also goes in `SUB_LOADERS` so it loads on hover/touch (Finance is left out on purpose).
 - Factory offers from Excel: `parseOfferSheets` → `reviewOffers` → `admin_save_offers` (one transaction, one summary notification).
+- Overview product search: `pq…` functions next to `renderTalkingPoints`; it reuses `tpCard` with `facts:true`, and `tpFinds`/`tpByRank` are shared with Product info.
 - Questions on pending requests: put `rqSlot(kind,id)` in a pending request's row and it fills itself (notes, Ask/Reply). A new request type also needs a branch in the database functions `_rq_ctx` (who decides) and `_rq_notes` (notes), and a label in `RQ_LABEL`.
 - `sw.js` is the offline cache. Bump the cache name (`medfield-shell-vN`) on every release, and the matching name in `tests/service-worker.test.js`. The build adds the hashed CSS/JS files to its offline list and a build id to the cache name in `dist/sw.js`.
 
