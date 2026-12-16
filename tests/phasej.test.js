@@ -1105,6 +1105,26 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('overview search: long results link to Product info',names().length===8&&byId('pqList').querySelector('[data-pq-all]').textContent.includes('12'));
  ok('overview search: members get no edit button',!byId('pqList').querySelector('[data-tp-edit]'));
  byId('pqClose').click();[tp.rows,tp.dists,tp.lines,tp.avail,currentProfile]=K;}
+ // reporting statuses: submitted after deadline is separate from not submitted
+ {const srp=rp.data;rp.open.clear();rp.data={from:'2026-12-13',to:'2026-12-19',members:[{id:'m1',name:'Kamal',expected:4,submitted:2,on_time:1,late:0,after:1,missed:1,pending:1,late_dates:[],after_dates:['2026-12-13'],missed_dates:['2026-12-14']}]};renderPunctuality();
+ const th=[...byId('rpTable').querySelectorAll('th')].map(x=>x.textContent),row=byId('rpTable').querySelector('tbody tr');
+ ok('reporting: the two statuses have their own columns and "Missed" is gone',th.includes('Submitted after deadline')&&th.includes('Not submitted')&&!th.includes('Missed')&&th.length===row.children.length);
+ ok('reporting: each count opens its own dates',row.querySelector('[data-kind="after"]').textContent==='1'&&row.querySelector('[data-kind="missed"]').textContent==='1');
+ byId('rpTable').querySelector('[data-rp-open]').click();const dt=byId('rpTable').querySelector('td.fine').textContent;
+ ok('reporting: dates are listed under the right status',dt.includes('Submitted after deadline: 12-13')&&dt.includes('Not submitted: 12-14'));
+ rp.open.clear();rp.data=srp;}
+ // payroll: reports after the deadline are shown, never priced
+ {const keep=Object.assign({},fin),mv=byId('finMonth').value;byId('finMonth').value='2026-12';
+ Object.assign(fin,{titles:[],heads:[{id:'h1',name:'Team',kind:'people',is_active:true}],comps:[{id:'cr',name:'Report penalty',kind:'deduction',sort:1,is_active:true,is_report_penalty:true,default_amount:5000,late3_amount:2000}],people:[],period:{id:'p',month:'2026-12-01',status:'draft'},prev:null,prevLines:[],unpaid:[],ignored:new Set(),
+  lines:[{id:'l1',person_id:'a',heading_id:'h1',label:'Kamal',values:{}},{id:'l2',person_id:'b',heading_id:'h1',label:'Fatima',values:{}}],
+  reports:[{person_id:'a',missed:0,late:0,after:2,missed_dates:[],late_dates:[],after_dates:['2026-12-13','2026-12-14']},{person_id:'b',missed:1,late:0,after:1,missed_dates:['2026-12-15'],late_dates:[],after_dates:['2026-12-13']}]});
+ renderFinance();let ns=[...byId('finBody').querySelectorAll('.fin-note')];
+ ok('payroll: shows how many reports came after the deadline, with dates',ns.length===2&&ns[0].textContent.includes('2 report(s) submitted after deadline (12-13, 12-14)'));
+ ok('payroll: no suggested amount for them, only the choice',!ns[0].querySelector('[data-fin-rep]')&&ns[0].querySelector('[data-fin-rep-set]').dataset.after==='2');
+ ok('payroll: suggestion covers only the report not submitted',ns[1].querySelector('[data-fin-rep]').dataset.amt==='5000'&&ns[1].textContent.includes('does not include'));
+ Object.assign(fin.lines[0],{report_missed:0,report_late:0,report_after:2});renderFinance();ns=[...byId('finBody').querySelectorAll('.fin-note')];
+ ok('payroll: the notice goes away once decided',ns.length===1&&ns[0].textContent.includes('Fatima'));
+ Object.assign(fin,keep);byId('finMonth').value=mv;byId('finBody').innerHTML='';}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
