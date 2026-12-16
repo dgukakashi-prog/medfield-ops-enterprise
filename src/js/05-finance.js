@@ -219,7 +219,7 @@
       const NUM="#,##0;[Red]-#,##0;\"–\"";
       const view=r=>[{state:"frozen",ySplit:r,rightToLeft:M.ar,showGridLines:false}];
       const titleBlock=(ws,cols,title)=>{ws.mergeCells(1,1,1,cols);const a=ws.getCell(1,1);a.value=title;a.font=font({size:16,bold:true,color:{argb:NAVY}});a.alignment={vertical:"middle",horizontal:M.ar?"right":"left"};ws.getRow(1).height=28;
-        ws.mergeCells(2,1,2,cols);const b=ws.getCell(2,1);b.value=`Medfield · Zyara — ${T("Medical promotion field management")}`;b.font=font({size:9,color:{argb:MUTED}});
+        ws.mergeCells(2,1,2,cols);const b=ws.getCell(2,1);b.value=`Medfield · Zyara — ${T("Medical Promotion Field Management")}`;b.font=font({size:9,color:{argb:MUTED}});
         ws.mergeCells(3,1,3,cols);const c=ws.getCell(3,1);c.value=`${T("Month")}: ${M.month}   ·   ${T("Status")}: ${M.status}   ·   ${T("Currency")}: SYP`;c.font=font({size:10,bold:true,color:{argb:TEAL}});ws.getRow(3).height=18;};
       const headRow=(ws,r,vals)=>{const row=ws.getRow(r);vals.forEach((v,i)=>{const c=row.getCell(i+1);c.value=v;c.font=font({bold:true,color:{argb:WHITE}});c.fill=fill(NAVY);c.border=box;c.alignment={vertical:"middle",horizontal:i>=1?"center":"center",wrapText:true};});row.height=30;};
       const secRow=(ws,r,cols,text)=>{ws.mergeCells(r,1,r,cols);const c=ws.getCell(r,1);c.value=text;c.font=font({bold:true,size:11,color:{argb:WHITE}});c.fill=fill(TEAL);c.alignment={vertical:"middle",horizontal:M.ar?"right":"left",indent:1};ws.getRow(r).height=22;};

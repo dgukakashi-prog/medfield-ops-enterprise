@@ -37,7 +37,7 @@
       const label = labels[page];
       document.getElementById("crumbPage").textContent = label;
       document.getElementById("pageTitle").textContent = label;
-      document.getElementById("pageSubtitle").textContent = page === "overview" ? "Your operational workspace at a glance." : page === "teams" ? "Manage teams, supervisor assignments, accounts and delegated authority." : "Medical promotion field management";
+      document.getElementById("pageSubtitle").textContent = page === "overview" ? "Your operational workspace at a glance." : page === "teams" ? "Manage teams, supervisor assignments, accounts and delegated authority." : "Medical Promotion Field Management";
       document.getElementById("overviewPage").classList.toggle("hidden", page !== "overview");
       const canManageTeams = page === "teams" && currentProfile?.role === "platform_admin";
       const canOpenDoctors = page === "doctors";
