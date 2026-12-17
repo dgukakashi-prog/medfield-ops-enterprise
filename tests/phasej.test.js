@@ -1195,6 +1195,25 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  keep=false;const fe=finEnsure();await wait(60);document.querySelector('dialog [data-cancel]').click();ok('finance: stays locked when the password is not given',await fe===false&&page.classList.contains('fin-locked')&&!!byId('finUnlock'));
  ok('finance: never loads ahead of the click',!('finance' in PAGE_LOADERS));
  page.classList.remove('fin-locked');page.classList.add('hidden');finOpen=false;window.supabase=keepW;reloadApp=keepR;supabaseClient=keepC;currentProfile=keepP;endingSession=false;confirmPassword=async()=>true;finEnsure=async()=>true;}
+ // Back button
+ {const keepP=currentProfile;document.querySelectorAll('dialog').forEach(x=>x.remove());currentProfile={id:'b1',role:'supervisor',status:'active'};
+ const shownTeams=document.querySelector('#navigation [data-page="finance"]').classList.contains('hidden');document.querySelector('#navigation [data-page="finance"]').classList.add('hidden');
+ const go=async p=>{document.querySelector('#navigation [data-page="'+p+'"]').click();await wait(20);},back=async()=>{history.back();await wait(60);},on=()=>backNow().page;
+ history.replaceState({zy:0},'');document.querySelector('#navigation .navitem.active')?.classList.remove('active');document.querySelector('#navigation [data-page="overview"]').classList.add('active');
+ backArm();ok('back: the first touch puts the first page above the guard',history.state.zy===1&&history.state.page==='overview');
+ await go('doctors');await go('tasks');await go('tasks');ok('back: every page is recorded once',history.state.zy===3&&history.state.page==='tasks');
+ const dp=openDialog('<h2>Q</h2>',()=>{});await back();ok('back: closes an open window and stays on the page',await dp===null&&!document.querySelector('dialog')&&on()==='tasks'&&history.state.zy===3);
+ setBell(true);await back();ok('back: closes the bell panel',byId('bellPanel').classList.contains('hidden')&&on()==='tasks'&&history.state.zy===3);
+ await back();ok('back: returns to the previous page',on()==='doctors'&&history.state.zy===2&&!byId('doctorsManagementPage').classList.contains('hidden'));
+ await go('coverage');const c0=history.state.sub;const sb=[...document.querySelectorAll('.subnav[data-for="coverage"] .subitem')].find(b=>b.dataset.subKey!==c0&&!b.classList.contains('hidden'));
+ sb.click();await wait(20);ok('back: sub-tabs are recorded',history.state.sub===sb.dataset.subKey&&history.state.zy===4);
+ await back();ok('back: returns to the previous sub-tab',on()==='coverage'&&activeSub('coverage')===c0);
+ history.pushState({zy:4,page:'finance',sub:null},'');history.pushState({zy:5,page:'coverage',sub:c0},'');await back();await wait(60);ok('back: skips a page this person cannot open',on()==='coverage'&&history.state.zy===3);
+ await back();await back();byId('toastHost').innerHTML='';await back();ok('back: asks before leaving on the first page',history.state.zy===0&&on()==='overview'&&byId('toastHost').textContent.includes('Press back again to exit'));
+ document.body.dispatchEvent(new window.Event('pointerup',{bubbles:true}));ok('back: carrying on puts the protection back',history.state.zy===1&&history.state.page==='overview');
+ await go('doctors');currentProfile=null;await back();await wait(40);ok('back: signed out, old pages are not reopened',history.state.zy===0);
+ ok('back: the message has Arabic',I18N_AR['press back again to exit.']==='اضغط رجوع مرة أخرى للخروج.');
+ if(!shownTeams)document.querySelector('#navigation [data-page="finance"]').classList.remove('hidden');currentProfile=keepP;}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
