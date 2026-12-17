@@ -11,6 +11,7 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
 const dlg=()=>document.querySelector('dialog');const press=async sel=>{dlg().querySelector(sel).click();await wait(15);};
 (async()=>{try{
  await wait(30);
+ const realConfirm=confirmPassword,realEnsure=finEnsure;confirmPassword=async()=>true;finEnsure=async()=>true; // the password check has its own tests
  // skeletons
  ok('skeleton: no plain Loading text boxes remain',!document.body.innerHTML.includes('admin-empty">Loading'));
  const sk=byId('peopleTable').querySelector('.skel');ok('skeleton: loading area keeps readable text for screen readers',!!sk&&sk.querySelector('.sr-only').textContent.startsWith('Loading')&&sk.getAttribute('role')==='status');

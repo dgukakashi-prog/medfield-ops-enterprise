@@ -15,6 +15,7 @@
     async function resetPasswords(ids,label){
       if(!ids.length){toast("No one to reset.","warning");return;}
       if(!await askConfirm("Reset passwords?",`${label}: the current password stops working and a new temporary password is created.`,"Reset",true))return;
+      if(!await confirmPassword("Enter your password to reset passwords."))return;
       const {data,error}=await supabaseClient.functions.invoke("admin-reset-passwords",{body:{user_ids:ids}});
       if(error){let msg=error.message;try{const j=await error.context?.json?.();if(j?.error)msg=j.error;}catch(_){}throw new Error(msg);}
       const rows=data?.results||[];showPasswordResults(byId("peopleResetResult"),rows,"New temporary passwords are shown only now.");
@@ -41,6 +42,7 @@
       const bad=members.filter(m=>!m.full_name||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m.email));
       if(bad.length){toast(`Check these lines: ${bad.map(m=>m.full_name||m.email||"(empty)").join(", ")}`,"error");return;}
       if(!await askConfirm("Create these accounts?",`${members.length} ${role==="supervisor"?"supervisor":"member"} account(s) will be created${team?` in ${teamLabel(team)}`:""}.`,"Create"))return;
+      if(!await confirmPassword("Enter your password to create accounts."))return;
       setButtonBusy(b,true,"Creating…");
       try{
         const {data,error}=await supabaseClient.functions.invoke("admin-create-members",{body:{role,team_id:team||null,members}});

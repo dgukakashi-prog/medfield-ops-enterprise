@@ -20,7 +20,6 @@
   <a class="skiplink" href="#main" onclick="var m=document.querySelector('main');if(m){m.setAttribute('tabindex','-1');m.focus();}return false;">Skip to content</a>
   <div id="reportViewer" class="rv-back hidden" role="dialog" aria-modal="true"><div class="rv-card"><div class="sectionhead"><h2>Daily report</h2><button type="button" class="action-btn secondary" id="rvClose">Close</button></div><div id="rvBody"></div></div></div>
   <div id="toastHost" role="status" aria-live="polite"></div>
-  <div id="timeoutWarn" class="hidden" role="alertdialog" aria-live="assertive"><span>You will be signed out in 2 minutes because of inactivity.</span> <button type="button" class="action-btn" id="stayButton">Stay signed in</button></div>
   <div id="offlineBanner" class="hidden" role="status" style="position:fixed;top:0;left:0;right:0;z-index:50;background:#946200;color:#fff;text-align:center;padding:7px 12px;font-size:13px"></div>
   <section id="loginPage" class="loginpage">
     <div class="loginvisual">
@@ -644,6 +643,7 @@
             <p class="fine">Email changes may require confirmation from your new email address before they become active.</p>
             <form id="changePasswordForm" class="admin-form" style="margin-top:18px"><div class="wide"><h2 style="font-size:15px;margin:0 0 4px">Change password</h2></div><div><label for="newPassword">New password (min 8 characters)</label><input id="newPassword" type="password" minlength="8" autocomplete="new-password" required></div><div><label for="confirmPassword">Confirm new password</label><input id="confirmPassword" type="password" minlength="8" autocomplete="new-password" required></div><div class="wide"><button class="action-btn" type="submit">Update password</button></div></form>
           </section>
+          <section class="stage8-panel" style="max-width:820px;margin-top:16px"><h2>Signed-in devices</h2><p class="hint">You stay signed in on your own devices. After 7 days without using Zyara you sign in again. Use a screen lock on every phone and computer you use for Zyara.</p><button id="signOutOthersButton" class="action-btn secondary" type="button">Sign out of my other devices</button></section>
           <section class="stage8-panel hidden" id="mfaPanel" style="max-width:820px;margin-top:16px">
             <h2>Two-step sign-in</h2><p class="hint">Adds a 6-digit code from your phone when you sign in. Recommended for supervisors and administrators.</p>
             <p class="fine" id="mfaState">Checking…</p><button id="mfaSetupButton" class="action-btn" type="button">Set up two-step sign-in</button> <button id="mfaOffButton" class="action-btn secondary hidden" type="button">Turn off</button>
@@ -712,6 +712,7 @@
           </section>
         </div>
         <div id="financeManagementPage" class="hidden">
+          <section class="stage8-panel" id="finLock"><h2>Finance is locked</h2><p class="hint" style="margin:4px 0 12px">Salaries are confidential, so Finance asks for your password. It locks again after 30 minutes without use.</p><button type="button" class="action-btn" id="finUnlock">Enter password</button></section>
           <div class="listbar fin-monthbar" id="finMonthBar"><label for="finMonth">Month</label><input id="finMonth" type="month"><button type="button" class="action-btn secondary hidden" id="finExcelBtn">Excel</button></div>
           <section class="stage8-panel" data-sub="month" id="finMonthCard"><h2>Monthly request</h2><p class="hint" style="margin:4px 0 0">Payroll and expenses together, in SYP. Only the administrator can see this.</p><div id="finBody" style="margin-top:12px"></div></section>
           <section class="stage8-panel" data-sub="payroll" id="finPayrollCard"><h2>Payroll</h2><p class="hint" style="margin:4px 0 0">What each person is paid this month. Yellow amounts changed from last month.</p><div id="finPayBody" style="margin-top:12px"></div></section>

@@ -1,7 +1,8 @@
     // Add your Supabase Project URL and Publishable (anon) key below.
     const SUPABASE_URL = "https://kvetzehfntwznqisasiw.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_Jhras31Slm_cKXi4qFDWAw_aLJ6lzFz";
-    const INACTIVITY_LIMIT_MS = 30 * 60 * 1000;
+    // People stay signed in on their own devices; after 7 days without use they sign in again.
+    const IDLE_SIGNOUT_MS = 7 * 24 * 60 * 60 * 1000;
 
     const loginPage = document.getElementById("loginPage");
     const appPage = document.getElementById("appPage");
@@ -9,9 +10,8 @@
     const loginError = document.getElementById("loginError");
     const loginButton = document.getElementById("loginButton");
     let supabaseClient = null;
-    let inactivityTimer = null;
     let lastActivityReset = 0;
-    const throttledReset = () => { const n = Date.now(); if (n - lastActivityReset > 5000) { lastActivityReset = n; resetInactivityTimer(); } };
+    const throttledReset = () => { const n = Date.now(); if (n - lastActivityReset > 5000) { lastActivityReset = n; noteActivity(); } };
     let currentProfile = null;
     let orgData = { teams: [], profiles: [], supervisorAssignments: [], memberAssignments: [], permissionGrants: [] };
 
@@ -76,7 +76,7 @@
       if (error) throw error;
       const suspendedMember = data?.role === "member" && data?.status === "suspended";
       if (!data || (data.status !== "active" && !suspendedMember)) {
-        await supabaseClient.auth.signOut();
+        await supabaseClient.auth.signOut({scope:"local"});
         throw new Error("Your account is not active. Please contact the Platform Administrator.");
       }
       await mfaGate(data);
@@ -103,7 +103,7 @@
               const b=dlg.querySelector("button[type=submit]");b.disabled=true;
               try{await mfaVerifyCode(factor.id,c);fin(true);}catch(err){dlg.querySelector("#mfaErr").textContent=isNetworkError(err)?err.message:"That code is not correct. Try again.";b.disabled=false;inp.select();}});});
         if(code===true)return;
-        await supabaseClient.auth.signOut();throw new Error("Two-step sign-in was cancelled.");
+        await supabaseClient.auth.signOut({scope:"local"});throw new Error("Two-step sign-in was cancelled.");
       }
     }
     async function refreshMfaPanel(){
@@ -130,7 +130,7 @@
       }catch(err){toast(err.message,"error");}finally{setButtonBusy(b,false);await refreshMfaPanel();}
     });
     document.getElementById("mfaOffButton").addEventListener("click",async e=>{
-      const b=e.currentTarget,id=byId("mfaPanel").dataset.factor;if(!id||!await askConfirm("Turn off two-step sign-in?","Your account will be protected by your password only.","Turn off",true))return;
+      const b=e.currentTarget,id=byId("mfaPanel").dataset.factor;if(!id||!await confirmPassword("Enter your password to turn off two-step sign-in."))return;if(!await askConfirm("Turn off two-step sign-in?","Your account will be protected by your password only.","Turn off",true))return;
       setButtonBusy(b,true,"Working…");try{const r=await supabaseClient.auth.mfa.unenroll({factorId:id});if(r.error)throw r.error;toast("Two-step sign-in is off.","info");}catch(err){toast(err.message,"error");}finally{setButtonBusy(b,false);await refreshMfaPanel();}
     });
     // Leaving an account always reloads the page, so nothing from one user is left for the next one.
@@ -140,7 +140,7 @@
     function endSession(message) {
       endingSession = true;
       try { stopRealtime(); } catch (_) {}
-      clearTimeout(inactivityTimer);
+      try{swrClear();}catch(_){}
       currentProfile = null;
       loginForm.reset();
       showLogin();
@@ -152,28 +152,66 @@
       endingSession = true;
       showLogin();
       let failed = false;
+      try { if (currentProfile) localStorage.removeItem(lastUseKey(currentProfile.id)); } catch (_) {}
       try{swrClear();}catch(_){}
-      try { if (supabaseClient) failed = !!(await supabaseClient.auth.signOut())?.error; } catch (_) { failed = true; }
+      try { if (supabaseClient) failed = !!(await supabaseClient.auth.signOut({scope:"local"}))?.error; } catch (_) { failed = true; }
       // Offline, the library can keep the stored session; remove it so the reload cannot sign back in.
       if (failed) { try { localStorage.removeItem(`sb-${new URL(SUPABASE_URL).hostname.split(".")[0]}-auth-token`); } catch (_) {} }
       endSession(message);
     }
-    let warnTimer = null;
-    const WARN_BEFORE_MS = 2 * 60 * 1000;
-    function hideTimeoutWarning() { const w = document.getElementById("timeoutWarn"); if (w) w.classList.add("hidden"); }
-    function scheduleTimeoutWarning() {
-      clearTimeout(warnTimer); hideTimeoutWarning();
-      warnTimer = setTimeout(() => { const w = document.getElementById("timeoutWarn"); if (w) w.classList.remove("hidden"); }, Math.max(0, INACTIVITY_LIMIT_MS - WARN_BEFORE_MS));
+    // ---- Staying signed in: the last use is kept on the device, so time counts while the app is closed too ----
+    const lastUseKey = id => `zy.last.${id}`;
+    const IDLE_MESSAGE = "You were signed out after 7 days without using Zyara. Please sign in again.";
+    let lastUseSaved = 0, lastSessionCheck = 0;
+    function saveLastUse(id) { lastUseSaved = Date.now(); lsSet(lastUseKey(id), String(lastUseSaved)); }
+    function idleTooLong(id) { const t = Number(lsGet(lastUseKey(id))); return t > 0 && Date.now() - t > IDLE_SIGNOUT_MS; }
+    function noteActivity() {
+      if (!currentProfile || endingSession) return;
+      if (idleTooLong(currentProfile.id)) { signOutAndReset(IDLE_MESSAGE); return; }
+      if (Date.now() - lastUseSaved > 60000) saveLastUse(currentProfile.id);
+      finActivity();
     }
-    function resetInactivityTimer() {
-      if (!supabaseClient) return;
-      clearTimeout(inactivityTimer);
-      if (!appPage.classList.contains("hidden")) {
-        inactivityTimer = setTimeout(() => {
-          signOutAndReset("You have been signed out after 30 minutes of inactivity.");
-        }, INACTIVITY_LIMIT_MS);
-        scheduleTimeoutWarning();
-      }
+    // Notice when this device was signed out from another one (lost phone, or "other devices" in the profile).
+    async function checkSession() {
+      if (!currentProfile || endingSession || navigator.onLine === false || Date.now() - lastSessionCheck < 5 * 60 * 1000) return;
+      lastSessionCheck = Date.now();
+      try {
+        const { error } = await supabaseClient.auth.getUser();
+        if (error && (["session_not_found","user_not_found"].includes(error.code) || error.name === "AuthSessionMissingError")) await signOutAndReset("You were signed out of this device. Please sign in again.");
+      } catch (_) {}
+    }
+    function onReturn() { if (!currentProfile || endingSession) return; if (idleTooLong(currentProfile.id)) { signOutAndReset(IDLE_MESSAGE); return; } finIdleCheck(); checkSession(); }
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") onReturn(); });
+    setInterval(() => { if (document.visibilityState === "visible") onReturn(); }, 60000);
+    // ---- Password check before Finance and sensitive account actions. The database keeps the answer, per device, while the person is working. ----
+    async function identityOpen() { const r = await supabaseClient.rpc("identity_keep"); if (r.error) throw r.error; return r.data === true; }
+    const tokenSession = token => { try { return JSON.parse(atob(token.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))).session_id; } catch (_) { return null; } };
+    async function verifyPassword(password) {
+      const { data: { session } } = await supabaseClient.auth.getSession();
+      if (!session) throw new Error("Please sign in again.");
+      // A separate short sign-in proves the password without touching the current one.
+      const temp = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "zy-confirm" } });
+      const r = await temp.auth.signInWithPassword({ email: session.user.email, password });
+      if (r.error) throw r.error.code === "invalid_credentials" || r.error.status === 400 ? new Error("That password is not correct.") : r.error;
+      try { const c = await temp.rpc("confirm_identity", { p_session: tokenSession(session.access_token) }); if (c.error) throw c.error; }
+      finally { try { await temp.auth.signOut({ scope: "local" }); } catch (_) {} }
+      return true;
+    }
+    let confirmFlight = null;
+    function confirmPassword(why) {
+      if (confirmFlight) return confirmFlight;
+      confirmFlight = (async () => {
+        if (await identityOpen()) return true;
+        return (await openDialog(`<form class="doctor-form" style="grid-template-columns:1fr"><h2 style="margin:0;font-size:17px">Confirm it is you</h2><p style="margin:0;color:var(--soft)">${escapeHtml(why)}</p><input type="email" autocomplete="username" value="${escapeHtml(currentProfile?.email || "")}" style="display:none" tabindex="-1" aria-hidden="true" readonly><div><label for="cfPass">Password</label><input id="cfPass" type="password" autocomplete="current-password" required></div><p id="cfErr" class="fine" role="alert" style="margin:0;color:var(--badfg)"></p><div class="admin-actions"><button type="submit" class="action-btn">Continue</button><button type="button" class="action-btn secondary" data-cancel>Cancel</button></div></form>`,
+          (dlg, fin) => {
+            const inp = dlg.querySelector("#cfPass"); setTimeout(() => inp.focus(), 30); dlg.querySelector("[data-cancel]").addEventListener("click", () => fin(false));
+            dlg.querySelector("form").addEventListener("submit", async e => {
+              e.preventDefault(); const b = dlg.querySelector("button[type=submit]"); setButtonBusy(b, true, "Checking…");
+              try { await verifyPassword(inp.value); fin(true); } catch (err) { dlg.querySelector("#cfErr").textContent = err.message; setButtonBusy(b, false); inp.select(); }
+            });
+          })) === true;
+      })().catch(err => { toast(err.message, "error"); return false; }).finally(() => { confirmFlight = null; });
+      return confirmFlight;
     }
     ["click","keydown","mousemove","scroll","touchstart"].forEach(evt =>
       document.addEventListener(evt, throttledReset, {passive:true})
@@ -196,7 +234,9 @@
         });
         if (error) throw error;
         await loadProfile(data.user);
-        resetInactivityTimer();
+        saveLastUse(data.user.id);
+        // The password was typed a moment ago, so do not ask for it again straight away.
+        if (currentProfile?.role === "platform_admin") { try { await supabaseClient.rpc("confirm_identity", { p_session: tokenSession((await supabaseClient.auth.getSession()).data.session.access_token) }); } catch (_) {} }
       } catch (error) {
         showLogin();
         showError(error.message || "Sign-in failed. Please check your details and try again.");

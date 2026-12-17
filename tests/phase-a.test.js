@@ -36,13 +36,13 @@ const toasts=()=>[...document.querySelectorAll('#toastHost .toast')];
  ok('offline sign-out still removes the stored session',localStorage.getItem(key)===null);
  ok('unsent offline visits are kept',localStorage.getItem('medfield_offline_queue_m1')!==null);
  endingSession=false;currentProfile={id:'m1',role:'member'};supabaseClient={auth:{signOut:async()=>({error:null})}};
- await signOutAndReset('You have been signed out after 30 minutes of inactivity.');
- ok('inactivity reason survives the reload',sessionStorage.getItem('medfield_signin_message').includes('30 minutes'));
+ await signOutAndReset(IDLE_MESSAGE);
+ ok('inactivity reason survives the reload',sessionStorage.getItem('medfield_signin_message').includes('7 days'));
  // another account / signed out elsewhere
  let listener;window.__client={auth:{getSession:async()=>({data:{session:null}}),onAuthStateChange:f=>{listener=f;}}};
  window.supabase={createClient:()=>window.__client};
  await restoreSession();
- ok('reason is shown on the sign-in page after reload',byId('loginError').textContent.includes('30 minutes'));
+ ok('reason is shown on the sign-in page after reload',byId('loginError').textContent.includes('7 days'));
  const fire=(e,s)=>{endingSession=false;reloads=0;listener(e,s);return reloads;};
  currentProfile=null;ok('no reload loop on the sign-in page',fire('SIGNED_OUT',null)===0&&fire('INITIAL_SESSION',null)===0);
  currentProfile={id:'m1'};ok('same user token refresh does not reload',fire('TOKEN_REFRESHED',{user:{id:'m1'}})===0);

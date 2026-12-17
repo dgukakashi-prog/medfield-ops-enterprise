@@ -129,8 +129,7 @@
       const f=byId("visitEntryForm");f.scrollIntoView({behavior:"smooth",block:"start"});setTimeout(()=>{(byId("visitLocation").value?byId("visitDoctor"):byId("visitLocation")).focus();},350);
     });
 
-    // ---- Phase G: today's plan, timeout warning wiring ----
-    document.getElementById("stayButton").addEventListener("click",()=>{resetInactivityTimer();});
+    // ---- Phase G: today's plan ----
     async function loadTodayPlan(){
       const card=byId("todayPlanCard");
       if(currentProfile?.role!=="member"||currentProfile?.status==="suspended"||!supabaseClient){card.classList.add("hidden");return;}

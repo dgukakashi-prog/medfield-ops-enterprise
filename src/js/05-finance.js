@@ -26,8 +26,32 @@
         fetchAllStage8Rows(()=>supabaseClient.from("fin_pay").select("*").order("from_month").order("id"))]);
       Object.assign(fin,{titles:t,heads:h,comps:c,people:p,profiles:pr,pay:py,setup:true});
     }
+    // ---- Finance lock: opens with the password and closes after 30 minutes without use ----
+    const FIN_IDLE_MS=30*60*1000;let finOpen=false,finUsed=0,finPinged=0;
+    const finShown=()=>!byId("financeManagementPage").classList.contains("hidden");
+    function finLockNow(){
+      finOpen=false;Object.assign(fin,{period:null,lines:[],prev:null,prevLines:[],people:[],pay:[],advances:[],unpaid:[],reports:[],late:[],titles:[],comps:[],setup:false});
+      ["finBody","finPayBody","finExpBody","finPeopleList","finCompList","finTitleList","finHeadList"].forEach(b=>{byId(b).innerHTML="";});byId("finPrint")?.remove();
+      byId("financeManagementPage").classList.add("fin-locked");
+    }
+    function finIdleCheck(){
+      if(!finOpen||Date.now()-finUsed<=FIN_IDLE_MS)return false;
+      if(finShown())document.querySelectorAll("dialog").forEach(d=>d.dispatchEvent(new Event("cancel",{cancelable:true})));
+      finLockNow();return true;
+    }
+    function finActivity(){
+      if(!finOpen||finIdleCheck()||!finShown())return;finUsed=Date.now();
+      if(finUsed-finPinged>5*60*1000){finPinged=finUsed;identityOpen().then(ok=>{if(!ok)finLockNow();}).catch(()=>{});}
+    }
+    async function finEnsure(){
+      let ok=false;try{ok=await identityOpen();}catch(err){finLockNow();toast(err.message,"error");return false;}
+      if(!ok){finLockNow();ok=await confirmPassword("Finance holds salaries. Enter your password to open it.");}
+      if(ok){finOpen=true;finUsed=finPinged=Date.now();byId("financeManagementPage").classList.remove("fin-locked");}
+      return ok;
+    }
+    byId("finUnlock").addEventListener("click",()=>SUBRENDER.finance(activeSub("finance")||"month"));
     async function loadFinance(){
-      if(currentProfile?.role!=="platform_admin")return;
+      if(currentProfile?.role!=="platform_admin"||!await finEnsure())return;
       const mi=byId("finMonth");if(!mi.value)mi.value=todayISO().slice(0,7);
       const seq=++fin.seq,month=mi.value+"-01",boxes=["finBody","finPayBody","finExpBody"];
       boxes.forEach(b=>{byId(b).innerHTML='<div class="skel" role="status"><span class="sr-only">Loading…</span><i></i><i></i></div>';});
@@ -363,8 +387,8 @@
             if(r.error){er.textContent=r.error.message;er.classList.remove("hidden");return;}f2(true);});});
       if(out){toast("Saved.");await finLoadSetup(true);renderFinSetup();if(fin.period)renderFinance();}
     }
-    async function finSetupLoad(){await finLoadSetup();renderFinSetup();}
-    async function finPeopleLoad(){await finLoadSetup();renderFinPeople();}
+    async function finSetupLoad(){if(!await finEnsure())return;await finLoadSetup();renderFinSetup();}
+    async function finPeopleLoad(){if(!await finEnsure())return;await finLoadSetup();renderFinPeople();}
     // ---- Finance Excel (ExcelJS, styled) ----
     function finExcelModel(scope){
       const P=fin.period,ar=document.documentElement.lang==="ar",want=h=>!scope||scope==="all"||h?.kind===(scope==="payroll"?"people":"items"),T0=finTotals(fin.lines.filter(l=>want(finHead(l.heading_id))));

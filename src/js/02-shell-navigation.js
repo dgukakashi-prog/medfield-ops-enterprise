@@ -1,5 +1,5 @@
     // ---- Speed: warm sections ahead of the click (preload after sign-in, prefetch on hover/touch) ----
-    const PAGE_LOADERS={finance:()=>loadFinance(),coaching:()=>loadCoaching(),plan:()=>loadPlanPage(),dayoff:()=>loadDayOffPage(),reports:()=>loadAnalytics(),notifications:()=>loadNotifications(),schedule:()=>loadSchedulePage(),approvals:()=>loadApprovalsPage(),coverage:()=>loadCoverage(),tasks:()=>loadTasksData(),gifts:()=>loadGiftsData(),doctors:()=>loadDoctorsData(),inventory:()=>loadInventoryData(),visits:()=>loadVisitsData(),history:()=>loadAccountHistory()};
+    const PAGE_LOADERS={/* finance asks for the password, so it never loads ahead of the click */coaching:()=>loadCoaching(),plan:()=>loadPlanPage(),dayoff:()=>loadDayOffPage(),reports:()=>loadAnalytics(),notifications:()=>loadNotifications(),schedule:()=>loadSchedulePage(),approvals:()=>loadApprovalsPage(),coverage:()=>loadCoverage(),tasks:()=>loadTasksData(),gifts:()=>loadGiftsData(),doctors:()=>loadDoctorsData(),inventory:()=>loadInventoryData(),visits:()=>loadVisitsData(),history:()=>loadAccountHistory()};
     const PRELOAD_BY_ROLE={member:["visits","doctors","tasks"],supervisor:["visits","coverage","approvals"],platform_admin:["visits","doctors","approvals"]};
     let pageWarm={};let preloadTimers=[];
     function pageIsWarm(page,maxAge){const t=pageWarm[page];return !!t&&Date.now()-t<(maxAge||20000);}
@@ -204,7 +204,7 @@
       const tf=byId("peopleTeamFilter")?.value||"";
       const teamsOf=p=>p.role==="member"?orgData.memberAssignments.filter(a=>a.member_id===p.id).map(a=>a.team_id):orgData.supervisorAssignments.filter(a=>a.supervisor_id===p.id&&a.is_active).map(a=>a.team_id);
       const rows=orgData.profiles.filter(p=>{if(tf){const ts=teamsOf(p);if(tf==="none"?ts.length:!ts.includes(tf))return false;}return `${p.full_name} ${p.email} ${p.member_code||""} ${p.role} ${p.status}`.toLowerCase().includes(term);});
-      const html=limitRows("people",rows,term,renderPeopleTable).map(p=>`<tr><td><div class="person-cell">${miniAvatar(p)}<div><strong>${escapeHtml(p.full_name)}</strong><div style="color:var(--muted)">${escapeHtml(p.email)}</div></div></div></td><td>${escapeHtml(p.role.replaceAll("_"," "))}</td><td>${escapeHtml(p.member_code||"—")}</td><td><span class="status-tag ${escapeHtml(p.status)}">${escapeHtml(p.status)}</span></td><td>${p.id===currentProfile.id?'<span style="color:var(--muted)">Current account</span>':`<select class="inline-select" data-status-select="${escapeHtml(p.id)}"><option value="active" ${p.status==="active"?"selected":""}>Active</option><option value="inactive" ${p.status==="inactive"?"selected":""}>Inactive</option><option value="suspended" ${p.status==="suspended"?"selected":""}>Suspended</option><option value="pending" ${p.status==="pending"?"selected":""}>Pending</option></select> <button class="action-btn secondary" data-save-status="${escapeHtml(p.id)}">Save</button>${p.role!=="platform_admin"?` <button class="action-btn secondary" data-reset-password="${escapeHtml(p.id)}">Reset password</button>${pwStatusTag(p.id)}`:""}`}</td></tr>`).join("");
+      const html=limitRows("people",rows,term,renderPeopleTable).map(p=>`<tr><td><div class="person-cell">${miniAvatar(p)}<div><strong>${escapeHtml(p.full_name)}</strong><div style="color:var(--muted)">${escapeHtml(p.email)}</div></div></div></td><td>${escapeHtml(p.role.replaceAll("_"," "))}</td><td>${escapeHtml(p.member_code||"—")}</td><td><span class="status-tag ${escapeHtml(p.status)}">${escapeHtml(p.status)}</span></td><td>${p.id===currentProfile.id?'<span style="color:var(--muted)">Current account</span>':`<select class="inline-select" data-status-select="${escapeHtml(p.id)}"><option value="active" ${p.status==="active"?"selected":""}>Active</option><option value="inactive" ${p.status==="inactive"?"selected":""}>Inactive</option><option value="suspended" ${p.status==="suspended"?"selected":""}>Suspended</option><option value="pending" ${p.status==="pending"?"selected":""}>Pending</option></select> <button class="action-btn secondary" data-save-status="${escapeHtml(p.id)}">Save</button>${p.role!=="platform_admin"?` <button class="action-btn secondary" data-reset-password="${escapeHtml(p.id)}">Reset password</button>${pwStatusTag(p.id)}`:""} <button class="action-btn secondary" data-signout-person="${escapeHtml(p.id)}">Sign out of all devices</button>`}</td></tr>`).join("");
       byId("peopleTable").innerHTML=html?`<table class="admin-table"><thead><tr><th>Person</th><th>Role</th><th>Member code</th><th>Status</th><th>Change status</th></tr></thead><tbody>${html}</tbody></table>${moreBar("people",rows.length)}`:emptyAction("No matching profiles.",term?"Clear search":"","clear:peopleSearch");
     }
     function loadEditTeamDetails() {
@@ -271,9 +271,17 @@
       const button=e.target.closest("[data-save-status]");if(!button)return;
       const profileId=button.dataset.saveStatus;const select=byId("peopleTable").querySelector(`[data-status-select="${profileId}"]`);
       const status=select?.value;if(!status)return;
-      const picked=await askNote("Change account status?",`The account will be set to "${status}". This is recorded in the audit log.`,{okLabel:"Change status",placeholder:"Optional reason",danger:status!=="active"});if(!picked)return;const reason=picked.note||"";
+      const picked=await askNote("Change account status?",`The account will be set to "${status}". This is recorded in the audit log.`,{okLabel:"Change status",placeholder:"Optional reason",danger:status!=="active"});if(!picked||!await confirmPassword("Enter your password to change this account."))return;const reason=picked.note||"";
       setButtonBusy(button,true);
       try {await callAdminRpc("admin_set_profile_status",{p_profile_id:profileId,p_status:status,p_reason:reason},"Account status updated.");}
+      catch(err){showAdminMessage(err.message,"error");}finally{setButtonBusy(button,false);}
+    });
+    byId("peopleTable").addEventListener("click",async e=>{
+      const button=e.target.closest("[data-signout-person]");if(!button)return;const p=orgData.profiles.find(x=>x.id===button.dataset.signoutPerson);
+      if(!await askConfirm("Sign this person out everywhere?",`${p?.full_name||""}: ${T("use this for a lost or stolen phone. They need their password to sign in again.")}`,"Sign out of all devices",true))return;
+      if(!await confirmPassword("Enter your password to sign this person out."))return;
+      setButtonBusy(button,true);
+      try{const {data,error}=await supabaseClient.rpc("sign_out_person",{p_user:button.dataset.signoutPerson});if(error)throw error;toast(data?"Signed out of all devices.":"This person was not signed in anywhere.");}
       catch(err){showAdminMessage(err.message,"error");}finally{setButtonBusy(button,false);}
     });
     byId("profileRole").addEventListener("change",()=>{
@@ -282,7 +290,7 @@
       byId("profileMemberCode").required=isMember;
     });
     byId("createProfileForm").addEventListener("submit",async e=>{
-      e.preventDefault();const button=e.submitter;setButtonBusy(button,true);
+      e.preventDefault();const button=e.submitter;if(!await confirmPassword("Enter your password to create an account."))return;setButtonBusy(button,true);
       const role=byId("profileRole").value;
       try {
         const {error}=await supabaseClient.rpc("admin_create_profile_for_auth_user",{
@@ -302,7 +310,7 @@
       byId("grantCustomExpiry").required=custom;
     });
     byId("grantPermissionForm").addEventListener("submit",async e=>{
-      e.preventDefault();const button=e.submitter;setButtonBusy(button,true,"Granting…");
+      e.preventDefault();const button=e.submitter;if(!await confirmPassword("Enter your password to give this authority."))return;setButtonBusy(button,true,"Granting…");
       try{
         const now=new Date();let expires=null;const duration=byId("grantDuration").value;
         if(duration==="day")expires=new Date(now.getTime()+24*60*60*1000).toISOString();

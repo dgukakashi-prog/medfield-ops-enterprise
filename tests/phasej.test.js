@@ -8,6 +8,7 @@ const test=`
 const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{try{
  await wait(30);
+ const realConfirm=confirmPassword,realEnsure=finEnsure;confirmPassword=async()=>true;finEnsure=async()=>true; // the password check has its own tests
  ok('low stock: only when a minimum is set',isLowStock(0,0)===false&&isLowStock(3,5)===true&&isLowStock(6,5)===false&&isLowStock(5,5)===true);
  auditNames=new Map([['744e8bae-dd98-4199-9cc2-cea46e2851c2','Dr Test']]);
  ok('audit: ids show names, unknown ids are shortened',fmtAuditVal('744e8bae-dd98-4199-9cc2-cea46e2851c2')==='Dr Test'&&fmtAuditVal('28d82b1e-49d6-4b00-b465-effc79dbd389')==='28d82b1e…');
@@ -1172,6 +1173,28 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('advance: asks before deducting more than is owed',ds.length===2&&w.textContent.includes('Deduct more than is owed?')&&upd===null);document.querySelectorAll('dialog').forEach(x=>{try{x.close();}catch(_){};x.remove();});
  finPersonDialog(null,'h');await wait(20);g=document.querySelector('dialog');g.querySelector('#fpName').value='Copy';g.querySelector('#fpProf').value='x1';g.querySelector('[data-ok]').click();await wait(20);ok('people: one app account cannot be linked twice',g.querySelector('[data-err]').textContent.includes('already linked to Kamal'));g.remove();
  supabaseClient.from=rf;Object.assign(fin,keep);byId('finMonth').value=mv;['finBody','finPayBody','finExpBody'].forEach(b=>{byId(b).innerHTML='';});}
+ // staying signed in, password check, finance lock
+ {const keepP=currentProfile,keepC=supabaseClient,keepR=reloadApp,keepW=window.supabase;document.querySelectorAll('dialog').forEach(x=>x.remove());confirmPassword=realConfirm;finEnsure=realEnsure;
+ currentProfile={id:'p9',role:'platform_admin',status:'active',email:'admin@x.y'};let reloads=0;reloadApp=()=>{reloads++;};let outs=[],keep=false,rpcs=[],getErr=null;
+ const jwt='x.'+btoa(JSON.stringify({session_id:'sess-1'}))+'.y';
+ supabaseClient={auth:{signOut:async o=>{outs.push(o&&o.scope);return {error:null};},getSession:async()=>({data:{session:{access_token:jwt,user:{id:'p9',email:'admin@x.y'}}}}),getUser:async()=>({error:getErr})},rpc:async(n,a)=>{rpcs.push([n,a]);return {data:n==='identity_keep'?keep:1,error:null};},from:()=>({})};
+ const day=24*60*60*1000;localStorage.setItem('zy.last.p9',String(Date.now()-6*day));ok('signed in: 6 days without use is fine',!idleTooLong('p9'));
+ localStorage.setItem('zy.last.p9',String(Date.now()-8*day));ok('signed in: 8 days is too long, also while closed',idleTooLong('p9')&&!idleTooLong('nobody'));
+ endingSession=false;noteActivity();await wait(20);ok('signed in: the first touch after 8 days signs out this device only',outs.join()==='local'&&reloads===1&&localStorage.getItem('zy.last.p9')===null);
+ endingSession=false;currentProfile={id:'p9',role:'platform_admin',status:'active',email:'admin@x.y'};lastSessionCheck=0;getErr={message:'Failed to fetch'};await checkSession();ok('device check: no internet never signs out',reloads===1);
+ lastSessionCheck=0;getErr={code:'session_not_found'};await checkSession();ok('device check: signed out from elsewhere is noticed',reloads===2);
+ endingSession=false;currentProfile={id:'p9',role:'platform_admin',status:'active',email:'admin@x.y'};
+ const temp=[];window.supabase={createClient:(u,k,o)=>{temp.push(o);return {auth:{signInWithPassword:async c=>c.password==='right'?{error:null}:{error:{code:'invalid_credentials',status:400}},signOut:async()=>{}},rpc:async(n,a)=>{temp.push([n,a]);return {error:null};}};}};
+ const pr=confirmPassword('Why'),pr2=confirmPassword('Again');await wait(60);let g=document.querySelector('dialog');ok('password check: one question even when asked twice',document.querySelectorAll('dialog').length===1&&g.querySelector('#cfPass').autocomplete==='current-password');
+ g.querySelector('#cfPass').value='wrong';g.querySelector('form').dispatchEvent(new window.Event('submit',{cancelable:true}));await wait(30);ok('password check: a wrong password is refused',g.querySelector('#cfErr').textContent.includes('not correct')&&!!document.querySelector('dialog'));
+ g.querySelector('#cfPass').value='right';g.querySelector('form').dispatchEvent(new window.Event('submit',{cancelable:true}));await wait(30);
+ ok('password check: confirms this device and keeps its session',await pr===true&&await pr2===true&&temp.some(x=>x[0]==='confirm_identity'&&x[1].p_session==='sess-1')&&temp[0].auth.persistSession===false&&outs.length===2);
+ keep=true;ok('password check: not asked again while open',await confirmPassword('x')===true&&!document.querySelector('dialog'));
+ const page=byId('financeManagementPage');page.classList.remove('hidden');ok('finance: opens without asking when already confirmed',await finEnsure()===true&&!page.classList.contains('fin-locked'));
+ fin.lines=[{id:'z'}];byId('finPayBody').textContent='secret';finUsed=Date.now()-31*60*1000;finActivity();ok('finance: locks and clears after 30 minutes without use',page.classList.contains('fin-locked')&&fin.lines.length===0&&byId('finPayBody').textContent==='');
+ keep=false;const fe=finEnsure();await wait(60);document.querySelector('dialog [data-cancel]').click();ok('finance: stays locked when the password is not given',await fe===false&&page.classList.contains('fin-locked')&&!!byId('finUnlock'));
+ ok('finance: never loads ahead of the click',!('finance' in PAGE_LOADERS));
+ page.classList.remove('fin-locked');page.classList.add('hidden');finOpen=false;window.supabase=keepW;reloadApp=keepR;supabaseClient=keepC;currentProfile=keepP;endingSession=false;confirmPassword=async()=>true;finEnsure=async()=>true;}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;

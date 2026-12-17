@@ -252,7 +252,7 @@
       refreshChannels().catch(()=>{});refreshMfaPanel().catch(()=>{});
     }
     byId("myProfileForm").addEventListener("submit",async e=>{
-      e.preventDefault();const button=e.submitter;setButtonBusy(button,true,"Saving…");
+      e.preventDefault();const button=e.submitter;const mailTo=byId("myProfileEmail").value.trim();if(mailTo&&mailTo.toLowerCase()!==String(currentProfile.email||"").toLowerCase()&&!await confirmPassword("Enter your password to change your email address."))return;setButtonBusy(button,true,"Saving…");
       try{
         let photoPath=currentProfile.photo_path||null;const oldPath=photoPath;let uploadedPath=null;
         if(pendingPhotoBlob){const ext=pendingPhotoBlob.type==="image/webp"?"webp":"jpg";const path=`${currentProfile.id}/profile-${Date.now()}.${ext}`;const {error:uploadError}=await supabaseClient.storage.from(PHOTO_BUCKET).upload(path,pendingPhotoBlob,{upsert:false,contentType:pendingPhotoBlob.type,cacheControl:"31536000"});if(uploadError)throw uploadError;photoPath=path;uploadedPath=path;}

@@ -60,10 +60,7 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('plan: report opened, visits added, no tasks',byId('todayPlanList').querySelectorAll('li.done').length===3&&byId('todayPlanList').textContent.includes('3 so far')&&byId('todayPlanList').textContent.includes('No open tasks'));
  supabaseClient=mk({id:'r1',status:'submitted'},3,0);await loadTodayPlan();ok('plan: everything done once submitted',byId('todayPlanList').querySelectorAll('li.done').length===4&&!byId('todayPlanList').querySelector('button'));
  currentProfile={id:'s1',role:'supervisor',status:'active'};await loadTodayPlan();ok('plan: hidden for supervisors',byId('todayPlanCard').classList.contains('hidden'));
- // timeout warning
- const w=byId('timeoutWarn');ok('timeout warning: hidden at start',w.classList.contains('hidden'));
- w.classList.remove('hidden');hideTimeoutWarning();ok('timeout warning: can be hidden',w.classList.contains('hidden'));
- ok('timeout warning: stay button exists and toast area is announced',!!byId('stayButton')&&byId('toastHost').getAttribute('aria-live')==='polite'&&!!document.querySelector('.skiplink'));
+ ok('toast area is announced',byId('toastHost').getAttribute('aria-live')==='polite'&&!!document.querySelector('.skiplink'));
  ok('Arabic: new labels',['Recent','All doctors','Add a visit','Restored your unsaved draft.'].every(t=>trAr(t)&&trAr(t)!==t));
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;

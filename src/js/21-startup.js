@@ -18,14 +18,15 @@
       if (!window.supabase || SUPABASE_URL.includes("PASTE_") || SUPABASE_ANON_KEY.includes("PASTE_")) return;
       supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
       const { data: { session } } = await supabaseClient.auth.getSession();
+      if (session && idleTooLong(session.user.id)) { try { localStorage.removeItem(lastUseKey(session.user.id)); } catch (_) {} await signOutAndReset(IDLE_MESSAGE); return; }
       if (session) {
-        try { await loadProfile(session.user); resetInactivityTimer(); }
-        catch (error) { const cached = readCachedProfile(session.user.id); if (cached && isNetworkError(error)) { showApp(cached); resetInactivityTimer(); } else { showLogin(); showError(error.message); } }
+        try { await loadProfile(session.user); saveLastUse(session.user.id); checkSession(); }
+        catch (error) { const cached = readCachedProfile(session.user.id); if (cached && isNetworkError(error)) { showApp(cached); saveLastUse(session.user.id); } else { showLogin(); showError(error.message); } }
       }
       supabaseClient.auth.onAuthStateChange((event, session) => {
         // Signed out elsewhere, or another account signed in on this device: start from a clean page.
         if (currentProfile && (event === "SIGNED_OUT" || (session?.user && session.user.id !== currentProfile.id))) { if (!endingSession) endSession(); return; }
-        if (!session) { clearTimeout(inactivityTimer); showLogin(); }
+        if (!session) { showLogin(); }
       });
     }
     restoreSession();
