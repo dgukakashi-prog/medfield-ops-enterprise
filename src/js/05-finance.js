@@ -1,5 +1,5 @@
     // ==== Finance (admin only): payroll and allocations ====
-    const fin={titles:[],heads:[],comps:[],people:[],profiles:[],period:null,lines:[],prev:null,prevLines:[],unpaid:[],reports:[],advances:[],pay:[],ignored:new Set(),setup:false,seq:0};
+    const fin={titles:[],heads:[],comps:[],people:[],profiles:[],period:null,lines:[],prev:null,prevLines:[],unpaid:[],reports:[],advances:[],pay:[],late:[],setup:false,seq:0};
     const finMoney=n=>Number(n||0).toLocaleString("en-US",{maximumFractionDigits:0});
     const FIN_STEPS=[["draft","Draft"],["reviewed","Reviewed"],["approved","Approved and locked"],["sent","Sent to the company"],["received","Money received"],["paid","Paid"]];
     const finMonthLabel=m=>{try{const [y,mo]=String(m).slice(0,7).split("-").map(Number);return new Date(y,mo-1,1).toLocaleString(document.documentElement.lang==="ar"?"ar":"en",{month:"long",year:"numeric"});}catch(_){return String(m).slice(0,7);}};
@@ -39,8 +39,9 @@
           pv.data?fetchAllStage8Rows(()=>supabaseClient.from("fin_lines").select("*").eq("period_id",pv.data.id).order("id")):Promise.resolve([]),
           supabaseClient.rpc("fin_unpaid_days",{p_month:month}),supabaseClient.rpc("fin_report_days",{p_month:month}),supabaseClient.rpc("fin_advance_balances",{p_month:month})]);
         if(seq!==fin.seq)return;
-        const bad=un.error||rd.error||ad.error;
-        Object.assign(fin,{period:pr.data||null,prev:pv.data||null,lines,prevLines,unpaid:un.error?[]:(un.data||[]),reports:rd.error?[]:(rd.data||[]),advances:ad.error?[]:(ad.data||[])});
+        let late=[],lb=null;if(pr.data&&pr.data.status==="draft"&&pv.data&&pv.data.seen){const [u2,r2]=await Promise.all([supabaseClient.rpc("fin_unpaid_days",{p_month:pv.data.month}),supabaseClient.rpc("fin_report_days",{p_month:pv.data.month})]);if(seq!==fin.seq)return;lb=u2.error||r2.error;if(!lb)late=finLateFacts(pv.data.seen,u2.data||[],r2.data||[]);}
+        const bad=un.error||rd.error||ad.error||lb;
+        Object.assign(fin,{period:pr.data||null,prev:pv.data||null,lines,prevLines,unpaid:un.error?[]:(un.data||[]),reports:rd.error?[]:(rd.data||[]),advances:ad.error?[]:(ad.data||[]),advOk:!ad.error,late});
         renderFinance();
         if(bad)toast("Some payroll suggestions could not be loaded. Open the month again before you approve it.","error");
       }catch(err){if(seq===fin.seq)boxes.forEach(b=>{byId(b).innerHTML=`<div class="admin-empty">${escapeHtml(err.message)}</div>`;});}
@@ -65,30 +66,50 @@
       const a=p.start_date&&p.start_date>month?p.start_date:month,b=p.end_date&&p.end_date<last?p.end_date:last;if(a===month&&b===last)return null;
       const n=Math.max(0,Number(b.slice(8))-Number(a.slice(8))+1);return a>last||b<month?null:{n,days,start:a!==month?a:null,end:b!==last?b:null};
     }
+    // Facts about last month that only became known after it was reviewed.
+    function finLateFacts(seen,unpaid,reports){
+      const by=(a,id)=>(a||[]).find(x=>x.person_id===id)||{},out=[];
+      new Set([...unpaid,...reports].map(x=>x.person_id)).forEach(id=>{const u=by(unpaid,id),r=by(reports,id),u0=by(seen.unpaid,id),r0=by(seen.reports,id),minus=(a,...b)=>(a||[]).filter(d=>!b.some(x=>(x||[]).includes(d)));
+        const days=minus(u.dates,u0.dates),missed=minus(r.missed_dates,r0.missed_dates),after=minus(r.after_dates,r0.after_dates,r0.missed_dates),late3=Math.max(0,Math.floor(Number(r.late||0)/3)-Math.floor(Number(r0.late||0)/3));
+        if(days.length||missed.length||after.length||late3)out.push({person_id:id,days,missed,after,late3});});
+      return out;
+    }
+    // "Ignore" is remembered on the line together with the fact it was about, so it only comes back if the fact changes.
+    const finSkipped=(l,k,v)=>String((l.decided||{})[k]??"")===String(v);
+    async function finDecide(l,set,extra){const r=await supabaseClient.from("fin_lines").update(Object.assign({decided:Object.assign({},l.decided||{},set)},extra||{})).eq("id",l.id);if(r.error)toast(r.error.message,"error");return !r.error;}
+    const finSkipBtn=(l,k,v)=>`<button type="button" class="action-btn secondary" data-fin-skip="${escapeHtml(l.id)}" data-k="${k}" data-v="${escapeHtml(String(v))}">Ignore</button>`;
     const finAdv=personId=>(fin.advances||[]).find(a=>a.person_id===personId);
     const finAdvComp=()=>fin.comps.find(c=>c.is_advance&&c.is_active);
+    const finNoPay=()=>fin.lines.filter(l=>l.person_id&&finCalc(l).net===0&&finCalc(l).ded===0);
     // Suggestions from the app. Nothing is applied until the administrator presses a button.
     function finNotices(){
       const e=escapeHtml,m=finMonthISO(),locked=finLocked(),out=[];if(!fin.period||locked)return out;
       const ucomp=finUnpaidComp(),rcomp=finRepComp(),acomp=finAdvComp(),ds=a=>(a||[]).map(d=>e(String(d).slice(5))).join(", ");
       fin.lines.filter(l=>l.person_id).forEach(l=>{
         const pm=finPartMonth(l.person_id,m),want=pm?pm.n:null,has=l.prorated_days==null?null:Number(l.prorated_days);
-        if(want===has||fin.ignored.has("p"+l.id))return;
+        if(want===has||finSkipped(l,"p",want??"full"))return;
         const full=finFixed(l.person_id,m),sum=Object.values(full).reduce((a,b)=>a+b,0);if(!sum)return;
         const part=pm?Object.values(full).reduce((a,b)=>a+Math.round(b*pm.n/pm.days),0):sum;
         out.push(`<div class="fin-note"><div><strong>${e(l.label)}</strong> ${pm?`${pm.start?`<span>starts on</span> <bdi dir="ltr">${e(pm.start)}</bdi>. `:""}${pm.end?`<span>leaves on</span> <bdi dir="ltr">${e(pm.end)}</bdi>. `:""}<span>Days in this month:</span> <b dir="ltr">${pm.n} / ${pm.days}</b>. <span>Fixed pay for those days:</span> <bdi dir="ltr">${finMoney(part)}</bdi> <span class="fine"><span>instead of</span> <bdi dir="ltr">${finMoney(sum)}</bdi></span>`:'<span>was reduced for a part month, but the dates now cover the whole month.</span>'}</div>
-          <div class="admin-actions"><button type="button" class="action-btn" data-fin-pro="${e(l.id)}">${pm?"Use part-month pay":"Use full pay"}</button><button type="button" class="action-btn secondary" data-fin-pro-ignore="${e(l.id)}">Ignore</button></div></div>`);});
-      fin.unpaid.forEach(u=>{const l=fin.lines.find(x=>x.person_id===u.person_id);if(!l||fin.ignored.has(l.id)||Number(l.unpaid_days)===Number(u.days))return;
+          <div class="admin-actions"><button type="button" class="action-btn" data-fin-pro="${e(l.id)}">${pm?"Use part-month pay":"Use full pay"}</button>${finSkipBtn(l,"p",want??"full")}</div></div>`);});
+      fin.unpaid.forEach(u=>{const l=fin.lines.find(x=>x.person_id===u.person_id);if(!l||finSkipped(l,"u",u.days)||Number(l.unpaid_days)===Number(u.days))return;
         const rate=finUnpaidRate(l),amt=rate!=null?rate*Number(u.days):null;
         out.push(`<div class="fin-note"><div><strong>${e(l.label)}</strong> <span>has</span> <b>${Number(u.days)}</b> <span>unpaid day(s) off in</span> ${e(finMonthLabel(m))} <span class="fine" dir="ltr">(${ds(u.dates)})</span>.${rate!=null?` <span>Default rate:</span> <bdi dir="ltr">${finMoney(rate)}</bdi> <span>per day</span>.`:""}</div>
-          ${!ucomp?"":`<div class="admin-actions">${amt!=null?`<button type="button" class="action-btn" data-fin-unpaid="${e(l.id)}" data-days="${Number(u.days)}" data-amt="${amt}"><span>Deduct</span> <bdi dir="ltr">${finMoney(amt)}</bdi></button>`:""}<button type="button" class="action-btn secondary" data-fin-unpaid-set="${e(l.id)}" data-days="${Number(u.days)}">Set an amount</button><button type="button" class="action-btn secondary" data-fin-ignore="${e(l.id)}">Ignore</button></div>`}</div>`);});
-      (fin.reports||[]).forEach(r=>{const l=fin.lines.find(x=>x.person_id===r.person_id);if(!l||fin.ignored.has("r"+l.id)||(Number(l.report_missed)===Number(r.missed)&&Number(l.report_late)===Number(r.late)&&Number(l.report_after||0)===Number(r.after||0)))return;
+          ${!ucomp?"":`<div class="admin-actions">${amt!=null?`<button type="button" class="action-btn" data-fin-unpaid="${e(l.id)}" data-days="${Number(u.days)}" data-amt="${amt}"><span>Deduct</span> <bdi dir="ltr">${finMoney(amt)}</bdi></button>`:""}<button type="button" class="action-btn secondary" data-fin-unpaid-set="${e(l.id)}" data-days="${Number(u.days)}">Set an amount</button>${finSkipBtn(l,"u",u.days)}</div>`}</div>`);});
+      (fin.reports||[]).forEach(r=>{const l=fin.lines.find(x=>x.person_id===r.person_id);const rk=[r.missed,r.after||0,r.late].join("/");if(!l||finSkipped(l,"r",rk)||(Number(l.report_missed)===Number(r.missed)&&Number(l.report_late)===Number(r.late)&&Number(l.report_after||0)===Number(r.after||0)))return;
         const amt=finRepAmount(r);
         out.push(`<div class="fin-note"><div><strong>${e(l.label)}</strong> <span>reporting in</span> ${e(finMonthLabel(m))}: ${[[r.missed,"report(s) not submitted",r.missed_dates],[r.after,"report(s) submitted after deadline",r.after_dates],[r.late,"late report(s)",r.late_dates]].filter(x=>Number(x[0])).map(x=>`<b>${Number(x[0])}</b> <span>${x[1]}</span> <span class="fine" dir="ltr">(${ds(x[2])})</span>`).join(" · ")}. <span>Decide whether to deduct.</span>${Number(r.after)&&amt!=null?' <span class="fine">The suggested amount does not include reports submitted after the deadline.</span>':""}${rcomp?"":' <span class="fine">Add a “Report penalty” column in Setup to deduct.</span>'}</div>
-          ${!rcomp?"":`<div class="admin-actions">${amt!=null?`<button type="button" class="action-btn" data-fin-rep="${e(l.id)}" data-missed="${Number(r.missed)}" data-after="${Number(r.after||0)}" data-late="${Number(r.late)}" data-amt="${amt}"><span>Deduct</span> <bdi dir="ltr">${finMoney(amt)}</bdi></button>`:""}<button type="button" class="action-btn secondary" data-fin-rep-set="${e(l.id)}" data-missed="${Number(r.missed)}" data-after="${Number(r.after||0)}" data-late="${Number(r.late)}">Set an amount</button><button type="button" class="action-btn secondary" data-fin-rep-ignore="${e(l.id)}">Ignore</button></div>`}</div>`);});
-      if(acomp)(fin.advances||[]).forEach(a=>{const l=fin.lines.find(x=>x.person_id===a.person_id);if(!l||fin.ignored.has("a"+l.id)||!(Number(a.left)>0)||Number(l.values?.[acomp.id])>0)return;
-        const amt=Math.min(Number(a.instalment),Number(a.left));
-        out.push(`<div class="fin-note"><div><strong>${e(l.label)}</strong> <span>still owes</span> <b dir="ltr">${finMoney(a.left)}</b> <span>from advances.</span></div><div class="admin-actions"><button type="button" class="action-btn" data-fin-adv="${e(l.id)}" data-amt="${amt}"><span>Deduct</span> <bdi dir="ltr">${finMoney(amt)}</bdi></button><button type="button" class="action-btn secondary" data-fin-edit="${e(l.id)}">Set an amount</button><button type="button" class="action-btn secondary" data-fin-adv-ignore="${e(l.id)}">Ignore</button></div></div>`);});
+          ${!rcomp?"":`<div class="admin-actions">${amt!=null?`<button type="button" class="action-btn" data-fin-rep="${e(l.id)}" data-missed="${Number(r.missed)}" data-after="${Number(r.after||0)}" data-late="${Number(r.late)}" data-amt="${amt}"><span>Deduct</span> <bdi dir="ltr">${finMoney(amt)}</bdi></button>`:""}<button type="button" class="action-btn secondary" data-fin-rep-set="${e(l.id)}" data-missed="${Number(r.missed)}" data-after="${Number(r.after||0)}" data-late="${Number(r.late)}">Set an amount</button>${finSkipBtn(l,"r",rk)}</div>`}</div>`);});
+      if(acomp)(fin.advances||[]).forEach(a=>{const l=fin.lines.find(x=>x.person_id===a.person_id),left=Number(a.left);if(!l||!(left>0)||finSkipped(l,"a",left)||Number(l.values?.[acomp.id])>0)return;
+        const leaving=finPerson(l.person_id)?.end_date&&finPerson(l.person_id).end_date<=m.slice(0,8)+"31"&&(finPerson(l.person_id).end_date>=m),can=Math.max(0,finCalc(l).net),amt=leaving?Math.min(left,can):Math.min(Number(a.instalment),left);
+        out.push(`<div class="fin-note"><div><strong>${e(l.label)}</strong> <span>still owes</span> <b dir="ltr">${finMoney(left)}</b> <span>from advances.</span>${leaving?` <span>This is their last month, so the whole amount is suggested.</span>${amt<left?` <span>Their net pay does not cover it all. Left after this:</span> <b dir="ltr">${finMoney(left-amt)}</b>.`:""}`:""}</div><div class="admin-actions">${amt>0?`<button type="button" class="action-btn" data-fin-adv="${e(l.id)}" data-amt="${amt}"><span>Deduct</span> <bdi dir="ltr">${finMoney(amt)}</bdi></button>`:""}<button type="button" class="action-btn secondary" data-fin-edit="${e(l.id)}">Set an amount</button>${finSkipBtn(l,"a",left)}</div></div>`);});
+      (fin.late||[]).forEach(x=>{const l=fin.lines.find(y=>y.person_id===x.person_id);if(!l)return;const pmn=e(finMonthLabel(fin.prev.month)),rate=finUnpaidRate(l);
+        const uk=x.days.join(),rk=[x.missed.join(),x.after.join(),x.late3].join("/");
+        if(x.days.length&&ucomp&&!finSkipped(l,"cuk",uk)){const amt=rate!=null?rate*x.days.length:null;
+          out.push(`<div class="fin-note"><div><strong>${e(l.label)}</strong>: <b>${x.days.length}</b> <span>unpaid day(s) off became known after the payroll was reviewed for</span> ${pmn} <span class="fine" dir="ltr">(${ds(x.days)})</span>.</div><div class="admin-actions">${amt?`<button type="button" class="action-btn" data-fin-carry="${e(l.id)}" data-c="u" data-k="${e(uk)}" data-amt="${amt}" data-ds="${e(x.days.join(", "))}"><span>Deduct</span> <bdi dir="ltr">${finMoney(amt)}</bdi></button>`:""}${finSkipBtn(l,"cuk",uk)}</div></div>`);}
+        if((x.missed.length||x.after.length||x.late3)&&!finSkipped(l,"crk",rk)){const amt=finRepAmount({missed:x.missed.length,late:x.late3*3});
+          out.push(`<div class="fin-note"><div><strong>${e(l.label)}</strong> <span>reporting that became known after the payroll was reviewed for</span> ${pmn}: ${[[x.missed.length,"report(s) not submitted",x.missed],[x.after.length,"report(s) submitted after deadline",x.after],[x.late3*3,"late report(s)",null]].filter(y=>y[0]).map(y=>`<b>${y[0]}</b> <span>${y[1]}</span>${y[2]?` <span class="fine" dir="ltr">(${ds(y[2])})</span>`:""}`).join(" · ")}. <span>Decide whether to deduct.</span></div><div class="admin-actions">${amt&&rcomp?`<button type="button" class="action-btn" data-fin-carry="${e(l.id)}" data-c="r" data-k="${e(rk)}" data-amt="${amt}" data-ds="${e(x.missed.join(", "))}"><span>Deduct</span> <bdi dir="ltr">${finMoney(amt)}</bdi></button>`:""}${finSkipBtn(l,"crk",rk)}</div></div>`);}});
+      finNoPay().filter(l=>!finSkipped(l,"z",1)).forEach(l=>out.push(`<div class="fin-note"><div><strong>${e(l.label)}</strong> <span>has no pay this month. Check that the salary was not forgotten.</span></div><div class="admin-actions"><button type="button" class="action-btn" data-fin-edit="${e(l.id)}">Edit</button>${finSkipBtn(l,"z",1)}</div></div>`));
       return out;
     }
     const finKind=k=>fin.heads.filter(h=>h.kind===k&&(h.is_active||fin.lines.some(l=>l.heading_id===h.id)));
@@ -181,12 +202,14 @@
           const fixDiff=()=>{const v=vals();return fin.comps.filter(c=>c.is_active&&c.is_recurring&&Number(v[c.id]||0)!==Number(fixed[c.id]||0)).map(c=>({person_id:l.person_id,component_id:c.id,amount:v[c.id]==null?null:v[c.id],from_month:finMonthISO()}));};
           const sum=()=>{const c=finCalc({heading_id:l.heading_id,values:vals()});$("[data-sum]").innerHTML=`<span>Added</span> <bdi dir="ltr">${finMoney(c.earn)}</bdi> · <span>Deducted</span> <bdi dir="ltr">${finMoney(c.ded)}</bdi> · <strong><span>Net</span> <bdi dir="ltr">${finMoney(c.net)}</bdi></strong>`;$("[data-keepbox]").classList.toggle("hidden",!l.person_id||!fixDiff().length);};
           dlg.addEventListener("input",ev=>{const i=ev.target;if(i.matches("[data-money]")){const n=finParse(i.value);const pos=i.value.length;i.value=n==null?"":finMoney(n);}
-            if(i.id==="flDays"&&u&&rate!=null){const d=Number(i.value)||0;$("#fl_"+u.id).value=d?finMoney(d*rate):"";}sum();});
+            if(i.id==="flDays"&&u&&rate!=null){const d=Number(i.value)||0;const x=d*rate+Number(l.decided?.cu||0);$("#fl_"+u.id).value=x?finMoney(x):"";}sum();});
           sum();if(l.person_id&&!Object.keys(fixed).length)$("#flKeep").checked=true;
           $("[data-fill]").addEventListener("click",()=>{fin.comps.forEach(c=>{const i=dlg.querySelector("#fl_"+c.id);if(i&&!c.is_unpaid_leave&&i.value===""&&i.placeholder)i.value=i.placeholder;});sum();});
           $("[data-cancel]").addEventListener("click",()=>fin2(null));
           $("[data-del]").addEventListener("click",async()=>{if(!await askConfirm("Remove from this month?","The person stays on the people list; only this month's line is removed.","Remove",true))return;const r=await supabaseClient.from("fin_lines").delete().eq("id",l.id);if(r.error){toast(r.error.message,"error");return;}fin2("deleted");});
           $("[data-ok]").addEventListener("click",async()=>{const b=$("[data-ok]");setButtonBusy(b,true,"Saving…");
+            const ac=finAdvComp(),av=ac?Number(vals()[ac.id]||0):0,owe=Number(adv?.left||0);
+            if(ac&&fin.advOk!==false&&l.person_id&&av>owe&&av!==Number(l.values?.[ac.id]||0)&&!await askConfirm("Deduct more than is owed?",adv?`${l.label}: ${T("Still owes")} ${finMoney(owe)}. ${T("Advance")}: ${finMoney(av)}.`:"No advance is recorded in this person's pay file.","Deduct anyway",true)){setButtonBusy(b,false);return;}
             const keep=l.person_id&&$("#flKeep").checked?fixDiff():[];if(keep.length){const k=await supabaseClient.from("fin_pay").upsert(keep,{onConflict:"person_id,component_id,from_month"});if(k.error){const er=$("[data-err]");er.textContent=k.error.message;er.classList.remove("hidden");setButtonBusy(b,false);return;}fin.setup=false;}
             const r=await supabaseClient.from("fin_lines").update({values:vals(),unpaid_days:u&&dlg.querySelector("#flDays")?Number(dlg.querySelector("#flDays").value)||0:Number(l.unpaid_days)||0,note:$("#flNote").value.trim()||null,updated_at:new Date().toISOString()}).eq("id",l.id);
             if(r.error){const er=$("[data-err]");er.textContent=r.error.message;er.classList.remove("hidden");setButtonBusy(b,false);return;}fin2("saved");});});
@@ -239,6 +262,7 @@
           if(!p)$("#fpTitle").addEventListener("change",()=>{const t=finTitle($("#fpTitle").value);fin.comps.forEach(c=>{const i=$("#fx_"+c.id);if(i){const v=t?.defaults?.[c.id];i.placeholder=v==null||v===""?"":finMoney(v);}});});
           $("[data-ok]").addEventListener("click",async()=>{const er=$("[data-err]"),name=$("#fpName").value.trim(),fail=m=>{er.textContent=T(m);er.classList.remove("hidden");setButtonBusy($("[data-ok]"),false);};if(!name)return fail("Write the full name.");
             const s=$("#fpStart").value||null,en=$("#fpEnd").value||null;if(s&&en&&en<s)return fail("The last working day is before the first one.");
+            const pf=$("#fpProf").value,dup=pf&&(!p||$("#fpActive").checked)&&fin.people.find(x=>x.profile_id===pf&&x.is_active&&x.id!==(p?.id||made?.id));if(dup)return fail(`${T("This app account is already linked to")} ${dup.full_name}.`);
             const row={full_name:name,title_id:$("#fpTitle").value||null,heading_id:$("#fpHead").value,profile_id:$("#fpProf").value||null,start_date:s,end_date:en,notes:$("#fpNotes").value.trim()||null};if(p)row.is_active=$("#fpActive").checked;
             setButtonBusy($("[data-ok]"),true,"Saving…");const id=p?.id||made?.id;
             const r=id?await supabaseClient.from("fin_people").update(row).eq("id",id).select("*").single():await supabaseClient.from("fin_people").insert(row).select("*").single();
@@ -464,7 +488,7 @@
         const a=document.createElement("a");a.href=url;a.download=`${{all:"Payroll and expenses",payroll:"Payroll",expenses:"Expenses"}[scope]} ${M.monthIso}.xlsx`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);}
       catch(err){toast(err.message,"error");}finally{setButtonBusy(b,false);}
     }
-    byId("finMonth").addEventListener("change",()=>{if(!byId("finMonth").value)byId("finMonth").value=todayISO().slice(0,7);fin.ignored.clear();loadFinance();});
+    byId("finMonth").addEventListener("change",()=>{if(!byId("finMonth").value)byId("finMonth").value=todayISO().slice(0,7);loadFinance();});
     byId("finExcelBtn").addEventListener("click",()=>finExcel());
     let finPQ;byId("finPeopleQ").addEventListener("input",()=>{(finPQ=finPQ||debounce(renderFinPeople,200))();});
     byId("financeManagementPage").addEventListener("change",e=>{const s=e.target.closest("[data-fin-addsel]");if(s&&s.value)finAddPersonLine(s.value);
@@ -473,6 +497,7 @@
       const q=s=>e.target.closest(s);let b;
       if(q("[data-fin-create]")){b=q("[data-fin-create]");setButtonBusy(b,true,"Preparing…");const r=await supabaseClient.rpc("fin_create_period",{p_month:byId("finMonth").value+"-01"});if(r.error){toast(r.error.message,"error");setButtonBusy(b,false);return;}toast("Month prepared.");await loadFinance();return;}
       if((b=q("[data-fin-status]"))){const st=b.dataset.finStatus;const msg={reviewed:["Mark this month as reviewed?","You can still reopen it if something needs fixing."],approved:["Approve and lock this month?","After approval nothing can be changed unless you reopen it with a reason."],sent:["Mark as sent to the company?","Use this once you have sent the payroll file."],paid:finMode(fin.period)==="direct"?["Mark everyone as paid by the company?","This closes the month."]:["Close the month?","Everyone is marked as paid."]}[st];let got=null;
+        if(st==="reviewed"){const n=finNotices().length,z=finNoPay().map(l=>l.label);msg[1]=[n?`${n} ${T("suggestion(s) in Payroll have no decision yet.")}`:"",z.length?`${T("No pay this month:")} ${z.join(", ")}.`:"",T(msg[1])].filter(Boolean).join(" ");}
         if(st==="received"){const tot=finTotals(fin.lines).all.net;const x=await openDialog(`<div class="doctor-form" style="grid-template-columns:1fr;min-width:0"><h2 style="margin:0;font-size:17px">Record the money received</h2><div><label for="frGot">Amount received (SYP) *</label>${finAmountInput("frGot",tot,null)}<p class="fine" style="margin:4px 0 0"><span>Requested:</span> <bdi dir="ltr">${finMoney(tot)}</bdi></p></div><div class="admin-actions"><button type="button" class="action-btn" data-ok>Save</button><button type="button" class="action-btn secondary" data-cancel>Cancel</button></div></div>`,(dlg,f2)=>{finMoneyTyping(dlg);dlg.querySelector("[data-cancel]").addEventListener("click",()=>f2(null));dlg.querySelector("[data-ok]").addEventListener("click",()=>{const v=finParse(dlg.querySelector("#frGot").value);if(v!=null)f2({v});});});if(!x)return;got=x.v;}
         else         if(!await askConfirm(msg[0],msg[1],b.textContent.trim()))return;setButtonBusy(b,true,"Saving…");const r=await supabaseClient.rpc("fin_set_status",{p_period:fin.period.id,p_status:st,p_reason:null,p_amount:got});if(r.error){toast(r.error.message,"error");setButtonBusy(b,false);return;}toast("Saved.");await loadFinance();return;}
       if(q("[data-fin-reopen]")){const x=await askNote("Reopen this month?","Write why it needs changes. The reason is recorded.",{required:true,okLabel:"Reopen"});if(!x)return;const r=await supabaseClient.rpc("fin_set_status",{p_period:fin.period.id,p_status:"draft",p_reason:x.note});if(r.error){toast(r.error.message,"error");return;}toast("Month reopened.");await loadFinance();return;}
@@ -489,24 +514,24 @@
         const r=await supabaseClient.from("fin_lines").update({values:vals,prorated_days:pm?pm.n:null}).eq("id",l.id);if(r.error){toast(r.error.message,"error");setButtonBusy(b,false);return;}toast("Saved.");await loadFinance();return;}
       if((b=q("[data-fin-adv]"))){const l=fin.lines.find(x=>x.id===b.dataset.finAdv),c=finAdvComp();if(!l||!c)return;const vals=Object.assign({},l.values||{});vals[c.id]=Number(b.dataset.amt);setButtonBusy(b,true,"Saving…");
         const r=await supabaseClient.from("fin_lines").update({values:vals}).eq("id",l.id);if(r.error){toast(r.error.message,"error");setButtonBusy(b,false);return;}toast("Deduction applied.");await loadFinance();return;}
-      if((b=q("[data-fin-pro-ignore]"))){fin.ignored.add("p"+b.dataset.finProIgnore);renderFinance();return;}
-      if((b=q("[data-fin-adv-ignore]"))){fin.ignored.add("a"+b.dataset.finAdvIgnore);renderFinance();return;}
+      if((b=q("[data-fin-skip]"))){const l=fin.lines.find(x=>x.id===b.dataset.finSkip);if(!l)return;setButtonBusy(b,true,"Saving…");if(await finDecide(l,{[b.dataset.k]:b.dataset.v}))await loadFinance();else setButtonBusy(b,false);return;}
+      if((b=q("[data-fin-carry]"))){const l=fin.lines.find(x=>x.id===b.dataset.finCarry),un=b.dataset.c==="u",c=un?finUnpaidComp():finRepComp();if(!l||!c)return;const amt=Number(b.dataset.amt),vals=Object.assign({},l.values||{}),k=un?"cu":"cr";
+        vals[c.id]=Number(vals[c.id]||0)+amt;setButtonBusy(b,true,"Saving…");const note=[l.note,`${T(c.name)}: ${finMoney(amt)} (${b.dataset.ds||finMonthLabel(fin.prev.month)})`].filter(Boolean).join(" · ").slice(0,300);
+        if(await finDecide(l,{[k+"k"]:b.dataset.k,[k]:Number((l.decided||{})[k]||0)+amt},{values:vals,note})){toast("Deduction applied.");await loadFinance();}else setButtonBusy(b,false);return;}
       if((b=q("[data-fin-edit]"))){const l=fin.lines.find(x=>x.id===b.dataset.finEdit);if(l)finEditLine(l);return;}
       if((b=q("[data-fin-additem]"))){const h=finHead(b.dataset.finAdditem);if(h)finItemDialog(h,null);return;}
       if((b=q("[data-fin-newperson]"))){const p=await finPersonDialog(null,b.dataset.finNewperson);if(p&&fin.period&&!finLocked())await finAddPersonLine(p.id);else if(p)await loadFinance();return;}
       if(q("[data-fin-newhead]")||q("[data-fin-addhead]")){await finSimpleDialog("head",null);await loadFinance();return;}
-      if((b=q("[data-fin-unpaid]"))){const l=fin.lines.find(x=>x.id===b.dataset.finUnpaid),u=finUnpaidComp();if(!l||!u)return;const vals=Object.assign({},l.values||{});vals[u.id]=Number(b.dataset.amt);
+      if((b=q("[data-fin-unpaid]"))){const l=fin.lines.find(x=>x.id===b.dataset.finUnpaid),u=finUnpaidComp();if(!l||!u)return;const vals=Object.assign({},l.values||{});vals[u.id]=Number(b.dataset.amt)+Number(l.decided?.cu||0);
         const r=await supabaseClient.from("fin_lines").update({values:vals,unpaid_days:Number(b.dataset.days)}).eq("id",l.id);if(r.error){toast(r.error.message,"error");return;}toast("Deduction applied.");await loadFinance();return;}
       if((b=q("[data-fin-unpaid-set]"))){const l=fin.lines.find(x=>x.id===b.dataset.finUnpaidSet);if(!l)return;l.unpaid_days=Number(b.dataset.days);finEditLine(l);return;}
       if((b=q("[data-fin-rep]"))||(b=q("[data-fin-rep-set]"))){const id=b.dataset.finRep||b.dataset.finRepSet,l=fin.lines.find(x=>x.id===id),c=finRepComp();if(!l||!c)return;
-        let amt=b.dataset.amt!=null?Number(b.dataset.amt):null;
+        let amt=b.dataset.amt!=null?Number(b.dataset.amt)+Number(l.decided?.cr||0):null;
         if(amt==null){const out=await openDialog(`<div class="doctor-form" style="grid-template-columns:1fr;min-width:0"><h2 style="margin:0;font-size:17px"><bdi>${escapeHtml(l.label)}</bdi></h2><div><label for="frAmt">${escapeHtml(c.name)} (SYP)</label>${finAmountInput("frAmt",l.values?.[c.id],null)}</div><div class="admin-actions"><button type="button" class="action-btn" data-ok>Save</button><button type="button" class="action-btn secondary" data-cancel>Cancel</button></div></div>`,
           (dlg,f2)=>{dlg.addEventListener("input",ev=>{if(ev.target.matches("[data-money]")){const n=finParse(ev.target.value);ev.target.value=n==null?"":finMoney(n);}});dlg.querySelector("[data-cancel]").addEventListener("click",()=>f2(null));dlg.querySelector("[data-ok]").addEventListener("click",()=>f2({v:finParse(dlg.querySelector("#frAmt").value)}));});
           if(!out)return;amt=out.v;}
         const vals=Object.assign({},l.values||{});if(amt==null||amt===0)delete vals[c.id];else vals[c.id]=amt;
         const r=await supabaseClient.from("fin_lines").update({values:vals,report_missed:Number(b.dataset.missed),report_late:Number(b.dataset.late),report_after:Number(b.dataset.after||0)}).eq("id",l.id);if(r.error){toast(r.error.message,"error");return;}toast("Deduction applied.");await loadFinance();return;}
-      if((b=q("[data-fin-rep-ignore]"))){fin.ignored.add("r"+b.dataset.finRepIgnore);renderFinance();return;}
-      if((b=q("[data-fin-ignore]"))){fin.ignored.add(b.dataset.finIgnore);renderFinance();return;}
       if(q("[data-fin-addperson]")){if(await finPersonDialog(null))renderFinPeople();return;}
       if((b=q("[data-fin-comp]"))){finSimpleDialog("comp",finComp(b.dataset.finComp));return;}
       if((b=q("[data-fin-title]"))){finSimpleDialog("title",finTitle(b.dataset.finTitle));return;}

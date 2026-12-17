@@ -874,7 +874,7 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  Object.assign(fin,{setup:true,titles:[{id:'tR',name:'Representative',is_active:true,defaults:{cB:600000,cT:100000,cU:30000}}],
   heads:[{id:'hE',name:'Employees',kind:'people',is_active:true,sort:1},{id:'hG',name:'Gifts',kind:'items',is_active:true,sort:2}],
   comps:[{id:'cB',name:'Basic salary',kind:'earning',sort:1,is_active:true},{id:'cT',name:'Transport allowance',kind:'earning',sort:2,is_active:true,default_amount:80000},{id:'cU',name:'Unpaid leave',kind:'deduction',sort:3,is_active:true,is_unpaid_leave:true,default_amount:25000},{id:'cA',name:'Advance',kind:'deduction',sort:4,is_active:true}],
-  people:[{id:'pK',full_name:'Kamal',title_id:'tR',heading_id:'hE',profile_id:'m1',is_active:true},{id:'pF',full_name:'Fatima',title_id:'tR',heading_id:'hE',is_active:true}],profiles:[],ignored:new Set()});
+  people:[{id:'pK',full_name:'Kamal',title_id:'tR',heading_id:'hE',profile_id:'m1',is_active:true},{id:'pF',full_name:'Fatima',title_id:'tR',heading_id:'hE',is_active:true}],profiles:[]});
  byId('finMonth').value='2026-12';fin.period=null;fin.prev={id:'old',month:'2026-11-01'};renderFinance();
  ok('finance: empty month offers to prepare it from fixed pay',!!byId('finBody').querySelector('[data-fin-create]')&&byId('finPayBody').textContent.includes('fixed pay')&&!byId('finBody').textContent.includes('copy of'));
  fin.period={id:'P',month:'2026-12-01',status:'draft',created_at:'2026-12-01'};
@@ -1115,8 +1115,8 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  rp.open.clear();rp.data=srp;}
  // payroll: reports after the deadline are shown, never priced
  {const keep=Object.assign({},fin),mv=byId('finMonth').value;byId('finMonth').value='2026-12';
- Object.assign(fin,{titles:[],heads:[{id:'h1',name:'Team',kind:'people',is_active:true}],comps:[{id:'cr',name:'Report penalty',kind:'deduction',sort:1,is_active:true,is_report_penalty:true,default_amount:5000,late3_amount:2000}],people:[],period:{id:'p',month:'2026-12-01',status:'draft'},prev:null,prevLines:[],unpaid:[],ignored:new Set(),
-  lines:[{id:'l1',person_id:'a',heading_id:'h1',label:'Kamal',values:{}},{id:'l2',person_id:'b',heading_id:'h1',label:'Fatima',values:{}}],
+ Object.assign(fin,{titles:[],heads:[{id:'h1',name:'Team',kind:'people',is_active:true}],comps:[{id:'cr',name:'Report penalty',kind:'deduction',sort:1,is_active:true,is_report_penalty:true,default_amount:5000,late3_amount:2000}],people:[],period:{id:'p',month:'2026-12-01',status:'draft'},prev:null,prevLines:[],unpaid:[],
+  lines:[{id:'l1',person_id:'a',heading_id:'h1',label:'Kamal',values:{},decided:{z:1}},{id:'l2',person_id:'b',heading_id:'h1',label:'Fatima',values:{},decided:{z:1}}],
   reports:[{person_id:'a',missed:0,late:0,after:2,missed_dates:[],late_dates:[],after_dates:['2026-12-13','2026-12-14']},{person_id:'b',missed:1,late:0,after:1,missed_dates:['2026-12-15'],late_dates:[],after_dates:['2026-12-13']}]});
  renderFinance();let ns=[...byId('finPayBody').querySelectorAll('.fin-note')];
  ok('payroll: shows how many reports came after the deadline, with dates',ns.length===2&&ns[0].textContent.includes('2 report(s) submitted after deadline (12-13, 12-14)'));
@@ -1129,7 +1129,7 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  {const keep=Object.assign({},fin),mv=byId('finMonth').value;byId('finMonth').value='2026-12';
  const base=()=>({titles:[{id:'t',name:'Representative',is_active:true,defaults:{s:3100000,r:310000,b:99}}],heads:[{id:'h',name:'Employees',kind:'people',is_active:true},{id:'g',name:'Gifts',kind:'items',is_active:true}],
   comps:[{id:'s',name:'Basic salary',kind:'earning',sort:1,is_active:true,is_recurring:true},{id:'r',name:'Transport allowance',kind:'earning',sort:2,is_active:true,is_recurring:true},{id:'b',name:'Special bonus',kind:'earning',sort:3,is_active:true},{id:'a',name:'Advance',kind:'deduction',sort:4,is_active:true,is_advance:true}],
-  people:[{id:'p1',full_name:'Kamal',title_id:'t',heading_id:'h',is_active:true},{id:'p2',full_name:'Fatima',title_id:'t',heading_id:'h',is_active:true,start_date:'2026-12-22'}],profiles:[],setup:true,ignored:new Set(),unpaid:[],reports:[],
+  people:[{id:'p1',full_name:'Kamal',title_id:'t',heading_id:'h',is_active:true},{id:'p2',full_name:'Fatima',title_id:'t',heading_id:'h',is_active:true,start_date:'2026-12-22'}],profiles:[],setup:true,unpaid:[],reports:[],
   pay:[{person_id:'p1',component_id:'s',amount:3500000,from_month:'2026-11-01'},{person_id:'p1',component_id:'s',amount:4000000,from_month:'2027-01-01'},{person_id:'p1',component_id:'r',amount:null,from_month:'2026-12-01'}],
   advances:[{person_id:'p1',left:700000,instalment:250000}],period:{id:'P',month:'2026-12-01',status:'draft',pay_mode:'handout'},prev:{id:'O',month:'2026-11-01'},
   prevLines:[{id:'o1',person_id:'p1',heading_id:'h',label:'Kamal',values:{s:3500000,b:200000}}],
@@ -1152,6 +1152,26 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('Excel: payroll only leaves the expenses out',finExcelModel('payroll').items.length===0&&finExcelModel('payroll').grand.net===6910000&&finExcelModel('expenses').people.length===0&&finExcelModel('all').grand.net===7410000);
  ok('payslip: shows gross and net for one person',finSlipHtml(fin.lines[1],fin.period).includes('3,410,000')&&finSlipHtml(fin.lines[1],fin.period).includes('Fatima'));
  supabaseClient.from=rf;supabaseClient.rpc=rr;Object.assign(fin,keep);byId('finMonth').value=mv;['finBody','finPayBody','finExpBody'].forEach(b=>{byId(b).innerHTML='';});}
+ // finance: late facts, remembered decisions, leaving with an advance, no pay
+ {const keep=Object.assign({},fin),mv=byId('finMonth').value;byId('finMonth').value='2027-01';
+ const L=finLateFacts({unpaid:[{person_id:'p1',dates:['2026-12-20']}],reports:[{person_id:'p1',missed_dates:['2026-12-14','2026-12-15'],after_dates:[],late:2}]},[{person_id:'p1',dates:['2026-12-20','2026-12-30']}],[{person_id:'p1',missed_dates:['2026-12-14','2026-12-31'],after_dates:['2026-12-15','2026-12-29'],late:3}]);
+ ok('late facts: only what was not known at review',JSON.stringify(L)===JSON.stringify([{person_id:'p1',days:['2026-12-30'],missed:['2026-12-31'],after:['2026-12-29'],late3:1}]));
+ const base=()=>({titles:[],heads:[{id:'h',name:'Employees',kind:'people',is_active:true}],comps:[{id:'s',name:'Basic salary',kind:'earning',sort:1,is_active:true,is_recurring:true},{id:'a',name:'Advance',kind:'deduction',sort:2,is_active:true,is_advance:true},{id:'r',name:'Report penalty',kind:'deduction',sort:3,is_active:true,is_report_penalty:true,default_amount:50},{id:'u',name:'Unpaid leave',kind:'deduction',sort:4,is_active:true,is_unpaid_leave:true,default_amount:10}],
+  people:[{id:'p1',full_name:'Kamal',heading_id:'h',is_active:true,profile_id:'x1'},{id:'p2',full_name:'Fatima',heading_id:'h',is_active:true,end_date:'2027-01-31'},{id:'p3',full_name:'Nour',heading_id:'h',is_active:true}],profiles:[{id:'x1',full_name:'Kamal',status:'active'}],pay:[],unpaid:[{person_id:'p1',days:2,dates:['2027-01-05','2027-01-06']}],reports:[],advances:[{person_id:'p2',left:400,instalment:200}],late:L,period:{id:'P',month:'2027-01-01',status:'draft'},prev:{id:'O',month:'2026-12-01'},prevLines:[],setup:true,
+  lines:[{id:'l1',person_id:'p1',heading_id:'h',label:'Kamal',values:{s:1000},decided:{}},{id:'l2',person_id:'p2',heading_id:'h',label:'Fatima',values:{s:300},decided:{}},{id:'l3',person_id:'p3',heading_id:'h',label:'Nour',values:{},decided:{}}]});
+ Object.assign(fin,base());renderFinance();const P=byId('finPayBody');
+ ok('leaving: the whole advance is suggested, up to the net pay',P.querySelector('[data-fin-adv="l2"]').dataset.amt==='300'&&P.textContent.includes('does not cover it all'));
+ ok('late facts: offered in the next month',P.querySelector('[data-fin-carry][data-c="u"]').dataset.amt==='10'&&P.querySelector('[data-fin-carry][data-c="r"]').dataset.amt==='50');
+ ok('no pay: pointed out',[...P.querySelectorAll('.fin-note')].some(x=>x.textContent.includes('Nour')&&x.textContent.includes('no pay')));
+ const rf=supabaseClient.from;let upd=null;supabaseClient.from=t=>t==='fin_lines'?{update(v){upd=v;return {eq:async()=>({error:null})};}}:rf.call(supabaseClient,t);
+ P.querySelector('[data-fin-carry][data-c="u"]').click();await wait(20);ok('late facts: the deduction is added, explained and remembered',upd.values.u===10&&upd.decided.cu===10&&upd.decided.cuk==='2026-12-30'&&upd.note.includes('12-30'));
+ Object.assign(fin,base());Object.assign(fin.lines[0],{values:{s:1000,u:10},decided:{cu:10,cuk:'2026-12-30'}});renderFinance();P.querySelector('[data-fin-unpaid="l1"]').click();await wait(20);ok('late facts: this month deduction keeps the late one',upd.values.u===30);
+ Object.assign(fin,base());renderFinance();P.querySelector('[data-fin-skip="l1"][data-k="u"]').click();await wait(20);ok('ignore: stored on the line',upd.decided.u==='2');
+ Object.assign(fin,base());fin.lines[0].decided={u:'2'};renderFinance();const gone=!P.querySelector('[data-fin-unpaid="l1"]');fin.unpaid[0].days=3;renderFinance();ok('ignore: stays away until the fact changes',gone&&!!P.querySelector('[data-fin-unpaid="l1"]'));
+ Object.assign(fin,base());upd=null;finEditLine(fin.lines[1]);await wait(20);let g=document.querySelector('dialog');g.querySelector('#fl_a').value='900';g.querySelector('[data-ok]').click();await wait(20);const ds=[...document.querySelectorAll('dialog')],w=ds[ds.length-1];
+ ok('advance: asks before deducting more than is owed',ds.length===2&&w.textContent.includes('Deduct more than is owed?')&&upd===null);document.querySelectorAll('dialog').forEach(x=>{try{x.close();}catch(_){};x.remove();});
+ finPersonDialog(null,'h');await wait(20);g=document.querySelector('dialog');g.querySelector('#fpName').value='Copy';g.querySelector('#fpProf').value='x1';g.querySelector('[data-ok]').click();await wait(20);ok('people: one app account cannot be linked twice',g.querySelector('[data-err]').textContent.includes('already linked to Kamal'));g.remove();
+ supabaseClient.from=rf;Object.assign(fin,keep);byId('finMonth').value=mv;['finBody','finPayBody','finExpBody'].forEach(b=>{byId(b).innerHTML='';});}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
