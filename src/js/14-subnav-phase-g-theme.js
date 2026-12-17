@@ -7,13 +7,13 @@
       schedule:{page:"scheduleManagementPage",subs:[["meetings","Meetings"],["weekly","Weekly schedule"],["leave","Days off"],["holidays","National holidays"]]},
       tasks:{page:"tasksManagementPage",subs:[["mine","My tasks"],["assign","Assign a task"],["sent","Assigned tasks"]]},
       plan:{page:"planManagementPage",subs:[["mine","My plan"],["team","Team plans"],["doctors","Doctors in plans"]]},
-      finance:{page:"financeManagementPage",subs:[["payroll","Payroll"],["people","People"],["setup","Setup"]]},
+      finance:{page:"financeManagementPage",subs:[["month","This month"],["payroll","Payroll"],["expenses","Expenses"],["people","People"],["setup","Setup"]]},
       coverage:{page:"coverageManagementPage",subs:[["details","Coverage details"],["weekly","Weekly summary"]]},
       coaching:{page:"coachingManagementPage",subs:[["notes","Coaching notes"],["assess","Assessments"],["score","Scorecard"],["reporting","Reporting"]]},
       notifications:{page:"notificationsManagementPage",subs:[["inbox","Notifications"],["ann","Announcements"]]},
       gifts:{page:"giftsManagementPage",subs:[["request","Request a gift"],["mine","My requests"],["review","To review"],["all","All requests"]]}
     };
-    const subState={},SUBRENDER={inventory:k=>{if(k==="missing")loadMissingReport();if(k==="cards"||k==="dist")loadTalkingPoints(k!=="cards"||!tp.rows).catch(err=>toast(err.message,"error"));},plan:k=>planRenderSub(k),finance:k=>{if(k==="people")finPeopleLoad().catch(err=>toast(err.message,"error"));else if(k==="setup")finSetupLoad().catch(err=>toast(err.message,"error"));else loadFinance();},coaching:k=>{if(k==="assess")loadAssess().catch(err=>toast(err.message,"error"));else if(k==="score")loadScorecard();else if(k==="reporting")loadPunctuality();},notifications:k=>{if(k==="ann")loadAnnouncements().catch(err=>toast(err.message,"error"));},doctors:renderDoctorsSection,tasks:renderTasksSection,gifts:renderGiftsSection};
+    const subState={},SUBRENDER={inventory:k=>{if(k==="missing")loadMissingReport();if(k==="cards"||k==="dist")loadTalkingPoints(k!=="cards"||!tp.rows).catch(err=>toast(err.message,"error"));},plan:k=>planRenderSub(k),finance:k=>{byId("finMonthBar").classList.toggle("hidden",k==="people"||k==="setup");if(k==="people")finPeopleLoad().catch(err=>toast(err.message,"error"));else if(k==="setup")finSetupLoad().catch(err=>toast(err.message,"error"));else loadFinance();},coaching:k=>{if(k==="assess")loadAssess().catch(err=>toast(err.message,"error"));else if(k==="score")loadScorecard();else if(k==="reporting")loadPunctuality();},notifications:k=>{if(k==="ann")loadAnnouncements().catch(err=>toast(err.message,"error"));},doctors:renderDoctorsSection,tasks:renderTasksSection,gifts:renderGiftsSection};
     const subSections=(page,key)=>[...byId(SUBNAV[page].page).querySelectorAll(`[data-sub="${key}"]`)];
     const subAvailable=(page,key)=>subSections(page,key).some(e=>!e.classList.contains("hidden"));
     const activeSub=page=>subState[page]||null;

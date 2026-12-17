@@ -876,14 +876,14 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
   comps:[{id:'cB',name:'Basic salary',kind:'earning',sort:1,is_active:true},{id:'cT',name:'Transport allowance',kind:'earning',sort:2,is_active:true,default_amount:80000},{id:'cU',name:'Unpaid leave',kind:'deduction',sort:3,is_active:true,is_unpaid_leave:true,default_amount:25000},{id:'cA',name:'Advance',kind:'deduction',sort:4,is_active:true}],
   people:[{id:'pK',full_name:'Kamal',title_id:'tR',heading_id:'hE',profile_id:'m1',is_active:true},{id:'pF',full_name:'Fatima',title_id:'tR',heading_id:'hE',is_active:true}],profiles:[],ignored:new Set()});
  byId('finMonth').value='2026-12';fin.period=null;fin.prev={id:'old',month:'2026-11-01'};renderFinance();
- ok('finance: empty month offers to prepare it as a copy of last month',!!byId('finBody').querySelector('[data-fin-create]')&&byId('finBody').textContent.includes('copy of'));
+ ok('finance: empty month offers to prepare it from fixed pay',!!byId('finBody').querySelector('[data-fin-create]')&&byId('finPayBody').textContent.includes('fixed pay')&&!byId('finBody').textContent.includes('copy of'));
  fin.period={id:'P',month:'2026-12-01',status:'draft',created_at:'2026-12-01'};
  fin.lines=[{id:'L1',heading_id:'hE',person_id:'pK',label:'Kamal',title_name:'Representative',values:{cB:600000,cT:100000},unpaid_days:0},{id:'L2',heading_id:'hG',label:'Doctor gifts',amount:250000,values:{}}];
  fin.prevLines=[{id:'O1',heading_id:'hE',person_id:'pK',label:'Kamal',values:{cB:550000,cT:100000}},{id:'O2',heading_id:'hG',label:'Doctor gifts',amount:250000,values:{}}];
- fin.unpaid=[{person_id:'pK',days:2,dates:['2026-12-03','2026-12-09']}];renderFinance();const B=byId('finBody');
- ok('finance: totals per heading and the grand total',B.querySelector('.fin-total').textContent.includes('950,000')&&B.textContent.includes('700,000'));
+ fin.unpaid=[{person_id:'pK',days:2,dates:['2026-12-03','2026-12-09']}];renderFinance();const B=byId('finPayBody'),BM=byId('finBody');
+ ok('finance: totals per heading and the grand total',BM.querySelector('.fin-total').textContent.includes('950,000')&&B.textContent.includes('700,000'));
  ok('finance: unpaid days off show a note with the title default rate',B.querySelector('.fin-note')&&B.querySelector('.fin-note').textContent.includes('2')&&B.querySelector('[data-fin-unpaid]').dataset.amt==='60000');
- ok('finance: cells that changed from last month are marked',B.querySelectorAll('td.fin-ch').length===1&&B.querySelector('td.fin-ch').title.includes('550,000'));
+ ok('finance: cells that changed from last month are marked',B.querySelectorAll('.fin-ch').length===1&&B.querySelector('.fin-ch').title.includes('550,000'));
  ok('finance: people from the list not yet in this month can be added',B.querySelector('[data-fin-addsel="hE"]')&&B.querySelector('[data-fin-addsel="hE"]').textContent.includes('Fatima'));
  let upd=null;const rf=supabaseClient.from;supabaseClient.from=t=>t==='fin_lines'?{update(v){upd=v;return {eq:async()=>({error:null})};},delete(){return {eq:async()=>({error:null})};}}:rf.call(supabaseClient,t);
  const lf=loadFinance;
@@ -900,7 +900,7 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  supabaseClient.from=rf;document.querySelectorAll('dialog').forEach(x=>{try{x.close();}catch(_){};x.remove();});
  fin.lines[0].values={cB:600000,cT:100000,cU:60000};fin.lines[0].unpaid_days=2;
  fin.period.status='approved';fin.period.approved_at='2026-12-12';renderFinance();
- ok('finance: an approved month is locked (no edit buttons, reopen offered)',!B.querySelector('[data-fin-edit]')&&B.querySelector('[data-fin-reopen]')&&B.textContent.includes('locked')&&!B.querySelector('.fin-note'));
+ ok('finance: an approved month is locked (no edit buttons, reopen offered)',!B.querySelector('[data-fin-edit]')&&BM.querySelector('[data-fin-reopen]')&&B.textContent.includes('locked')&&!B.querySelector('.fin-note'));
  const M=finExcelModel();
  ok('finance: Excel model has earnings then deductions, sections and totals',M.earn.map(c=>c.id).join()==='cB,cT'&&M.ded.map(c=>c.id).join()==='cU'&&M.people[0].lines[0].days===2&&M.items[0].lines[0].amount===250000&&M.grand.net===890000);
  ok('finance: Excel model lists changes from last month',M.changes.some(x=>x.col==='Basic salary'&&x.was===550000&&x.now===600000)&&M.changes.some(x=>x.col==='Unpaid leave'));
@@ -1118,13 +1118,40 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  Object.assign(fin,{titles:[],heads:[{id:'h1',name:'Team',kind:'people',is_active:true}],comps:[{id:'cr',name:'Report penalty',kind:'deduction',sort:1,is_active:true,is_report_penalty:true,default_amount:5000,late3_amount:2000}],people:[],period:{id:'p',month:'2026-12-01',status:'draft'},prev:null,prevLines:[],unpaid:[],ignored:new Set(),
   lines:[{id:'l1',person_id:'a',heading_id:'h1',label:'Kamal',values:{}},{id:'l2',person_id:'b',heading_id:'h1',label:'Fatima',values:{}}],
   reports:[{person_id:'a',missed:0,late:0,after:2,missed_dates:[],late_dates:[],after_dates:['2026-12-13','2026-12-14']},{person_id:'b',missed:1,late:0,after:1,missed_dates:['2026-12-15'],late_dates:[],after_dates:['2026-12-13']}]});
- renderFinance();let ns=[...byId('finBody').querySelectorAll('.fin-note')];
+ renderFinance();let ns=[...byId('finPayBody').querySelectorAll('.fin-note')];
  ok('payroll: shows how many reports came after the deadline, with dates',ns.length===2&&ns[0].textContent.includes('2 report(s) submitted after deadline (12-13, 12-14)'));
  ok('payroll: no suggested amount for them, only the choice',!ns[0].querySelector('[data-fin-rep]')&&ns[0].querySelector('[data-fin-rep-set]').dataset.after==='2');
  ok('payroll: suggestion covers only the report not submitted',ns[1].querySelector('[data-fin-rep]').dataset.amt==='5000'&&ns[1].textContent.includes('does not include'));
- Object.assign(fin.lines[0],{report_missed:0,report_late:0,report_after:2});renderFinance();ns=[...byId('finBody').querySelectorAll('.fin-note')];
+ Object.assign(fin.lines[0],{report_missed:0,report_late:0,report_after:2});renderFinance();ns=[...byId('finPayBody').querySelectorAll('.fin-note')];
  ok('payroll: the notice goes away once decided',ns.length===1&&ns[0].textContent.includes('Fatima'));
- Object.assign(fin,keep);byId('finMonth').value=mv;byId('finBody').innerHTML='';}
+ Object.assign(fin,keep);byId('finMonth').value=mv;byId('finPayBody').innerHTML='';}
+ // finance: pay files, part months, advances, payments, comparison
+ {const keep=Object.assign({},fin),mv=byId('finMonth').value;byId('finMonth').value='2026-12';
+ const base=()=>({titles:[{id:'t',name:'Representative',is_active:true,defaults:{s:3100000,r:310000,b:99}}],heads:[{id:'h',name:'Employees',kind:'people',is_active:true},{id:'g',name:'Gifts',kind:'items',is_active:true}],
+  comps:[{id:'s',name:'Basic salary',kind:'earning',sort:1,is_active:true,is_recurring:true},{id:'r',name:'Transport allowance',kind:'earning',sort:2,is_active:true,is_recurring:true},{id:'b',name:'Special bonus',kind:'earning',sort:3,is_active:true},{id:'a',name:'Advance',kind:'deduction',sort:4,is_active:true,is_advance:true}],
+  people:[{id:'p1',full_name:'Kamal',title_id:'t',heading_id:'h',is_active:true},{id:'p2',full_name:'Fatima',title_id:'t',heading_id:'h',is_active:true,start_date:'2026-12-22'}],profiles:[],setup:true,ignored:new Set(),unpaid:[],reports:[],
+  pay:[{person_id:'p1',component_id:'s',amount:3500000,from_month:'2026-11-01'},{person_id:'p1',component_id:'s',amount:4000000,from_month:'2027-01-01'},{person_id:'p1',component_id:'r',amount:null,from_month:'2026-12-01'}],
+  advances:[{person_id:'p1',left:700000,instalment:250000}],period:{id:'P',month:'2026-12-01',status:'draft',pay_mode:'handout'},prev:{id:'O',month:'2026-11-01'},
+  prevLines:[{id:'o1',person_id:'p1',heading_id:'h',label:'Kamal',values:{s:3500000,b:200000}}],
+  lines:[{id:'l1',person_id:'p1',heading_id:'h',label:'Kamal',values:{s:3500000}},{id:'l2',person_id:'p2',heading_id:'h',label:'Fatima',values:{s:3100000,r:310000}},{id:'l3',heading_id:'g',label:'New Year gifts',amount:500000,values:{}}]});
+ Object.assign(fin,base());
+ ok('pay file: the amount in force that month is used, then the title default',JSON.stringify(finFixed('p1','2026-12-01'))==='{"s":3500000}'&&finFixed('p1','2026-10-01').s===3100000&&finFixed('p1','2027-02-01').s===4000000&&!('b' in finFixed('p2','2026-12-01')));
+ const pm=finPartMonth('p2','2026-12-01');ok('part month: counts the days worked',pm.n===10&&pm.days===31&&finPartMonth('p1','2026-12-01')===null&&finPartMonth('p2','2027-01-01')===null);
+ renderFinance();const pay=byId('finPayBody'),mon=byId('finBody');
+ ok('payroll: suggests part-month pay and the advance instalment',pay.querySelector('[data-fin-pro="l2"]')&&pay.textContent.includes('1,100,000')&&pay.querySelector('[data-fin-adv="l1"]').dataset.amt==='250000');
+ ok('payroll: expenses are kept apart from people',!pay.textContent.includes('New Year gifts')&&byId('finExpBody').textContent.includes('New Year gifts')&&byId('finExpBody').querySelector('.status-tag'));
+ ok('payroll: net pay comes right after the name',pay.querySelector('thead th:nth-child(2)').textContent==='Net pay'&&pay.querySelector('tbody td:nth-child(2)').textContent.trim()==='3,500,000');
+ ok('month: compares with last month and counts open suggestions',mon.querySelector('.fin-cmp')&&mon.querySelector('.fin-total .fin-diff').textContent==='+3,710,000'&&mon.querySelector('.fin-note b').textContent==='2');
+ let upd=null,rpcs=[];const rf=supabaseClient.from,rr=supabaseClient.rpc;supabaseClient.from=t=>t==='fin_lines'?{update(v){upd=v;return {eq:async()=>({error:null})};}}:rf.call(supabaseClient,t);supabaseClient.rpc=async(n,a)=>{rpcs.push([n,a]);return {data:null,error:null};};
+ pay.querySelector('[data-fin-pro="l2"]').click();await wait(20);ok('part month: applies to fixed pay only and is remembered',upd&&upd.values.s===1000000&&upd.values.r===100000&&upd.prorated_days===10);
+ Object.assign(fin,base());renderFinance();const sel=byId('finPayMode');sel.value='direct';sel.dispatchEvent(new Event('change',{bubbles:true}));await wait(20);
+ ok('payment method: saved and the steps follow it',rpcs.some(x=>x[0]==='fin_set_pay_mode'&&x[1].p_mode==='direct')&&!byId('finBody').textContent.includes('Money received'));
+ Object.assign(fin,base());Object.assign(fin.period,{status:'received',received_amount:7000000});fin.lines[0].paid_at='2026-12-30';renderFinance();
+ ok('hand-out: paid, left to pay and a short amount are shown',mon.textContent.includes('1 / 2')&&mon.textContent.includes('3,410,000')&&mon.textContent.includes('Less than requested by')&&mon.textContent.includes('410,000'));
+ pay.querySelector('[data-fin-pay="l2"]').click();await wait(20);ok('hand-out: one person can be marked as paid',rpcs.some(x=>x[0]==='fin_mark_paid'&&x[1].p_lines[0]==='l2'&&x[1].p_paid===true));
+ ok('Excel: payroll only leaves the expenses out',finExcelModel('payroll').items.length===0&&finExcelModel('payroll').grand.net===6910000&&finExcelModel('expenses').people.length===0&&finExcelModel('all').grand.net===7410000);
+ ok('payslip: shows gross and net for one person',finSlipHtml(fin.lines[1],fin.period).includes('3,410,000')&&finSlipHtml(fin.lines[1],fin.period).includes('Fatima'));
+ supabaseClient.from=rf;supabaseClient.rpc=rr;Object.assign(fin,keep);byId('finMonth').value=mv;['finBody','finPayBody','finExpBody'].forEach(b=>{byId(b).innerHTML='';});}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
