@@ -13,18 +13,30 @@
       byId("rvBody").innerHTML=`<p><strong>${e(d.member?.name||"Member")}</strong>${d.member?.code?" · "+e(d.member.code):""} · <bdi dir="ltr">${e(r.visit_date)}</bdi> ${statusTag(r.status)}${r.is_late?' <span class="status-tag pending">Late</span>':""}</p>
         <div class="stage8-grid stat-chips"><div class="stage8-stat"><small>Doctor visits</small><strong>${doc}</strong>${credit?`<span>Includes ${credit} credited</span>`:""}</div><div class="stage8-stat"><small>Pharmacy visits</small><strong>${ph}</strong></div></div>
         ${r.review_note?`<div class="admin-note" style="margin-top:12px"><strong>Review note:</strong> ${e(r.review_note)}</div>`:""}
+        ${r.late_review?`<div class="admin-note rv-late" style="margin-top:12px"><div><strong>Reason it is late:</strong> <span>${e(r.late_reason||"—")}</span> ${lateReviewTag(r.late_review)}</div>${r.late_review_note?`<div class="fine"><span>Decision note:</span> ${e(r.late_review_note)}</div>`:""}${r.late_can_decide?`<div class="admin-actions" style="margin-top:8px"><button type="button" class="action-btn" data-rv-late="1">Accept reason</button><button type="button" class="action-btn danger" data-rv-late="0">Do not accept</button></div>${rqSlot("late_report",r.id)}`:""}</div>`:""}
         <div class="admin-table-wrap" style="margin-top:12px">${visits.length?`<table class="admin-table"><thead><tr><th>Type</th><th>Name</th><th>Specialty</th><th>Location</th><th>Samples distributed</th><th>Notes</th></tr></thead><tbody>${visits.map(v=>`<tr><td>${e(v.type)}</td><td>${e(v.name||"—")}</td><td>${e(v.specialty||"—")}</td><td>${e(v.location||"—")}</td><td>${(v.samples||[]).map(x=>`${e(x.name)} × ${Number(x.quantity)}`).join("; ")||"—"}</td><td>${e(v.notes||"—")}</td></tr>`).join("")}</tbody></table>`:'<div class="admin-empty">No visits were recorded in this report.</div>'}</div>
         ${canReview?`<div class="doctor-form" style="margin-top:12px"><div class="wide"><label for="rvNote">Review note (optional)</label><textarea id="rvNote" maxlength="1000" placeholder="Feedback for the member"></textarea></div><div class="wide"><button type="button" class="action-btn" id="rvReview">Mark reviewed</button></div></div>`:""}`;
     }
     byId("rvClose").addEventListener("click",closeReportViewer);
     byId("reportViewer").addEventListener("click",async e=>{
       if(e.target===byId("reportViewer")){closeReportViewer();return;}
+      const lb=e.target.closest("[data-rv-late]");if(lb&&rvCurrent){const id=rvCurrent.report.id;if(await decideLateReport(id,lb.dataset.rvLate==="1",lb))await openReportViewer(id);return;}
       const btn=e.target.closest("#rvReview");if(!btn||!rvCurrent)return;
       const id=rvCurrent.report.id;setButtonBusy(btn,true,"Saving…");
       try{const {error}=await supabaseClient.rpc("supervisor_review_daily_report",{p_daily_report_id:id,p_review_note:byId("rvNote").value.trim()||null});if(error)throw error;toast("Report marked as reviewed and member notified.");await openReportViewer(id);if(!byId("visitsManagementPage").classList.contains("hidden"))loadSupervisorReports(false);if(!byId("overviewPage").classList.contains("hidden"))loadDashboardData();}
       catch(err){toast(err.message,"error");setButtonBusy(btn,false);}
     });
     document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!byId("reportViewer").classList.contains("hidden"))closeReportViewer();});
+    // ---- A report sent after the deadline carries the member's reason; the supervisor accepts it or not ----
+    function lateReviewTag(st){return st==="approved"?'<span class="status-tag active">Late reason accepted</span>':st==="rejected"?'<span class="status-tag suspended">Late reason not accepted</span>':'<span class="status-tag pending">Late reason waiting</span>';}
+    async function decideLateReport(id,approve,btn){
+      const picked=await askNote(approve?"Accept the reason?":"Do not accept the reason?",approve?"The report will not count as late at payroll. The member will be notified.":"The report stays as submitted after the deadline. The member will be notified.",{okLabel:approve?"Accept reason":"Do not accept",placeholder:"Optional note",danger:!approve});
+      if(!picked)return false;if(btn)setButtonBusy(btn,true,"Saving…");
+      try{const {error}=await supabaseClient.rpc("supervisor_decide_late_report",{p_report_id:id,p_approve:approve,p_review_note:picked.note||null});if(error)throw error;
+        toast(approve?"Reason accepted and member notified.":"Reason not accepted and member notified.");
+        if(!byId("visitsManagementPage").classList.contains("hidden"))loadSupervisorExceptionQueue().catch(()=>null);return true;}
+      catch(err){toast(err.message,"error");return false;}finally{if(btn&&btn.isConnected)setButtonBusy(btn,false);}
+    }
     document.addEventListener("click",e=>{const b=e.target.closest("[data-open-report]");if(b)openReportViewer(b.dataset.openReport);});
     function statusTag(st){return `<span class="status-tag ${st==='submitted'||st==='under_review'||st==='corrected'||st==='reviewed'?'active':st==='open'?'pending':''}">${escapeHtml(st==="under_review"?"reviewed":String(st||"").replaceAll('_',' '))}</span>`;}
     function renderDashboardReports(rows){
@@ -219,7 +231,7 @@
         (async()=>{
       try{
         const pendingCount=t=>supabaseClient.from(t).select("id",{count:"exact",head:true}).eq("status","pending");
-        const counts=await Promise.all([pendingCount("day_off_requests"),pendingCount("member_day_exceptions"),pendingCount("late_entry_requests")]);
+        const counts=await Promise.all([pendingCount("day_off_requests"),pendingCount("member_day_exceptions"),pendingCount("late_entry_requests"),supabaseClient.from("daily_reports").select("id",{count:"exact",head:true}).eq("late_review","pending")]);
         const bad=counts.find(c=>c.error);if(bad)throw bad.error;
         const pending=counts.reduce((sum,c)=>sum+Number(c.count||0),0);byId("dashPending").textContent=pending.toLocaleString();
       }catch(_){byId("dashPending").textContent="—";}

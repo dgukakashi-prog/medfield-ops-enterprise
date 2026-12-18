@@ -296,7 +296,7 @@
     // ---- Questions on pending requests (gifts, day off, late entry, day exceptions, doctor changes, registrations) ----
     // A list row includes rqSlot(kind,id); the watcher below fills every new slot with notes for the person deciding,
     // the question status and an "Ask a question" / "Reply" button. Everything is checked again in the database.
-    const RQ_LABEL={gift:"Gift request",day_off:"Day-off request",late_entry:"Late-entry request",exception:"Day exception",doctor_edit:"Doctor change request",registration:"Member registration"};
+    const RQ_LABEL={gift:"Gift request",day_off:"Day-off request",late_entry:"Late-entry request",late_report:"Late report",exception:"Day exception",doctor_edit:"Doctor change request",registration:"Member registration"};
     function rqSlot(kind,id){return id?`<div class="rq-slot" data-rq-kind="${escapeHtml(kind)}" data-rq-id="${escapeHtml(id)}"></div>`:"";}
     function rqNoteText(n){
       switch(n&&n.t){
@@ -304,6 +304,7 @@
         case "gift_pending":return `${n.n} other gift request(s) for this doctor are waiting.`;
         case "dayoff_month":return `Already ${n.n} approved day(s) off this month (last: ${n.d}).`;
         case "late_recent":return `${n.n} other late-entry request(s) in the last 30 days.`;
+        case "late_report_recent":return `${n.n} other late report(s) in the last 30 days.`;
         case "exception_recent":return `${n.n} other day exception(s) in the last 30 days.`;
         case "edit_pending":return `${n.n} other change request(s) for this doctor are waiting.`;
         case "reg_exists":return "An account with this email or member code already exists.";

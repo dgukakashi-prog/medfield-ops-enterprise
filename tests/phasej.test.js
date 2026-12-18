@@ -1214,6 +1214,42 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  await go('doctors');currentProfile=null;await back();await wait(40);ok('back: signed out, old pages are not reopened',history.state.zy===0);
  ok('back: the message has Arabic',I18N_AR['press back again to exit.']==='اضغط رجوع مرة أخرى للخروج.');
  if(!shownTeams)document.querySelector('#navigation [data-page="finance"]').classList.remove('hidden');currentProfile=keepP;}
+ // late report: the member writes a reason, the supervisor accepts it or not
+ {const dlg=()=>document.querySelector('dialog');const kP=currentProfile,kC=supabaseClient,kV=visitData.report,kR=rp.data;document.querySelectorAll('dialog').forEach(x=>x.remove());
+ currentProfile={id:'m1',role:'member',status:'active'};const calls=[];let first=true;
+ const fq=()=>{const q={};['select','eq','order','in','is','not','limit','range','gte','lte'].forEach(k=>q[k]=()=>q);q.single=()=>q;q.then=r=>r({data:[],error:null,count:0});return q;};
+ supabaseClient={rpc:async(n,a)=>{calls.push([n,a]);if(n==='member_submit_daily_report'){if(!a.p_late_reason)return {data:null,error:{message:'Please write why this report is late.',hint:'late_reason'}};return {data:{alerts:[],late_review:'pending'},error:null};}if(n==='member_report_view')return {data:{report:{id:'r9',visit_date:'2026-12-14',status:'submitted'},visits:[],samples:[]},error:null};return {data:null,error:null};},from:fq};
+ visitData.report={id:'r9',visit_date:'2026-12-14',status:'open'};const sb=byId('submitVisitReportButton');sb.disabled=false;sb.click();await wait(30);
+ dlg().querySelector('[data-ok]').click();await wait(40);
+ ok('late report: asks why when the deadline has passed',!!dlg()&&dlg().textContent.includes('Why is this report late?'));
+ dlg().querySelector('[data-ok]').click();await wait(20);ok('late report: a reason is required',!!dlg()&&!dlg().querySelector('[data-err]').classList.contains('hidden'));
+ dlg().querySelector('[data-note]').value='No internet';dlg().querySelector('[data-ok]').click();await wait(60);
+ const subs=calls.filter(c=>c[0]==='member_submit_daily_report');
+ ok('late report: sent again with the reason',subs.length===2&&subs[1][1].p_late_reason==='No internet'&&!dlg());
+ calls.length=0;currentProfile={id:'s1',role:'supervisor',status:'active'};
+ rvCurrent={report:{id:'r9',visit_date:'2026-12-14',status:'submitted',is_late:true,late_reason:'No internet',late_review:'pending',late_can_decide:true},member:{name:'Kamal'},visits:[]};byId('reportViewer').classList.remove('hidden');renderReportViewer();
+ const rv=byId('rvBody');ok('late report: the viewer shows the reason and the choice',rv.textContent.includes('No internet')&&rv.textContent.includes('Late reason waiting')&&!!rv.querySelector('[data-rv-late="1"]')&&!!rv.querySelector('.rq-slot[data-rq-kind="late_report"]'));
+ rv.querySelector('[data-rv-late="1"]').click();await wait(30);ok('late report: accepting asks first',!!dlg()&&dlg().textContent.includes('will not count as late at payroll'));
+ dlg().querySelector('[data-ok]').click();await wait(60);
+ ok('late report: accepting calls the decision',calls.some(c=>c[0]==='supervisor_decide_late_report'&&c[1].p_report_id==='r9'&&c[1].p_approve===true));
+ rvCurrent={report:{id:'r9',visit_date:'2026-12-14',status:'submitted',late_reason:'No internet',late_review:'rejected',late_can_decide:false,late_review_note:'Not a reason'},member:{name:'Kamal'},visits:[]};renderReportViewer();
+ ok('late report: a decided reason shows the result without buttons',rv.textContent.includes('Late reason not accepted')&&rv.textContent.includes('Not a reason')&&!rv.querySelector('[data-rv-late]'));
+ closeReportViewer();
+ rp.open.clear();rp.data={from:'2026-12-13',to:'2026-12-19',members:[{id:'m1',name:'Kamal',expected:4,submitted:3,on_time:1,late:0,after:1,waiting:1,after_ok:1,after_ok_dates:['2026-12-15'],missed:0,pending:0,late_dates:[],after_dates:['2026-12-14'],missed_dates:[]}]};renderPunctuality();
+ const th=[...byId('rpTable').querySelectorAll('th')].map(x=>x.textContent),row=byId('rpTable').querySelector('tbody tr');
+ ok('late report: reporting has an accepted column',th.includes('Accepted after deadline')&&th.length===row.children.length&&byId('rpTiles').textContent.includes('Accepted after deadline'));
+ byId('rpTable').querySelector('[data-rp-open]').click();ok('late report: accepted dates and waiting are listed',byId('rpTable').querySelector('td.fine').textContent.includes('Accepted after deadline: 12-15')&&byId('rpTable').querySelector('td.fine').textContent.includes('Waiting for a decision'));
+ ok('late report: notifications open the report',NOTIF_CATS.reports.includes('daily_report_late')&&NOTIF_CATS.reports.includes('daily_report_late_decision')&&RQ_LABEL.late_report==='Late report');
+ ok('late report: Arabic is there',['why is this report late?','accept reason','accepted after deadline','late reason waiting'].every(k=>I18N_AR[k]));
+ rp.open.clear();rp.data=kR;visitData.report=kV;supabaseClient=kC;currentProfile=kP;document.querySelectorAll('dialog').forEach(x=>x.remove());}
+ {const kP=currentProfile,kC=supabaseClient;currentProfile={id:'s1',role:'supervisor',status:'active'};const calls=[];
+ const rows={daily_reports:[{id:'r7',member_id:'m1',visit_date:'2026-12-14',late_reason:'Car broke down',submitted_at:'2026-12-17T08:00:00Z'}],late_entry_requests:[],member_day_exceptions:[]};
+ supabaseClient={rpc:async(n,a)=>{calls.push([n,a]);return {data:[{id:'m1',full_name:'Kamal'}],error:null};},from:t=>{const q={};['select','eq','order','in','is','not','limit','range','gte','lte'].forEach(k=>q[k]=()=>q);q.then=r=>r({data:rows[t]||[{id:'m1',full_name:'Kamal',role:'member'}],error:null,count:0});return q;}};
+ await loadSupervisorExceptionQueue();const qb=byId('supervisorExceptionQueue');
+ ok('late report: waits in the approvals list with its reason',qb.textContent.includes('late report')&&qb.textContent.includes('Car broke down')&&!!qb.querySelector('[data-open-report="r7"]')&&!!qb.querySelector('[data-request-kind="latereport"]'));
+ qb.querySelector('[data-request-kind="latereport"][data-approve="false"]').click();await wait(30);document.querySelector('dialog [data-ok]').click();await wait(60);
+ ok('late report: deciding from the list uses the late report decision',calls.some(c=>c[0]==='supervisor_decide_late_report'&&c[1].p_report_id==='r7'&&c[1].p_approve===false));
+ supabaseClient=kC;currentProfile=kP;document.querySelectorAll('dialog').forEach(x=>x.remove());}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
