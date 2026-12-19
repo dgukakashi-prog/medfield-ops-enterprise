@@ -64,9 +64,14 @@
     };
     function teamTodayState(m){const k=TODAY_STATES[m.state]?m.state:"not_started";return {key:k,...TODAY_STATES[k]};}
     const hhmm=iso=>{if(!iso)return "";const d=new Date(iso);return isNaN(d)?"":new Intl.DateTimeFormat("en-GB",{timeZone:DAMASCUS_TZ,hour:"2-digit",minute:"2-digit"}).format(d);};
+    function ttNoPlan(m,st){return !st.off&&!st.exempt&&!m.plan_block&&!m.meeting_today&&!m.meeting_day&&!Number(m.planned||0);}
+    function ttSep(){return document.documentElement.lang==="ar"?"، ":", ";}
+    function ttPlaces(m){return (m.places||[]).map(p=>p.name==="Other"?T("Other"):p.name);}
     function renderTeamToday(data){
-      const list=(data&&data.members)||[],target=Number(data?.target||12),e=escapeHtml;
+      const list=(data&&data.members)||[],e=escapeHtml,admin=currentProfile?.role==="platform_admin";
       const states=list.map(m=>({m,st:teamTodayState(m)})),active=states.filter(x=>!x.st.off&&!x.st.exempt),done=active.filter(x=>x.st.key==="submitted").length,away=states.filter(x=>x.st.off).length,meet=states.filter(x=>x.st.exempt).length;
+      states.forEach(x=>{x.np=ttNoPlan(x.m,x.st);});
+      tt.members=new Map(states.map(x=>[x.m.member_id,x]));
       const sum=byId("teamTodaySummary");
       if(!list.length)sum.textContent="No members in your scope.";
       else if(data&&data.holiday_name)sum.innerHTML=`<span>National holiday</span>: <bdi>${e(data.holiday_name)}</bdi>. <span>No reports are expected today.</span>`;
@@ -74,18 +79,58 @@
       else sum.textContent=`${done} of ${active.length} submitted`+(away?` · ${away} on leave`:"")+(meet?` · ${meet} meeting day`:"");
       const counts={};states.filter(x=>!x.st.off).forEach(x=>{counts[x.st.key]=(counts[x.st.key]||0)+1;});
       byId("teamTodayChips").innerHTML=["report_pending","not_started","preparing","in_field","meeting_done","submitted"].filter(k=>counts[k]).map(k=>`<span class="status-tag ${TODAY_STATES[k].cls}"><bdi>${counts[k]}</bdi> <span>${TODAY_STATES[k].label}</span></span>`).join("");
-      states.sort((a,b)=>a.st.rank-b.st.rank||String(a.m.name).localeCompare(String(b.m.name)));
-      const ttTable=arr=>`<table class="admin-table"><thead><tr><th>Member</th><th>Status</th><th>Doctors today</th><th>This week</th><th>Pharmacy</th><th>Action</th></tr></thead><tbody>${arr.map(({m,st})=>{const t=hhmm(st.key==="report_pending"?m.finished_at:st.key==="in_field"?m.in_field_at:st.key==="preparing"?m.preparing_at:null);return `<tr data-record="${e(m.member_id)}"><td><strong>${e(m.name||"—")}</strong>${m.team?`<div class="metric-note">${e(m.team)}</div>`:""}</td><td><span class="status-tag ${st.cls}">${e(st.label)}</span>${m.is_late?' <span class="status-tag pending">Late</span>':""}${m.meeting_day&&st.key!=="meeting_done"?' <span class="status-tag info">Meeting day</span>':m.meeting_today&&st.key!=="meeting_done"&&!st.off?' <span class="status-tag info">Meeting day today</span>':""}${t?`<div class="metric-note"><bdi dir="ltr">${e(t)}</bdi></div>`:""}</td><td>${st.off?"—":Number(m.doctors)}</td><td>${m.week_target!=null?`<bdi dir="ltr">${Number(m.week_done)} / ${Number(m.week_target)}</bdi>`:"—"}</td><td>${st.off?"—":Number(m.pharmacies)}</td><td>${st.remind?(m.reminded?'<span class="metric-note">Reminded</span> ':"")+`<button class="action-btn secondary" type="button" data-remind-member="${e(m.member_id)}">Remind</button>`:"—"}</td></tr>`;}).join("")}</tbody></table>`;
-      const groups=new Map();states.forEach(x=>{const tid=ttTeamOf(x.m);if(!groups.has(tid))groups.set(tid,[]);groups.get(tid).push(x);});
-      if(!list.length){byId("teamTodayList").innerHTML="";}
-      else if(groups.size<=1){byId("teamTodayList").innerHTML=ttTable(states);}
-      else{const open=tt.open;byId("teamTodayList").innerHTML=[...groups.entries()].sort((x,y)=>String(ttTeamInfo(x[0],x[1]).name).localeCompare(String(ttTeamInfo(y[0],y[1]).name),undefined,{numeric:true})).map(([tid,arr])=>{const info=ttTeamInfo(tid,arr),act=arr.filter(x=>!x.st.off&&!x.st.exempt),dn=act.filter(x=>x.st.key==="submitted").length,c={};arr.filter(x=>!x.st.off).forEach(x=>{c[x.st.key]=(c[x.st.key]||0)+1;});
-        return `<details class="tt-team" data-tt="${e(tid)}"${open.has(tid)?" open":""}><summary><span class="tt-name"><strong><bdi>${e(info.name)}</bdi></strong>${info.sup?` <span class="tt-sup"><bdi>${e(info.sup)}</bdi></span>`:""}</span><span class="tt-sum"><span>${dn} <span>of</span> ${act.length} <span>submitted</span></span>${["report_pending","not_started","in_field","submitted"].filter(k=>c[k]).map(k=>`<span class="status-tag ${TODAY_STATES[k].cls}"><bdi>${c[k]}</bdi> <span>${TODAY_STATES[k].label}</span></span>`).join("")}</span></summary>${ttTable(arr)}</details>`;}).join("");}
+      states.sort((a,b)=>(b.np-a.np)||a.st.rank-b.st.rank||String(a.m.name).localeCompare(String(b.m.name)));
+      const action=({m,st,np})=>{const id=e(m.member_id);
+        if(admin)return np?(m.flagged?'<span class="metric-note">Supervisor noted</span>':`<button class="action-btn secondary" type="button" data-tt-flag="${id}">Note supervisor</button>`):"";
+        if(np)return (m.plan_reminded?'<span class="metric-note">Reminded</span> ':"")+`<button class="action-btn secondary" type="button" data-tt-plan="${id}">Remind to plan</button>`;
+        return st.remind?(m.reminded?'<span class="metric-note">Reminded</span> ':"")+`<button class="action-btn secondary" type="button" data-remind-member="${id}">Remind to report</button>`:"";};
+      const row=x=>{const {m,st,np}=x,t=hhmm(st.key==="report_pending"?m.finished_at:st.key==="in_field"?m.in_field_at:st.key==="preparing"?m.preparing_at:null),pl=ttPlaces(m);
+        const where=st.off||st.exempt?"—":pl.length?pl.map(n=>`<bdi>${e(n)}</bdi>`).join(ttSep()):np?'<span class="status-tag pending">No plan</span>':"—";
+        return `<tr class="row-link" tabindex="0" data-record="${e(m.member_id)}" data-tt-member="${e(m.member_id)}"><td><strong>${e(m.name||"—")}</strong>${np?' <span class="tt-bang" title="No plan today" aria-label="No plan today">!</span>':""}</td><td><span class="tt-cell"><span class="status-tag ${st.cls}">${e(st.label)}</span>${m.is_late?' <span class="status-tag pending">Late</span>':""}${m.meeting_day&&st.key!=="meeting_done"?' <span class="status-tag info">Meeting day</span>':m.meeting_today&&st.key!=="meeting_done"&&!st.off?' <span class="status-tag info">Meeting day today</span>':""}${t?` <span class="metric-note"><bdi dir="ltr">${e(t)}</bdi></span>`:""}</span></td><td class="tt-where"><span class="tt-cell">${where}</span></td><td>${action(x)}</td></tr>`;};
+      const table=arr=>`<table class="admin-table tt-table"><thead><tr><th>Member</th><th>Today</th><th>Where</th><th>Action</th></tr></thead><tbody>${arr.map(row).join("")}</tbody></table>`;
+      const groups=new Map();states.forEach(x=>{const tid=x.m.team_id||ttTeamOf(x.m);if(!groups.has(tid))groups.set(tid,[]);groups.get(tid).push(x);});
+      if(!list.length){byId("teamTodayList").innerHTML="";return;}
+      const single=groups.size<=1;
+      byId("teamTodayList").innerHTML=[...groups.entries()].sort((x,y)=>String(ttTeamInfo(x[0],x[1]).name).localeCompare(String(ttTeamInfo(y[0],y[1]).name),undefined,{numeric:true})).map(([tid,arr])=>{
+        const info=ttTeamInfo(tid,arr),act=arr.filter(x=>!x.st.off).length,np=arr.filter(x=>x.np).length;
+        const areas=[];arr.forEach(x=>ttPlaces(x.m).forEach(n=>{if(!areas.includes(n))areas.push(n);}));
+        const isOpen=tt.open.has(tid)||(single&&!tt.closed.has(tid));
+        return `<details class="tt-team" data-tt="${e(tid)}"${isOpen?" open":""}><summary><span class="tt-name"><strong><bdi>${e(info.name)}</bdi></strong>${info.sup?` <span class="tt-sup"><bdi>${e(info.sup)}</bdi></span>`:""}</span><span class="tt-sum"><span><bdi>${act}</bdi> <span>active today</span></span>${np?`<span class="status-tag pending tt-np"><b aria-hidden="true">!</b> <bdi>${np}</bdi> <span>without a plan</span></span>`:""}</span></summary><div class="tt-body"><p class="tt-areas"><strong>Today's areas:</strong> ${areas.length?areas.map(n=>`<bdi>${e(n)}</bdi>`).join(ttSep()):'<span class="metric-note">No plans yet</span>'}</p>${table(arr)}</div></details>`;}).join("");
     }
-    const tt={open:new Set(),supByTeam:null};
+    async function ttNote(memberId,to,kind,body){
+      const {data,error}=await supabaseClient.rpc("overview_send_note",{p_member_id:memberId,p_to:to,p_kind:kind,p_body:body||null});if(error)throw error;
+      if(data&&data.sent)toast(to==="supervisor"?"The supervisor was told.":"Note sent.","success");
+      else toast(({recent:"Already sent today.",has_plan:"This member now has a plan.",not_working:"This member is not working today.",no_supervisor:"This member has no supervisor."})[data&&data.reason]||"Nothing was sent.","info");
+      return data;
+    }
+    async function openTtMember(id){
+      const x=tt.members&&tt.members.get(id);if(!x)return;const {m,st}=x,e=escapeHtml,admin=currentProfile?.role==="platform_admin";
+      const times=[["Preparing",m.preparing_at],["In the field",m.in_field_at],["Finished",m.finished_at]].filter(t=>t[1]).map(t=>`<span>${T(t[0])} <bdi dir="ltr">${e(hhmm(t[1]))}</bdi></span>`).join(" · ");
+      await openDialog(`<h2 style="margin:0 0 4px"><bdi>${e(m.name||"—")}</bdi></h2><p class="fine" style="margin:0 0 12px">${m.team?`<bdi>${e(m.team)}</bdi> · `:""}<span class="status-tag ${st.cls}">${e(T(st.label))}</span>${times?`<br>${times}`:""}</p>
+        <div class="stage8-grid tt-dgrid"><div class="stage8-stat"><small>Doctors today</small><strong>${st.off?"—":Number(m.doctors||0)}</strong></div><div class="stage8-stat"><small>This week</small><strong>${m.week_target!=null?`<bdi dir="ltr">${Number(m.week_done)} / ${Number(m.week_target)}</bdi>`:"—"}</strong></div><div class="stage8-stat"><small>Pharmacies today</small><strong>${st.off?"—":Number(m.pharmacies||0)}</strong></div></div>
+        <div id="ttDay" class="tt-day"><div class="skel" role="status"><span class="sr-only">Loading…</span><i></i><i></i></div></div>
+        <label for="ttNoteText" style="display:block;margin-top:14px;font-weight:600">Note</label><textarea id="ttNoteText" maxlength="500" rows="3" dir="auto" style="width:100%" placeholder="Write a note"></textarea>
+        <p class="fine" style="margin:4px 0 0">${admin?"A note to the member also goes to their supervisor.":"The member gets this note in their notifications."}</p>
+        <div class="admin-actions" style="margin-top:12px">${admin?'<button class="action-btn secondary" type="button" data-tt-send="supervisor">Note to supervisor</button>':""}<button class="action-btn" type="button" data-tt-send="member">Note to member</button><button class="action-btn secondary" type="button" data-tt-close>Close</button></div>`,(dlg,finish)=>{
+        dlg.querySelector("[data-tt-close]").addEventListener("click",()=>finish(null));
+        dlg.querySelectorAll("[data-tt-send]").forEach(b=>b.addEventListener("click",async()=>{const txt=dlg.querySelector("#ttNoteText").value.trim();if(!txt){toast("Write the note first.","error");return;}
+          setButtonBusy(b,true,"Sending…");try{const r=await ttNote(id,b.dataset.ttSend,"note",txt);if(r&&r.sent)finish(true);}catch(err){toast(err.message||"Could not send the note.","error");}finally{setButtonBusy(b,false);}}));
+        (async()=>{const host=dlg.querySelector("#ttDay");
+          try{const {data,error}=await supabaseClient.rpc("overview_member_day",{p_member_id:id});if(error)throw error;host.innerHTML=ttDayHtml(data||{},m,st);}
+          catch(err){host.innerHTML='<div class="admin-empty">The plan could not be loaded.</div>';console.warn(err);}})();
+      });
+    }
+    function ttDayHtml(d,m,st){
+      const e=escapeHtml,plan=d.plan||[],by=new Map();plan.forEach(p=>{const k=p.location==="Other"?T("Other"):p.location;if(!by.has(k))by.set(k,[]);by.get(k).push(p);});
+      const prev=d.prev_block?T("Not a working day"):d.prev_status==null?T("No report"):d.prev_status==="open"?T("Not submitted"):(d.prev_late_review==="pending"?T("Submitted after deadline · waiting for a decision"):d.prev_late_review==="rejected"?T("Submitted after deadline"):d.prev_late?T("Submitted late"):T("Submitted"));
+      const prevCls=d.prev_status==null||d.prev_status==="open"?(d.prev_block?"inactive":"pending"):"active";
+      const planHtml=plan.length?[...by.entries()].map(([loc,arr])=>`<div class="tt-ploc"><strong><bdi>${e(loc)}</bdi></strong> <span class="metric-note"><bdi>${arr.length}</bdi></span><ul>${arr.map(p=>`<li>${p.visited?'<span class="tt-done" aria-label="Visited">✓</span> ':""}<bdi>${e(p.doctor||"—")}</bdi>${p.specialty?` <span class="metric-note"><bdi>${e(p.specialty)}</bdi></span>`:""}</li>`).join("")}</ul></div>`).join(""):`<div class="admin-empty">${st.off||st.exempt||m.plan_block?T("No plan is needed today."):T("No plan for today.")}</div>`;
+      return `<h3 class="tt-h">Today's plan</h3>${planHtml}<h3 class="tt-h">Last working day's report</h3><p style="margin:0"><bdi dir="ltr">${e(d.prev_date||"")}</bdi> <span class="status-tag ${prevCls}">${e(prev)}</span>${d.prev_report_id?` <button type="button" class="link-btn" data-open-report="${e(d.prev_report_id)}">Open report</button>`:""}</p>`;
+    }
+    const tt={open:new Set(),closed:new Set(),supByTeam:null,members:null};
     function ttTeamOf(m){const a=(scopeData.mta||[]).find(r=>r.member_id===m.member_id);return a?a.team_id:("name:"+(m.team||""));}
     function ttTeamInfo(tid,arr){const t=(scopeData.teams||[]).find(x=>x.id===tid);return {name:t?t.name:((arr[0]&&arr[0].m.team)||T("No team")),sup:(tt.supByTeam&&tt.supByTeam[tid])||""};}
-    document.addEventListener("toggle",ev=>{const d=ev.target;if(d&&d.classList&&d.classList.contains("tt-team")){d.open?tt.open.add(d.dataset.tt):tt.open.delete(d.dataset.tt);}},true);
+    document.addEventListener("toggle",ev=>{const d=ev.target;if(d&&d.classList&&d.classList.contains("tt-team")){if(d.open){tt.open.add(d.dataset.tt);tt.closed.delete(d.dataset.tt);}else{tt.open.delete(d.dataset.tt);tt.closed.add(d.dataset.tt);}}},true);
     async function loadTeamToday(){
       const sec=byId("teamTodaySection");if(!sec)return;
       if(!currentProfile||currentProfile.role==="member"||!supabaseClient){sec.classList.add("hidden");return;}
@@ -94,16 +139,17 @@
       try{
         if(admin){
           if(!pick.options.length){const sd=await loadScopeLists();pick.innerHTML='<option value="">All teams</option>'+sd.teams.map(t=>`<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)}</option>`).join("");}
-          pick.classList.remove("hidden");
-        }else pick.classList.add("hidden");
+        }
+        pick.classList.add("hidden");
         await loadScopeLists();
         const supJob=(async()=>{if(!tt.supByTeam){tt.supByTeam={};try{const r=await supabaseClient.from("supervisor_team_assignments").select("team_id,supervisor_id").eq("is_active",true);(r.data||[]).forEach(x=>{const n=((scopeData.supervisors||[]).find(p=>p.id===x.supervisor_id)||{}).full_name;if(n)tt.supByTeam[x.team_id]=tt.supByTeam[x.team_id]?tt.supByTeam[x.team_id]+", "+n:n;});}catch(_){}
           if(currentProfile.role==="supervisor")(scopeData.teams||[]).forEach(t=>{if(!tt.supByTeam[t.id])tt.supByTeam[t.id]=byId("userName").textContent||"";});}})();
-        const [{data,error}]=await Promise.all([supabaseClient.rpc("team_today_status",{p_team_id:admin&&pick.value?pick.value:null}),supJob]);if(error)throw error;renderTeamToday(data);
+        const [{data,error}]=await Promise.all([supabaseClient.rpc("team_today_status",{p_team_id:null}),supJob]);if(error)throw error;renderTeamToday(data);
       }
       catch(err){byId("teamTodaySummary").textContent="Could not load today's team.";byId("teamTodayList").innerHTML="";byId("teamTodayChips").innerHTML="";console.warn("team_today_status failed:",err);}
     }
     byId("teamTodayTeam")?.addEventListener("change",()=>loadTeamToday());
+    byId("teamTodayList")?.addEventListener("keydown",e=>{const r=e.target.closest&&e.target.closest("[data-tt-member]");if(r&&e.target===r&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openTtMember(r.dataset.ttMember);}});
     // ---- Member: My day status ----
     const MYDAY_STEPS=["preparing","in_field","finished"];
     function renderMyDay(s){
@@ -182,6 +228,9 @@
     });
     byId("teamTodayRefresh")?.addEventListener("click",()=>loadTeamToday());
     byId("teamTodayList")?.addEventListener("click",async e=>{
+      const f=e.target.closest("[data-tt-flag],[data-tt-plan]");
+      if(f){e.stopPropagation();f.disabled=true;try{const sup=!!f.dataset.ttFlag;await ttNote(sup?f.dataset.ttFlag:f.dataset.ttPlan,sup?"supervisor":"member","no_plan");await loadTeamToday();}catch(err){toast(err.message||"Could not send.","error");f.disabled=false;}return;}
+      const rowEl=!e.target.closest("button,a,summary")&&e.target.closest("[data-tt-member]");if(rowEl){openTtMember(rowEl.dataset.ttMember);return;}
       const b=e.target.closest("[data-remind-member]");if(!b)return;
       b.disabled=true;
       try{const {data,error}=await supabaseClient.rpc("remind_member_report",{p_member_id:b.dataset.remindMember});if(error)throw error;
@@ -218,6 +267,7 @@
     byId("attnStrip").addEventListener("click",ev=>{const b=ev.target.closest("[data-attn]");if(!b)return;const it=byId("attnStrip")._items[Number(b.dataset.attn)];if(it&&it.go)goPage(it.go[0],it.go[1]);});
     async function loadDashboardData(){
       if(!supabaseClient||!currentProfile)return;
+      {const pg=byId("overviewPage"),pq=byId("pqCard");if(pg&&pq){if(currentProfile.role==="member")pg.prepend(pq);else pg.appendChild(pq);}const h=byId("teamTodaySection")?.querySelector("h2");if(h)h.textContent=currentProfile.role==="platform_admin"?"Teams today":"Today's team";}
       loadAttention();
       loadDashboardMeeting();
       {const m=currentProfile.role==="member";["dashMembers","dashPending","dashLowStock"].forEach(id=>byId(id).closest(".stage8-stat").classList.toggle("hidden",m&&id!=="dashLowStock"));byId("dashUnread").closest(".stage8-stat").classList.add("hidden");}

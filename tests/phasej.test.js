@@ -21,7 +21,7 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
   {member_id:'c',name:'Carla',team:'Team 1',state:'not_started',doctors:0,pharmacies:0,reminded:false},
   {member_id:'d',name:'Dana',team:'Team 1',state:'day_off',doctors:0,pharmacies:0,reminded:false},
   {member_id:'e',name:'Eli',team:'Team 1',state:'report_pending',finished_at:'2026-12-05T10:00:00Z',doctors:12,pharmacies:0,reminded:true},
-  {member_id:'f',name:'Fay',team:'Team 1',state:'preparing',preparing_at:'2026-12-05T06:00:00Z',doctors:0,pharmacies:0,reminded:false}]});
+  {member_id:'f',name:'Fay',team:'Team 1',state:'preparing',preparing_at:'2026-12-05T06:00:00Z',doctors:0,pharmacies:0,reminded:false}].map(m=>({...m,planned:1,places:[{name:'Mezzeh',n:1}]}))});
  const rowsT=[...byId('teamTodayList').querySelectorAll('tbody tr')].map(r=>r.dataset.record);
  ok('team today: report pending first, then not started, preparing, in the field, submitted, day off',rowsT.join('')==='ecfbad');
  ok('team today: summary counts submitted among active members',byId('teamTodaySummary').textContent==='1 of 5 submitted · 1 on leave');
@@ -57,7 +57,7 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('Arabic: my day and holiday strings',["Preparing","In the field","Finished","Report pending","National holiday","National holidays","Add national holiday","Report submitted. Your day is complete."].every(x=>trAr(x)&&trAr(x)!==x));
  currentProfile={id:'s1',role:'supervisor',status:'active'};
  renderTeamToday({target:12,members:[{member_id:'b',name:'Bassam',state:'in_field',doctors:3,pharmacies:0,week_done:27,week_target:60,meeting_today:true}]});
- ok('team today: shows weekly progress out of the target and the meeting-day hint',byId('teamTodayList').textContent.includes('27 / 60')&&byId('teamTodayList').textContent.includes('Meeting day today'));
+ ok('team today: the row keeps the meeting-day hint and leaves weekly numbers to the member details',!byId('teamTodayList').textContent.includes('27 / 60')&&byId('teamTodayList').textContent.includes('Meeting day today'));
  let remindArgs=null,rpcCalls=[];
  supabaseClient={rpc:async(n,a)=>{rpcCalls.push(n);if(n==='remind_member_report'){remindArgs=a;return {data:{sent:true},error:null};}if(n==='team_today_status')return {data:{target:12,members:[]},error:null};return {data:null,error:null};}};
  byId('teamTodayList').innerHTML='<button data-remind-member="b">Remind</button>';
@@ -1014,7 +1014,7 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  const g=byId('teamTodayList').querySelectorAll('details.tt-team');
  ok("today's team: one collapsed row per team with its supervisor",g.length===2&&!g[0].open&&g[0].textContent.includes('Team 1')&&g[0].textContent.includes('Hani Khader')&&g[0].querySelector('table'));
  scopeData.mta=[{member_id:'a',team_id:'t1'},{member_id:'b',team_id:'t1'}];renderTeamToday({members:[{member_id:'a',name:'Kamal',status:'not_started'},{member_id:'b',name:'Fatima',status:'not_started'}]});
- ok("today's team: a single team shows its members directly",!byId('teamTodayList').querySelector('details')&&byId('teamTodayList').querySelector('table'));
+ ok("today's team: a single team opens by itself",byId('teamTodayList').querySelectorAll('details.tt-team').length===1&&byId('teamTodayList').querySelector('details.tt-team').open&&byId('teamTodayList').querySelector('table'));
  scopeData.mta=sm;scopeData.teams=stt;tt.supByTeam=null;}
  // speed: team week remembered, saved copies shown at once, cleared on sign-out
  {const rr=supabaseClient.rpc;let n=0;supabaseClient.rpc=(f,a)=>{if(f==='team_cycle'){n++;return Promise.resolve({data:{start:'2026-12-13',end:'2026-12-19'},error:null});}return rr(f,a);};
@@ -1250,6 +1250,49 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  qb.querySelector('[data-request-kind="latereport"][data-approve="false"]').click();await wait(30);document.querySelector('dialog [data-ok]').click();await wait(60);
  ok('late report: deciding from the list uses the late report decision',calls.some(c=>c[0]==='supervisor_decide_late_report'&&c[1].p_report_id==='r7'&&c[1].p_approve===false));
  supabaseClient=kC;currentProfile=kP;document.querySelectorAll('dialog').forEach(x=>x.remove());}
+ // overview: teams collapsed, plan places, no-plan mark, notes
+ {const cp=currentProfile,sc=supabaseClient,sm=scopeData.mta,stt=scopeData.teams;tt.supByTeam={t1:'Hani'};tt.open.clear();tt.closed.clear();scopeData.teams=[{id:'t1',name:'Team 1'},{id:'t2',name:'Team 2'}];scopeData.mta=[];
+ currentProfile={id:'adm',role:'platform_admin',status:'active'};
+ const mem=[{member_id:'a',name:'Amal',team_id:'t1',state:'in_field',planned:3,places:[{name:'Mezzeh',n:2},{name:'Malki',n:1}],doctors:2,pharmacies:1,week_done:20,week_target:60},
+  {member_id:'b',name:'Bassam',team_id:'t1',state:'not_started',planned:0,places:[],doctors:0,pharmacies:0},
+  {member_id:'c',name:'Carla',team_id:'t1',state:'day_off',planned:0,places:[]},
+  {member_id:'d',name:'Dana',team_id:'t2',state:'not_started',planned:0,places:[],meeting_today:true},
+  {member_id:'e',name:'Eli',team_id:'t2',state:'not_started',planned:0,places:[],flagged:true}];
+ renderTeamToday({members:mem});
+ const gs=byId('teamTodayList').querySelectorAll('details.tt-team');
+ ok('overview: admin sees every team collapsed with members active today',gs.length===2&&!gs[0].open&&!gs[1].open&&/2 active today/.test(gs[0].querySelector('summary').textContent)&&/2 active today/.test(gs[1].querySelector('summary').textContent));
+ ok('overview: the team line counts members without a plan, ignoring days off and meeting days',/1 without a plan/.test(gs[0].querySelector('summary').textContent)&&/1 without a plan/.test(gs[1].querySelector('summary').textContent));
+ ok("overview: today's areas come from the plans",gs[0].querySelector('.tt-areas').textContent.includes('Mezzeh')&&gs[0].querySelector('.tt-areas').textContent.includes('Malki')&&gs[0].querySelector('tr[data-record="a"] .tt-where').textContent.includes('Mezzeh'));
+ ok('overview: a member with no plan gets the ! mark and No plan',!!gs[0].querySelector('tr[data-record="b"] .tt-bang')&&gs[0].querySelector('tr[data-record="b"]').textContent.includes('No plan')&&!gs[0].querySelector('tr[data-record="c"] .tt-bang')&&!gs[1].querySelector('tr[data-record="d"] .tt-bang'));
+ ok('overview: admin can only note the supervisor, never remind members',!!gs[0].querySelector('[data-tt-flag="b"]')&&!byId('teamTodayList').querySelector('[data-remind-member],[data-tt-plan]')&&!gs[0].querySelector('tr[data-record="a"] button')&&!gs[1].querySelector('[data-tt-flag="e"]')&&gs[1].textContent.includes('Supervisor noted'));
+ ok('overview: the row does not show weekly or pharmacy numbers',!byId('teamTodayList').textContent.includes('20 / 60'));
+ const calls=[];supabaseClient={rpc:async(n,a)=>{calls.push([n,a]);if(n==='overview_send_note')return {data:{sent:true,count:1},error:null};if(n==='team_today_status')return {data:{members:mem},error:null};if(n==='overview_member_day')return {data:{date:'2026-12-19',prev_date:'2026-12-17',prev_status:'submitted',prev_report_id:'r1',plan:[{doctor:'Dr Omar',specialty:'Skin',location:'Mezzeh',visited:true},{doctor:'Dr Lina',location:'Malki',visited:false}]},error:null};return {data:null,error:null};},from:()=>({select:()=>({eq:async()=>({data:[],error:null})})})};
+ gs[0].querySelector('[data-tt-flag="b"]').click();await wait(30);
+ const fc=calls.find(c=>c[0]==='overview_send_note');
+ ok('overview: Note supervisor sends the no-plan note to the supervisor',fc&&fc[1].p_member_id==='b'&&fc[1].p_to==='supervisor'&&fc[1].p_kind==='no_plan');
+ renderTeamToday({members:mem});
+ byId('teamTodayList').querySelector('tr[data-record="a"] td').click();await wait(40);
+ let dlg=document.querySelector('dialog');
+ ok('overview: tapping a member opens the details with numbers and the plan by area',!!dlg&&dlg.textContent.includes('20 / 60')&&dlg.textContent.includes('Dr Omar')&&dlg.textContent.includes('Malki')&&!!dlg.querySelector('.tt-done')&&dlg.textContent.includes('2026-12-17'));
+ ok('overview: admin details offer a note to the supervisor and to the member',!!dlg.querySelector('[data-tt-send="supervisor"]')&&!!dlg.querySelector('[data-tt-send="member"]')&&dlg.textContent.includes('also goes to their supervisor'));
+ calls.length=0;dlg.querySelector('[data-tt-send="member"]').click();await wait(20);
+ ok('overview: an empty note is not sent',!calls.some(c=>c[0]==='overview_send_note')&&!!document.querySelector('dialog'));
+ dlg.querySelector('#ttNoteText').value='Please call me';dlg.querySelector('[data-tt-send="member"]').click();await wait(30);
+ const nc=calls.find(c=>c[0]==='overview_send_note');
+ ok('overview: Note to member sends the text and closes',nc&&nc[1].p_to==='member'&&nc[1].p_kind==='note'&&nc[1].p_body==='Please call me'&&!document.querySelector('dialog'));
+ currentProfile={id:'s1',role:'supervisor',status:'active'};tt.open.clear();tt.closed.clear();
+ renderTeamToday({members:mem.filter(m=>m.team_id==='t1')});
+ const g1=byId('teamTodayList').querySelector('details.tt-team');
+ ok('overview: a supervisor with one team sees it open and can remind a member to plan',g1.open&&!!g1.querySelector('[data-tt-plan="b"]')&&!g1.querySelector('[data-tt-flag]'));
+ calls.length=0;g1.querySelector('[data-tt-plan="b"]').click();await wait(30);
+ const pc=calls.find(c=>c[0]==='overview_send_note');
+ ok('overview: Remind to plan goes to the member',pc&&pc[1].p_to==='member'&&pc[1].p_kind==='no_plan');
+ renderTeamToday({members:mem.filter(m=>m.team_id==='t1')});byId('teamTodayList').querySelector('tr[data-record="a"] td').click();await wait(40);dlg=document.querySelector('dialog');
+ ok('overview: supervisor details have no note-to-supervisor button',!!dlg&&!dlg.querySelector('[data-tt-send="supervisor"]')&&!!dlg.querySelector('[data-tt-send="member"]'));
+ dlg.querySelector('[data-tt-close]').click();
+ ok('overview: notes and plan reminders open the right page',openNotificationItem.toString().includes("plan_reminder")&&openNotificationItem.toString().includes("plan_missing|staff_note"));
+ ok('Arabic: overview team strings',["Teams today","Note supervisor","Remind to plan","without a plan","active today","Today's areas:","Note to member","Note to supervisor","Numbers for the period"].every(x=>trAr(x)&&trAr(x)!==x));
+ currentProfile=cp;supabaseClient=sc;scopeData.mta=sm;scopeData.teams=stt;tt.supByTeam=null;tt.open.clear();tt.closed.clear();}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;

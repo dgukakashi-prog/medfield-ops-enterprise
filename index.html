@@ -93,8 +93,11 @@
           <div class="section hidden" id="dashMeetingSection"><div class="sectionhead"><h2>Next team meeting</h2></div><div id="dashMeeting"></div></div>
           <div class="section hidden" id="dashPersonSection"><div class="sectionhead"><h2>My team</h2></div><div id="dashPerson" class="stage8-grid"></div></div>
           <div class="section hidden" id="teamTodaySection"><div class="sectionhead"><h2>Today's team</h2><div class="admin-actions" style="margin:0"><select id="teamTodayTeam" class="hidden" aria-label="Team"></select><button class="action-btn secondary" id="teamTodayRefresh" type="button">Refresh</button></div></div><p class="hint" id="teamTodaySummary">Loading…</p><div class="chiprow" id="teamTodayChips"></div><div id="teamTodayList" class="admin-table-wrap"></div></div>
-          <div class="section"><div class="sectionhead"><h2>Live operations</h2><button class="action-btn secondary" id="refreshDashboardButton" type="button">Refresh dashboard</button></div>
-            <div class="doctor-form" style="margin-bottom:12px"><div id="dashPeriod"></div></div>
+          <div class="section stage8-layout one">
+            <section class="stage8-panel"><div class="sectionhead dash-rhead"><h2>Daily reports</h2><button class="action-btn secondary" id="refreshDashboardButton" type="button">Refresh dashboard</button></div><div class="doctor-form" style="margin-bottom:12px"><div id="dashPeriod"></div></div><p class="hint">Today and the previous working days, or the period you chose. Open a report to see its visits.</p><div id="dashboardRecentReports" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading dashboard…</span><i></i><i></i><i></i></div></div></section>
+            <section class="stage8-panel hidden" aria-hidden="true"><h2>Recent notifications</h2><p class="hint">Your latest operational updates.</p><div id="dashboardRecentNotifications"><div class="skel" role="status"><span class="sr-only">Loading notifications…</span><i></i><i></i><i></i></div></div></section>
+          </div>
+          <details class="section dash-nums" id="dashNums"><summary><h2>Numbers for the period</h2></summary>
             <div class="stage8-grid">
               <div class="stage8-stat"><small>Doctor visits</small><strong id="dashDoctorVisits">—</strong><span>Includes approved double-visit credits</span></div>
               <div class="stage8-stat"><small>Pharmacy visits</small><strong id="dashPharmacyVisits">—</strong><span>Additional field activity</span></div>
@@ -104,11 +107,7 @@
               <div class="stage8-stat"><small>Pending approvals</small><strong id="dashPending">—</strong><span>Day-off and attendance requests</span></div>
               <div class="stage8-stat"><small>Low-stock products</small><strong id="dashLowStock">—</strong><span id="dashLowStockNote">Central office stock · Admin/supervisor</span></div>
             </div>
-          </div>
-          <div class="section stage8-layout">
-            <section class="stage8-panel"><h2>Daily reports</h2><p class="hint">Today and the previous working days, or the period you chose. Open a report to see its visits.</p><div id="dashboardRecentReports" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading dashboard…</span><i></i><i></i><i></i></div></div></section>
-            <section class="stage8-panel"><h2>Recent notifications</h2><p class="hint">Your latest operational updates.</p><div id="dashboardRecentNotifications"><div class="skel" role="status"><span class="sr-only">Loading notifications…</span><i></i><i></i><i></i></div></div></section>
-          </div>
+          </details>
         </div>
         <div id="teamsManagementPage" class="hidden">
           <div class="admin-wrap">
