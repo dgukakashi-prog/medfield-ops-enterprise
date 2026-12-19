@@ -282,11 +282,11 @@
             </section>
             <datalist id="specialtyList"></datalist>
             <section class="doctor-card" id="doctorBrowseCard" data-sub="browse">
-              <div class="doctor-toolbar"><div><h2>Doctors</h2><p class="hint" style="margin:4px 0 0">Search by name or specialty. Pick a location to narrow the list.</p></div></div>
+              <div class="doctor-toolbar"><div><h2>Doctors</h2><p class="hint" style="margin:4px 0 0">Search by name or specialty. Pick one or more locations to narrow the list.</p></div></div>
               <div class="doctor-form">
                 <div id="browseTeamField" class="hidden"><label for="browseTeam">Team</label><select id="browseTeam"></select></div>
                 <div id="browseMemberField" class="hidden"><label for="browseMember">Member</label><select id="browseMember"></select></div>
-                <div><label for="browseLocation">Location</label><select id="browseLocation"></select></div>
+                <div><label for="browseLocation">Locations</label><select id="browseLocation"></select><div id="browseLocChips" class="fb-chips loc-chips"></div></div>
                 <div><label for="browseClass">Class</label><select id="browseClass"><option value="">All classes</option><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="X">X</option></select></div>
                 <div><label for="browseSpec">Specialty</label><select id="browseSpec"><option value="">All specialties</option></select></div>
                 <div><label for="browseSearch">Search</label><input id="browseSearch" type="search" placeholder="Search doctor or specialty" maxlength="100"></div>

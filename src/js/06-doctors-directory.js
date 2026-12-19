@@ -80,7 +80,7 @@
     byId("bdMonth").addEventListener("change",()=>{bd.month=Number(byId("bdMonth").value)||1;loadBirthdays();});
     byId("doctorBirthdaysCard").addEventListener("click",e=>{const b=e.target.closest("[data-bd-step]");if(!b)return;bd.month=((bd.month-1+Number(b.dataset.bdStep)+12)%12)+1;loadBirthdays();});
     // ---- Doctors directory: server-side search and paging, scoped by role ----
-    const browse={page:0,size:25,seq:0,timer:0,locations:[],total:0};
+    const browse={page:0,size:25,seq:0,timer:0,locations:[],total:0,locSel:[]};
     function browseScope(){const role=currentProfile.role;return {p_member_id:role==="member"?null:(byId("browseMember").value||null),p_team_id:role==="platform_admin"?(byId("browseTeam").value||null):null};}
     function fillBrowseMembers(){
       const role=currentProfile.role;if(role==="member")return;
@@ -100,9 +100,9 @@
       const seq=++browse.seq;
       try{
         const {data,error}=await supabaseClient.rpc("doctor_scope_locations",browseScope());if(error)throw error;if(seq!==browse.seq)return;
-        browse.locations=data||[];const old=byId("browseLocation").value;
-        byId("browseLocation").innerHTML='<option value="">All locations</option>'+browse.locations.map(l=>`<option value="${escapeHtml(l.id)}">${escapeHtml(l.name)} (${Number(l.doctors)})</option>`).join("");
-        if(!resetLocation&&browse.locations.some(l=>l.id===old))byId("browseLocation").value=old;
+        browse.locations=data||[];
+        browse.locSel=resetLocation?[]:browse.locSel.filter(id=>browse.locations.some(l=>l.id===id));
+        renderBrowseLocs();
       }catch(err){byId("browseTable").innerHTML='<div class="admin-empty">Doctors could not be loaded.</div>';console.warn(err);return;}
       browse.page=0;await runBrowse();
     }
@@ -122,7 +122,7 @@
     async function runBrowse(){
       const seq=++browse.seq,box=byId("browseTable");
       try{
-        const {data,error}=await supabaseClient.rpc("doctor_directory",{p_location_id:byId("browseLocation").value||null,p_search:byId("browseSearch").value.trim()||null,...browseScope(),p_limit:browse.size,p_offset:browse.page*browse.size,p_class:byId("browseClass").value||null,p_specialty:byId("browseSpec").value||null});
+        const {data,error}=await supabaseClient.rpc("doctor_directory",{p_location_id:null,p_location_ids:browse.locSel.length?browse.locSel:null,p_search:byId("browseSearch").value.trim()||null,...browseScope(),p_limit:browse.size,p_offset:browse.page*browse.size,p_class:byId("browseClass").value||null,p_specialty:byId("browseSpec").value||null});
         if(error)throw error;if(seq!==browse.seq)return;
         renderBrowseFacets(data);
         const rows=Array.isArray(data?.rows)?data.rows:[];browse.total=Number(data?.total||0);
@@ -131,13 +131,22 @@
         box.innerHTML=rows.length?`<table class="admin-table"><thead><tr><th>Doctor</th><th>Classification</th><th>Locations</th>${showLast?"<th>Last visited</th>":""}${canReq?"<th>Change</th>":""}${canPersonal()?"<th>Personal</th>":""}</tr></thead><tbody>${rows.map(d=>`<tr><td><strong>${escapeHtml(d.full_name)}</strong><div style="color:var(--muted)">${escapeHtml(d.specialty||"No specialty")}</div></td><td>${escapeHtml(d.classification||"—")}</td><td>${escapeHtml((d.locations||[]).map(l=>l.name).join(", ")||"—")}</td>${showLast?`<td><bdi dir="ltr">${escapeHtml(d.last_visit||"—")}</bdi></td>`:""}${canReq?`<td>${pendingReq.has(d.id)?'<span class="status-tag pending">Change requested</span> ':""}<button type="button" class="action-btn secondary" data-doctor-request-edit="${escapeHtml(d.id)}">Edit</button></td>`:""}${canPersonal()?`<td><button type="button" class="action-btn secondary" data-dp-open="${escapeHtml(d.id)}" data-dp-name="${escapeHtml(d.full_name)}">Personal info</button></td>`:""}</tr>`).join("")}</tbody></table>`:`<div class="admin-empty">${browse.locations.length?"No doctors match your search.":"No locations are assigned yet."}</div>`;
         const from=rows.length?browse.page*browse.size+1:0,to=browse.page*browse.size+rows.length;
         byId("browseRange").textContent=browse.total?`Showing ${from}–${to} of ${browse.total}`:"";
+        const ls=byId("browseLocSum");if(ls)ls.textContent=browse.locSel.length>1?T(`${browse.total} doctors in these locations`):"";
         byId("browsePrev").disabled=browse.page===0;byId("browseNext").disabled=to>=browse.total;
         byId("browsePager").classList.toggle("hidden",!browse.total);
       }catch(err){box.innerHTML='<div class="admin-empty">Doctors could not be loaded.</div>';console.warn(err);}
     }
     byId("browseTeam").addEventListener("change",()=>{fillBrowseMembers();refreshBrowse(true);});
     byId("browseMember").addEventListener("change",()=>refreshBrowse(true));
-    byId("browseLocation").addEventListener("change",()=>{browse.page=0;runBrowse();});
+    // Locations: pick one, then add more; each picked location shows as a chip with its doctors, and can be removed.
+    function renderBrowseLocs(){
+      const e=escapeHtml,sel=byId("browseLocation"),picked=browse.locSel.map(id=>browse.locations.find(l=>l.id===id)).filter(Boolean);
+      sel.innerHTML=`<option value="">${e(T(picked.length?"Add another location":"All locations"))}</option>`+browse.locations.filter(l=>!browse.locSel.includes(l.id)).map(l=>`<option value="${e(l.id)}">${e(l.name)} (${Number(l.doctors)})</option>`).join("");
+      sel.value="";
+      byId("browseLocChips").innerHTML=picked.length?picked.map(l=>`<button type="button" class="fb-chip" data-loc-rm="${e(l.id)}" aria-label="${e(T("Remove"))} ${e(l.name)}"><bdi>${e(l.name)}</bdi> <b>${Number(l.doctors)}</b> <span aria-hidden="true">×</span></button>`).join("")+(picked.length>1?`<button type="button" class="fb-chip fb-clear" data-loc-rm="*">${e(T("Clear locations"))}</button><span class="fine" id="browseLocSum"></span>`:""):"";
+    }
+    byId("browseLocation").addEventListener("change",e=>{const v=e.target.value;if(!v)return;if(!browse.locSel.includes(v))browse.locSel.push(v);renderBrowseLocs();browse.page=0;runBrowse();});
+    byId("browseLocChips").addEventListener("click",e=>{const b=e.target.closest("[data-loc-rm]");if(!b)return;const id=b.dataset.locRm;browse.locSel=id==="*"?[]:browse.locSel.filter(x=>x!==id);renderBrowseLocs();browse.page=0;runBrowse();});
     ["browseClass","browseSpec"].forEach(id=>byId(id).addEventListener("change",()=>{browse.page=0;runBrowse();}));
     byId("browseFacets").addEventListener("click",e=>{const b=e.target.closest("[data-facet-cls],[data-facet-spec]");if(!b)return;
       const [sel,val]=b.dataset.facetCls!==undefined?["browseClass",b.dataset.facetCls]:["browseSpec",b.dataset.facetSpec];
@@ -240,7 +249,7 @@
       const locIds=new Set(doctorData.doctorLocations.filter(x=>x.doctor_id===d.id).map(x=>x.location_id));
       const mine=new Set((doctorData.supLocs||[]).filter(x=>x.supervisor_id===currentProfile.id).map(x=>x.location_id));
       const cls=doctorData.classifications.filter(c=>c.is_active||c.id===d.classification_id).map(c=>`<option value="${escapeHtml(c.id)}"${c.id===d.classification_id?" selected":""}>${escapeHtml(c.name)}</option>`).join("");
-      const locs=doctorData.locations.filter(l=>locIds.has(l.id)||(l.is_active&&(!asRequest||mine.has(l.id)))).map(l=>`<option value="${escapeHtml(l.id)}"${locIds.has(l.id)?" selected":""}>${escapeHtml(l.name)}</option>`).join("");
+      const locs=doctorData.locations.filter(l=>locIds.has(l.id)||(l.is_active&&(!asRequest||mine.has(l.id)))).map(l=>`<option value="${escapeHtml(l.id)}"${locIds.has(l.id)?" selected":""}>${locLabel(l)}</option>`).join("");
       return openDialog(`<form class="doctor-form" data-form><h2 class="wide" style="margin:0;font-size:17px">${asRequest?"Request a change":"Edit doctor"}</h2>${asRequest?'<p class="wide hint" style="margin:0">The administrator must approve this before it takes effect.</p>':""}
         <div class="wide"><label for="edDocName">Full name *</label><input id="edDocName" required maxlength="180" value="${escapeHtml(d.full_name)}"></div>
         <div><label for="edDocSpec">Specialty</label><input id="edDocSpec" maxlength="160" list="specialtyList" autocomplete="off" value="${escapeHtml(d.specialty||"")}"></div>

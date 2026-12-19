@@ -118,7 +118,7 @@ const dclick=async sel=>{dlg().querySelector(sel).click();await wait(40);};
  byId('giftMineFilter').value='all';byId('giftAllFilter').value='all';
  await loadGiftsData();await wait(30);
  ok('gift: member sees request and my-requests only',!byId('giftRequestCard').classList.contains('hidden')&&!byId('giftMineCard').classList.contains('hidden')&&byId('giftReviewCard').classList.contains('hidden')&&byId('giftAllCard').classList.contains('hidden'));
- ok('gift: location list comes from the member\\'s own locations',[...byId('giftLocation').options].map(o=>o.textContent).join('|')==='Select a location|Clinic A|Clinic B');
+ ok('gift: location list comes from the member\\'s own locations',[...byId('giftLocation').options].map(o=>o.textContent.split(' (')[0]).join('|')==='Select a location|Clinic A|Clinic B'&&/Clinic A \\(\\d+\\)/.test(byId('giftLocation').options[1].textContent));
  ok('gift: doctor list waits for a location',byId('giftDoctor').options.length===1&&byId('giftDoctor').options[0].textContent==='Select a location first');
  byId('giftLocation').value='l1';fire(byId('giftLocation'));
  ok('gift: doctors are those at that location, names escaped',[...byId('giftDoctor').options].map(o=>o.textContent).join('|')==='Select a doctor|Dr One · Cardio|Dr <Two>'&&!byId('giftDoctor').querySelector('Two'));

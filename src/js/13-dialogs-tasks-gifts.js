@@ -158,7 +158,7 @@
     }
     function fillGiftLocations(){
       const el=byId("giftLocation"),old=el.value;
-      el.innerHTML='<option value="">Select a location</option>'+giftData.locations.map(l=>`<option value="${escapeHtml(l.id)}">${escapeHtml(l.name)}</option>`).join("");
+      el.innerHTML='<option value="">Select a location</option>'+giftData.locations.map(l=>`<option value="${escapeHtml(l.id)}">${escapeHtml(l.name)} (${(giftData.byLoc&&giftData.byLoc.get(l.id)||[]).length})</option>`).join("");
       if(giftData.locations.some(l=>l.id===old))el.value=old;
       fillGiftDoctors();
     }

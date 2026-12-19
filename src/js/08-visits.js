@@ -56,7 +56,7 @@
     }
     function fillVisitPickers(){
       const member=currentProfile?.role==="member";
-      byId("visitLocation").innerHTML='<option value="">'+(visitData.locations.length||!member?"Select location":"No locations assigned to you yet")+'</option>'+visitData.locations.map(l=>`<option value="${escapeHtml(l.id)}">${escapeHtml(l.name)}</option>`).join("");
+      byId("visitLocation").innerHTML='<option value="">'+(visitData.locations.length||!member?"Select location":"No locations assigned to you yet")+'</option>'+visitData.locations.map(l=>`<option value="${escapeHtml(l.id)}">${locLabel(l)}</option>`).join("");
       if(member){const last=lsGet(`medfield_last_loc_${currentProfile.id}`);if(last&&visitData.locations.some(l=>l.id===last))byId("visitLocation").value=last;}
       fillVisitDoctors();
     }
@@ -109,7 +109,7 @@
         if(isMember){
           const [scope,dls]=await Promise.all([supabaseClient.rpc("doctor_scope_locations",{}),fetchAllStage8Rows(()=>supabaseClient.from("doctor_locations").select("doctor_id,location_id").order("doctor_id").order("location_id"))]);
           if(scope.error)throw scope.error;
-          visitData.locations=(scope.data||[]).map(l=>({id:l.id,name:l.name,is_active:true}));
+          visitData.locations=(scope.data||[]).map(l=>({id:l.id,name:l.name,is_active:true,doctors:l.doctors}));
           const mineLoc=new Set(visitData.locations.map(l=>l.id)),by={};
           dls.forEach(x=>{if(mineLoc.has(x.location_id)){(by[x.doctor_id]=by[x.doctor_id]||[]).push(x.location_id);}});
           visitData.doctors=visitData.doctors.filter(d=>by[d.id]).map(d=>({...d,location_ids:by[d.id]}));
@@ -335,9 +335,10 @@
     async function loadPlanDoctors(){
       if(!planUI.docLists){planUI.docLists=true;
         const isAdmin=currentProfile.role==="platform_admin";
-        const [locs,cls]=await Promise.all([isAdmin?supabaseClient.from("locations").select("id,name").eq("is_active",true).order("name"):supabaseClient.from("supervisor_locations").select("location_id,locations(name)").eq("supervisor_id",currentProfile.id).is("removed_at",null),supabaseClient.from("doctor_classifications").select("id,name").eq("is_active",true).order("name")]);
-        const list=(locs.data||[]).map(x=>x.locations?{id:x.location_id,name:x.locations.name}:x).sort((a,b)=>String(a.name).localeCompare(String(b.name),"ar"));
-        byId("planDocLoc").innerHTML='<option value="">All locations</option>'+list.map(l=>`<option value="${escapeHtml(l.id)}">${escapeHtml(l.name)}</option>`).join("");
+        const [locs,cls,cnt]=await Promise.all([isAdmin?supabaseClient.from("locations").select("id,name").eq("is_active",true).order("name"):supabaseClient.from("supervisor_locations").select("location_id,locations(name)").eq("supervisor_id",currentProfile.id).is("removed_at",null),supabaseClient.from("doctor_classifications").select("id,name").eq("is_active",true).order("name"),supabaseClient.rpc("doctor_scope_locations",{})]);
+        const nBy=new Map(((cnt&&cnt.data)||[]).map(l=>[l.id,l.doctors]));
+        const list=(locs.data||[]).map(x=>x.locations?{id:x.location_id,name:x.locations.name}:x).map(l=>({...l,doctors:nBy.has(l.id)?nBy.get(l.id):undefined})).sort((a,b)=>String(a.name).localeCompare(String(b.name),"ar"));
+        byId("planDocLoc").innerHTML='<option value="">All locations</option>'+list.map(l=>`<option value="${escapeHtml(l.id)}">${locLabel(l)}</option>`).join("");
         byId("planDocClass").innerHTML='<option value="">All classes</option>'+(cls.data||[]).map(c=>`<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join("");
       }
       const r=await supabaseClient.rpc("plan_doctor_stats",{p_location_id:byId("planDocLoc").value||null,p_class_id:byId("planDocClass").value||null,p_search:byId("planDocSearch").value.trim(),p_sort:byId("planDocSort").value,p_offset:planUI.docPage*PG_SIZE,p_limit:PG_SIZE,p_specialty:byId("planDocSpec").value||null});if(r.error)throw r.error;

@@ -1290,7 +1290,7 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  renderTeamToday({members:mem.filter(m=>m.team_id==='t1')});byId('teamTodayList').querySelector('tr[data-record="a"] td').click();await wait(40);dlg=document.querySelector('dialog');
  ok('overview: supervisor details have no note-to-supervisor button',!!dlg&&!dlg.querySelector('[data-tt-send="supervisor"]')&&!!dlg.querySelector('[data-tt-send="member"]'));
  dlg.querySelector('[data-tt-close]').click();
- ok('overview: notes and plan reminders open the right page',openNotificationItem.toString().includes("plan_reminder")&&openNotificationItem.toString().includes("plan_missing|staff_note"));
+ ok('overview: notes and plan reminders open the right page',openNotificationItem.toString().includes("plan_(reminder|changed)")&&openNotificationItem.toString().includes("plan_missing|staff_note"));
  ok('Arabic: overview team strings',["Teams today","Note supervisor","Remind to plan","without a plan","active today","Today's areas:","Note to member","Note to supervisor","Numbers for the period"].every(x=>trAr(x)&&trAr(x)!==x));
  currentProfile=cp;supabaseClient=sc;scopeData.mta=sm;scopeData.teams=stt;tt.supByTeam=null;tt.open.clear();tt.closed.clear();}
  // meeting minutes: supervisor only, carried points, @ mentions, objective card
@@ -1341,6 +1341,38 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('objective: the administrator does not load it',byId('objCard').classList.contains('hidden')&&!calls.length);
  ok('Arabic: meeting minutes strings',["Meeting minutes","Team objective","Open from earlier meetings","Action points","Add point","Save objective","Done since the last meeting","Open for 3 weeks"].every(x=>trAr(x)&&trAr(x)!==x));
  currentProfile=cp;supabaseClient=sc;}
+ // doctors: several locations at once, counts beside locations, doctor-change notifications open the approval queue
+ {const cp=currentProfile,sc=supabaseClient,dd=doctorData;const calls=[];
+ currentProfile={id:'s1',role:'supervisor',status:'active'};
+ supabaseClient={rpc:async(n,a)=>{calls.push([n,a]);if(n==='doctor_scope_locations')return {data:[{id:'L1',name:'Mezzeh',doctors:120},{id:'L2',name:'Malki',doctors:77},{id:'L3',name:'Jaramana',doctors:30}],error:null};
+   if(n==='doctor_directory')return {data:{total:(a.p_location_ids||[]).length===2?197:120,rows:[],classes:[],specialties:[]},error:null};return {data:null,error:null};}};
+ browse.locSel=[];await refreshBrowse(true);
+ ok('doctors: the location list shows how many doctors each has',byId('browseLocation').textContent.includes('Mezzeh (120)')&&byId('browseLocation').textContent.includes('All locations'));
+ byId('browseLocation').value='L1';byId('browseLocation').dispatchEvent(new Event('change',{bubbles:true}));await wait(30);
+ byId('browseLocation').value='L2';byId('browseLocation').dispatchEvent(new Event('change',{bubbles:true}));await wait(30);
+ const dc=calls.filter(c=>c[0]==='doctor_directory').pop();
+ ok('doctors: two locations can be picked together',dc&&dc[1].p_location_ids.join()==='L1,L2'&&byId('browseLocChips').querySelectorAll('[data-loc-rm]').length===3);
+ ok('doctors: picked locations leave the list and it offers to add another',!byId('browseLocation').innerHTML.includes('value="L1"')&&byId('browseLocation').textContent.includes('Add another location'));
+ ok('doctors: the total for the picked locations is shown',byId('browseLocSum')&&byId('browseLocSum').textContent.includes('197 doctors'));
+ byId('browseLocChips').querySelector('[data-loc-rm="L1"]').click();await wait(30);
+ const dc2=calls.filter(c=>c[0]==='doctor_directory').pop();
+ ok('doctors: a location chip can be removed',dc2[1].p_location_ids.join()==='L2'&&byId('browseLocation').innerHTML.includes('value="L1"'));
+ byId('browseLocChips').querySelector('[data-loc-rm="L2"]').click();await wait(30);
+ ok('doctors: with no location picked all locations are searched',calls.filter(c=>c[0]==='doctor_directory').pop()[1].p_location_ids===null);
+ doctorData={...dd,doctors:[{id:'d1',status:'active'},{id:'d2',status:'active'},{id:'d3',status:'inactive'}],doctorLocations:[{doctor_id:'d1',location_id:'L1'},{doctor_id:'d2',location_id:'L1'},{doctor_id:'d3',location_id:'L1'},{doctor_id:'d2',location_id:'L2'}]};
+ const box=document.createElement('div');locBoxes(box,[{id:'L1',name:'Mezzeh'},{id:'L2',name:'Malki'}],new Set());
+ ok('locations: checkboxes show the number of active doctors',box.textContent.includes('Mezzeh (2)')&&box.textContent.includes('Malki (1)'));
+ ok('locations: a count given by the server is used as it is',locLabel({id:'Lx',name:'Kafr Souseh',doctors:9})==='Kafr Souseh (9)');
+ doctorData=dd;
+ currentProfile={id:'adm',role:'platform_admin',status:'active'};subState.doctors='browse';
+ const nav=document.querySelector('[data-page="doctors"]'),oc=nav.click;nav.click=()=>{};
+ await openNotificationItem({event_type:'doctor_edit_request',related_record_id:'r1'});
+ ok('notifications: a doctor change request opens the approval queue for the administrator',subState.doctors==='pending');
+ await openNotificationItem({event_type:'doctor_approved',related_record_id:'d1'});
+ ok('notifications: a decided doctor opens the doctors list',subState.doctors==='browse');
+ nav.click=oc;
+ ok('Arabic: location filter strings',["Add another location","Clear locations","197 doctors in these locations"].every(x=>trAr(x)&&trAr(x)!==x));
+ currentProfile=cp;supabaseClient=sc;browse.locSel=[];}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;

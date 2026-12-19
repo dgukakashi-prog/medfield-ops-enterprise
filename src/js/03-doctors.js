@@ -2,6 +2,12 @@
     // DOCTORS MODULE
     // ------------------------------------------------------------------
     let doctorData = {doctors:[],locations:[],classifications:[],doctorLocations:[],assignments:[],members:[],supLocs:[],supervisors:[],mta:[],teams:[]};
+    // Number of active doctors in a location: from the location itself when the server gave it, otherwise counted from the doctors page data.
+    let locCountCache={key:"",map:new Map()};
+    function locDoctorCount(l){if(!l)return null;if(l.doctors!=null)return Number(l.doctors);const dl=doctorData.doctorLocations||[],ds=doctorData.doctors||[];if(!dl.length||!ds.length)return null;
+      const key=dl.length+"/"+ds.length;if(locCountCache.key!==key){const act=new Set(ds.filter(d=>d.status==="active").map(d=>d.id)),m=new Map(),seen=new Set();dl.forEach(x=>{const k=x.doctor_id+"|"+x.location_id;if(act.has(x.doctor_id)&&!seen.has(k)){seen.add(k);m.set(x.location_id,(m.get(x.location_id)||0)+1);}});locCountCache={key,map:m};}
+      return locCountCache.map.get(l.id)||0;}
+    function locLabel(l){const n=locDoctorCount(l);return escapeHtml(l.name)+(n==null?"":` (${n})`);}
     function showDoctorMessage(message,type="success"){toast(message,type);}
     function doctorLocationNames(doctorId){
       const ids=doctorData.doctorLocations.filter(x=>x.doctor_id===doctorId).map(x=>x.location_id);
@@ -80,7 +86,7 @@
       const locEl=byId("doctorLocations");const chosen=[...locEl.selectedOptions].map(o=>o.value);
       locEl.innerHTML=activeLocations.map(l=>`<option value="${escapeHtml(l.id)}">${escapeHtml(l.name)}${l.address?" — "+escapeHtml(l.address):""}</option>`).join("");
       [...locEl.options].forEach(o=>o.selected=chosen.includes(o.value));
-      const locLines=doctorData.locations.map(l=>`${escapeHtml(l.name)}${l.address?" — "+escapeHtml(l.address):""} <span class="status-tag ${l.is_active?"active":"inactive"}">${l.is_active?"Active":"Inactive"}</span>`).join("<br>");
+      const locLines=doctorData.locations.map(l=>`${escapeHtml(l.name)} <span class="metric-note">· ${locDoctorCount(l)??0} ${T("doctors")}</span>${l.address?" — "+escapeHtml(l.address):""} <span class="status-tag ${l.is_active?"active":"inactive"}">${l.is_active?"Active":"Inactive"}</span>`).join("<br>");
       byId("locationsList").innerHTML=locLines||"No locations have been added yet.";
       const clsLines=doctorData.classifications.map(c=>`${escapeHtml(c.name)} <span class="status-tag ${c.is_active?"active":"inactive"}">${c.is_active?"Active":"Inactive"}</span>`).join("<br>");
       byId("classificationsList").innerHTML=clsLines||"No classifications have been added yet.";
@@ -142,7 +148,7 @@
     }
     async function refreshDoctorsWithMessage(message){const ok=await loadDoctorsData();if(ok&&message)showDoctorMessage(message);}
     // ---- Locations model: assignment forms ----
-    function locBoxes(el,locs,checked){el.innerHTML=locs.length?locs.map(l=>`<label class="loc-opt"><input type="checkbox" value="${escapeHtml(l.id)}" ${checked.has(l.id)?"checked":""}> <span>${escapeHtml(l.name)}</span></label>`).join(""):'<div class="admin-empty">No locations available.</div>';}
+    function locBoxes(el,locs,checked){el.innerHTML=locs.length?locs.map(l=>`<label class="loc-opt"><input type="checkbox" value="${escapeHtml(l.id)}" ${checked.has(l.id)?"checked":""}> <span>${locLabel(l)}</span></label>`).join(""):'<div class="admin-empty">No locations available.</div>';}
     const checkedIds=el=>[...el.querySelectorAll("input:checked")].map(i=>i.value);
     function supervisorHeldLocations(supId){const held=new Set(doctorData.supLocs.filter(r=>r.supervisor_id===supId).map(r=>r.location_id));return doctorData.locations.filter(l=>l.is_active&&held.has(l.id));}
     function renderLocationAssign(){
