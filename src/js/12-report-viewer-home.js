@@ -267,7 +267,7 @@
     byId("attnStrip").addEventListener("click",ev=>{const b=ev.target.closest("[data-attn]");if(!b)return;const it=byId("attnStrip")._items[Number(b.dataset.attn)];if(it&&it.go)goPage(it.go[0],it.go[1]);});
     async function loadDashboardData(){
       if(!supabaseClient||!currentProfile)return;
-      {const pg=byId("overviewPage"),pq=byId("pqCard");if(pg&&pq){if(currentProfile.role==="member")pg.prepend(pq);else pg.appendChild(pq);}const h=byId("teamTodaySection")?.querySelector("h2");if(h)h.textContent=currentProfile.role==="platform_admin"?"Teams today":"Today's team";}
+      {const pg=byId("overviewPage"),pq=byId("pqCard");if(pg&&pq){if(currentProfile.role==="member")pg.prepend(pq);else pg.appendChild(pq);const oc=byId("objCard");if(oc)pg.prepend(oc);}if(typeof loadObjectiveCard==="function")loadObjectiveCard();const h=byId("teamTodaySection")?.querySelector("h2");if(h)h.textContent=currentProfile.role==="platform_admin"?"Teams today":"Today's team";}
       loadAttention();
       loadDashboardMeeting();
       {const m=currentProfile.role==="member";["dashMembers","dashPending","dashLowStock"].forEach(id=>byId(id).closest(".stage8-stat").classList.toggle("hidden",m&&id!=="dashLowStock"));byId("dashUnread").closest(".stage8-stat").classList.add("hidden");}

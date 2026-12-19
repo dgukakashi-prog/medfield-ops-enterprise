@@ -64,6 +64,7 @@
       document.getElementById("analyticsManagementPage").classList.toggle("hidden", !canOpenAnalytics);
       document.getElementById("notificationsManagementPage").classList.toggle("hidden", !canOpenNotifications);
       document.getElementById("scheduleManagementPage").classList.toggle("hidden", !canOpenSchedule);
+      document.getElementById("minutesCard")?.classList.toggle("hidden", currentProfile?.role !== "supervisor");
       document.getElementById("profileManagementPage").classList.toggle("hidden", !canOpenProfile);
       document.getElementById("historyPage").classList.toggle("hidden", page !== "history");
       document.getElementById("approvalsManagementPage").classList.toggle("hidden", !canOpenApprovals);

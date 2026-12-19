@@ -76,6 +76,7 @@
             <div class="pq-bar"><input id="pqSearch" type="search" dir="auto" maxlength="100" autocomplete="off" enterkeyhint="search" placeholder="Search products" aria-label="Search products"><button type="button" class="action-btn secondary" id="pqOffers" aria-pressed="false">Exceptional offers</button></div>
             <div id="pqOut" class="hidden"><div class="pq-head"><span class="fine" id="pqCount" role="status"></span><button type="button" class="link-btn hidden" id="pqClose">Close</button></div><div id="pqList"></div></div>
           </section>
+          <section id="objCard" class="obj-card hidden" aria-label="Team objective"></section>
           <section id="attnStrip" class="attn hidden" aria-label="Needs your attention"></section>
           <div class="card hidden" id="myDayCard" style="margin-bottom:16px"><div class="metric-label">My day</div>
             <div id="myDayHoliday" class="metric-value hidden" style="font-size:20px"></div>
@@ -569,6 +570,11 @@
           </section>
         </div>
         <div id="scheduleManagementPage" class="hidden">
+          <section class="stage8-panel hidden" id="minutesCard" data-sub="minutes" aria-label="Meeting minutes">
+            <div class="sectionhead mn-head"><h2>Meeting minutes</h2><div class="mn-pick"><select id="mnTeam" class="hidden" aria-label="Team"></select><select id="mnDate" aria-label="Meeting"></select></div></div>
+            <p class="hint">Only you can see these minutes. Points that mention someone become their tasks.</p>
+            <div id="mnBody"><div class="skel" role="status"><span class="sr-only">Loading…</span><i></i><i></i><i></i></div></div>
+          </section>
           <section class="stage8-panel" data-sub="meetings">
             <h2>Upcoming meetings</h2><p class="hint">Times are Damascus time.</p>
             <div id="upcomingMeetings"><div class="skel" role="status"><span class="sr-only">Loading…</span><i></i><i></i><i></i></div></div>

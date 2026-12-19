@@ -1293,6 +1293,54 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('overview: notes and plan reminders open the right page',openNotificationItem.toString().includes("plan_reminder")&&openNotificationItem.toString().includes("plan_missing|staff_note"));
  ok('Arabic: overview team strings',["Teams today","Note supervisor","Remind to plan","without a plan","active today","Today's areas:","Note to member","Note to supervisor","Numbers for the period"].every(x=>trAr(x)&&trAr(x)!==x));
  currentProfile=cp;supabaseClient=sc;scopeData.mta=sm;scopeData.teams=stt;tt.supByTeam=null;tt.open.clear();tt.closed.clear();}
+ // meeting minutes: supervisor only, carried points, @ mentions, objective card
+ {const cp=currentProfile,sc=supabaseClient;const calls=[];
+ const page={teams:[{id:'t1',name:'Team 1'},{id:'t2',name:'Team 2'}],team_id:'t1',date:'2026-12-19',today:'2026-12-19',is_meeting_day:true,last_meeting:'2026-12-12',next_meeting:'2026-12-26',due_default:'2026-12-26',notes:'Old notes',saved_at:'2026-12-19T06:00:00Z',
+  objective:{text:'Cover all class A doctors'},me:{id:'s1',name:'Hani'},members:[{id:'m1',name:'Amal Youssef'},{id:'m2',name:'Bassam Ali'}],
+  points:[{id:'p3',text:'Call the office',due_date:'2026-12-26',done:false,raised:'2026-12-19',people:[]}],
+  carried:[{id:'p1',text:'@Amal Youssef visit Dr Omar',due_date:'2026-12-18',done:false,raised:'2026-11-28',people:[{id:'m1',name:'Amal Youssef',done:false}]},
+   {id:'p2',text:'@me ask for samples',done:true,raised:'2026-12-12',people:[{id:'s1',name:'Hani',me:true,done:true,note:'Asked Rami'}]}],
+  history:[{date:'2026-12-12',open:1}]};
+ supabaseClient={rpc:async(n,a)=>{calls.push([n,a]);if(n==='minutes_page')return {data:page,error:null};if(n==='minutes_add_point')return {data:{id:'p9',task_id:'k9'},error:null};return {data:{saved:true},error:null};}};
+ currentProfile={id:'adm',role:'platform_admin',status:'active'};await loadMinutes();
+ ok('minutes: hidden for the administrator',byId('minutesCard').classList.contains('hidden')&&!calls.length);
+ currentProfile={id:'m1',role:'member',status:'active'};await loadMinutes();
+ ok('minutes: hidden for members',byId('minutesCard').classList.contains('hidden')&&!calls.length);
+ ok('minutes: a sub-tab under Team schedule',SUBNAV.schedule.subs.some(x=>x[0]==='minutes'));
+ currentProfile={id:'s1',role:'supervisor',status:'active'};await loadMinutes();
+ const b=byId('mnBody');
+ ok('minutes: shown for the supervisor with the objective and notes',!byId('minutesCard').classList.contains('hidden')&&byId('mnObjective').value==='Cover all class A doctors'&&byId('mnNotes').value==='Old notes');
+ ok('minutes: open points from earlier meetings with how long they have been open',b.textContent.includes('Open from earlier meetings')&&b.querySelector('[data-mn-pt="p1"]')&&b.textContent.includes('Open for 3 weeks')&&!!b.querySelector('.mn-old'));
+ ok('minutes: points done since the last meeting are folded away with the note',!!b.querySelector('.mn-donesince [data-mn-pt="p2"]')&&b.querySelector('.mn-donesince').textContent.includes('Asked Rami'));
+ ok('minutes: two teams give a team picker; dates include next and last meeting',!byId('mnTeam').classList.contains('hidden')&&byId('mnDate').textContent.includes('Last meeting')&&byId('mnDate').textContent.includes('Next meeting')&&byId('mnDue').value==='2026-12-26');
+ const inp=byId('mnPoint');inp.value='Visit @Am';inp.setSelectionRange(9,9);inp.dispatchEvent(new Event('input',{bubbles:true}));
+ const sg=byId('mnSuggest');
+ ok('minutes: typing @ suggests matching names',!sg.classList.contains('hidden')&&sg.textContent.includes('Amal Youssef')&&!sg.textContent.includes('Bassam'));
+ sg.querySelector('[data-mn-opt]').click();
+ ok('minutes: choosing a name puts it in the point',inp.value==='Visit @Amal Youssef '&&sg.classList.contains('hidden'));
+ inp.value=inp.value+'and @';inp.setSelectionRange(inp.value.length,inp.value.length);inp.dispatchEvent(new Event('input',{bubbles:true}));
+ ok('minutes: the supervisor is offered first as Me',sg.querySelector('[data-mn-opt="0"]').textContent.includes('Me'));
+ sg.querySelector('[data-mn-opt="0"]').click();
+ ok('minutes: @me is written for yourself',inp.value==='Visit @Amal Youssef and @me ');
+ calls.length=0;byId('mnAdd').click();await wait(40);
+ const ac=calls.find(c=>c[0]==='minutes_add_point');
+ ok('minutes: Add point sends the mentioned member and the supervisor with the due date',ac&&ac[1].p_mentions.includes('m1')&&ac[1].p_mentions.includes('s1')&&ac[1].p_mentions.length===2&&ac[1].p_due==='2026-12-26'&&ac[1].p_team==='t1'&&ac[1].p_date==='2026-12-19');
+ ok('minutes: names typed by hand still count',mnMentions('ask @bassam ali please').includes('m2')&&mnMentions('just a team point').length===0);
+ calls.length=0;byId('mnBody').querySelector('[data-mn-done="p1"]').click();await wait(30);
+ ok('minutes: ticking a point marks it done',calls.some(c=>c[0]==='minutes_set_point_done'&&c[1].p_point==='p1'&&c[1].p_done===true));
+ calls.length=0;byId('mnObjective').value='New goal';byId('mnObjSave').click();await wait(30);
+ ok('minutes: the objective can be changed any time',calls.some(c=>c[0]==='set_team_objective'&&c[1].p_text==='New goal'&&c[1].p_team==='t1'));
+ calls.length=0;byId('mnNotes').value='Fresh notes';byId('mnNotesSave').click();await wait(30);
+ ok('minutes: notes are saved',calls.some(c=>c[0]==='minutes_save_notes'&&c[1].p_notes==='Fresh notes'));
+ renderObjectiveCard([{team:'Team 1',text:'Cover all class A doctors'}]);
+ ok('objective: members see the team objective card',!byId('objCard').classList.contains('hidden')&&byId('objCard').textContent.includes('Cover all class A doctors'));
+ byId('objCard').querySelector('.obj-item').click();
+ ok('objective: tapping shows it in full',byId('objCard').querySelector('.obj-item').classList.contains('open'));
+ renderObjectiveCard([]);ok('objective: no card when there is no objective',byId('objCard').classList.contains('hidden'));
+ currentProfile={id:'adm',role:'platform_admin',status:'active'};calls.length=0;await loadObjectiveCard();
+ ok('objective: the administrator does not load it',byId('objCard').classList.contains('hidden')&&!calls.length);
+ ok('Arabic: meeting minutes strings',["Meeting minutes","Team objective","Open from earlier meetings","Action points","Add point","Save objective","Done since the last meeting","Open for 3 weeks"].every(x=>trAr(x)&&trAr(x)!==x));
+ currentProfile=cp;supabaseClient=sc;}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;

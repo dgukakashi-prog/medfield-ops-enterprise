@@ -4,7 +4,7 @@
       doctors:{page:"doctorsManagementPage",subs:[["browse","Browse doctors"],["birthdays","Birthdays"],["add","Add a doctor"],["assign","Assign locations"],["pending","Approval queue"],["directory","All doctors (administration)"],["locations","Manage locations"],["classes","Classifications"],["import","Import doctors"],["history","Assignment history"]]},
       inventory:{page:"inventoryManagementPage",subs:[["mine","My samples"],["stock","Office stock"],["products","Products"],["cards","Product info"],["dist","Distributors"],["missing","Missing at pharmacies"],["history","History"]]},
       visits:{page:"visitsManagementPage",subs:[["report","Daily report"],["attend","Attendance"],["team","Team reports"]]},
-      schedule:{page:"scheduleManagementPage",subs:[["meetings","Meetings"],["weekly","Weekly schedule"],["leave","Days off"],["holidays","National holidays"]]},
+      schedule:{page:"scheduleManagementPage",subs:[["meetings","Meetings"],["minutes","Meeting minutes"],["weekly","Weekly schedule"],["leave","Days off"],["holidays","National holidays"]]},
       tasks:{page:"tasksManagementPage",subs:[["mine","My tasks"],["assign","Assign a task"],["sent","Assigned tasks"]]},
       plan:{page:"planManagementPage",subs:[["mine","My plan"],["team","Team plans"],["doctors","Doctors in plans"]]},
       finance:{page:"financeManagementPage",subs:[["month","This month"],["payroll","Payroll"],["expenses","Expenses"],["people","People"],["setup","Setup"]]},
