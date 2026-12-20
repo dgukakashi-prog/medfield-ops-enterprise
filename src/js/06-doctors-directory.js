@@ -111,12 +111,12 @@
       const cls=Array.isArray(data?.classes)?data.classes:[],specs=Array.isArray(data?.specialties)?data.specialties:[];
       const cv=byId("browseClass").value,sv=byId("browseSpec").value,e=escapeHtml;
       const cn=Object.fromEntries(cls.map(c=>[c.name,Number(c.n)])),allC=cls.reduce((t,c)=>t+Number(c.n),0);
-      byId("browseClass").innerHTML=`<option value="">All classes (${allC})</option>`+["A","B","C","X"].map(c=>`<option value="${c}"${cv===c?" selected":""}>${c} (${cn[c]||0})</option>`).join("");
+      byId("browseClass").innerHTML=`<option value="">All classes (${allC})</option>`+DOCTOR_CLASSES.map(c=>`<option value="${escapeHtml(c)}"${cv===c?" selected":""}>${escapeHtml(c)} (${cn[c]||0})</option>`).join("");
       const allS=specs.reduce((t,c)=>t+Number(c.n),0),sorted=specs.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),"ar"));
       const hasCur=!sv||specs.some(x=>(x.name||"-")===sv);
       byId("browseSpec").innerHTML=`<option value="">All specialties (${allS})</option>`+(hasCur?"":`<option value="${e(sv)}" selected>${e(sv==="-"?"No specialty":sv)} (0)</option>`)+sorted.map(x=>{const v=x.name||"-";return `<option value="${e(v)}"${v===sv?" selected":""}>${e(specLabel(x.name))} (${Number(x.n)})</option>`;}).join("");
       const chip=(attr,val,label,n,on)=>`<button type="button" class="facet${on?" on":""}" ${attr}="${e(val)}"><bdi>${e(label)}</bdi> <b>${n}</b></button>`;
-      byId("browseFacets").innerHTML=(allC?`<div class="facet-row"><span class="fine">Class</span>${["A","B","C","X"].filter(c=>cn[c]).map(c=>chip("data-facet-cls",c,c,cn[c],cv===c)).join("")}</div>`:"")+
+      byId("browseFacets").innerHTML=(allC?`<div class="facet-row"><span class="fine">Class</span>${DOCTOR_CLASSES.filter(c=>cn[c]).map(c=>chip("data-facet-cls",c,c,cn[c],cv===c)).join("")}</div>`:"")+
         (specs.length?`<div class="facet-row"><span class="fine">Specialty</span>${specs.slice(0,8).map(x=>chip("data-facet-spec",x.name||"-",specLabel(x.name),Number(x.n),(x.name||"-")===sv)).join("")}${specs.length>8?`<span class="fine">+${specs.length-8} more in the list above</span>`:""}</div>`:"");
     }
     async function runBrowse(){
@@ -248,7 +248,7 @@
     async function editDoctorDialog(d,asRequest){
       const locIds=new Set(doctorData.doctorLocations.filter(x=>x.doctor_id===d.id).map(x=>x.location_id));
       const mine=new Set((doctorData.supLocs||[]).filter(x=>x.supervisor_id===currentProfile.id).map(x=>x.location_id));
-      const cls=doctorData.classifications.filter(c=>c.is_active||c.id===d.classification_id).map(c=>`<option value="${escapeHtml(c.id)}"${c.id===d.classification_id?" selected":""}>${escapeHtml(c.name)}</option>`).join("");
+      const cls=doctorData.classifications.filter(c=>c.is_active||c.id===d.classification_id).map(c=>`<option value="${escapeHtml(c.id)}"${c.id===d.classification_id?" selected":""}>${escapeHtml(c.name+(CLASS_MEANING[c.name]?" · "+T(CLASS_MEANING[c.name]):""))}</option>`).join("");
       const locs=doctorData.locations.filter(l=>locIds.has(l.id)||(l.is_active&&(!asRequest||mine.has(l.id)))).map(l=>`<option value="${escapeHtml(l.id)}"${locIds.has(l.id)?" selected":""}>${locLabel(l)}</option>`).join("");
       return openDialog(`<form class="doctor-form" data-form><h2 class="wide" style="margin:0;font-size:17px">${asRequest?"Request a change":"Edit doctor"}</h2>${asRequest?'<p class="wide hint" style="margin:0">The administrator must approve this before it takes effect.</p>':""}
         <div class="wide"><label for="edDocName">Full name *</label><input id="edDocName" required maxlength="180" value="${escapeHtml(d.full_name)}"></div>

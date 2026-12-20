@@ -1,6 +1,11 @@
     // ------------------------------------------------------------------
     // DOCTORS MODULE
     // ------------------------------------------------------------------
+    // Doctor classes, in the order they are shown: A+ prescribes most, Z has almost no patients, X is not classified yet.
+    const DOCTOR_CLASSES=["A+","A","B","C","Z","X"];
+    function classOrder(n){const i=DOCTOR_CLASSES.indexOf(String(n||"").trim().toUpperCase());return i<0?99:i;}
+    const CLASS_MEANING={"A+":"Prescribes the most (the top 15–25%)","A":"Prescribes a good amount","B":"Prescribes about half as much as A","C":"Sees about 4–5 patients a day","Z":"Open, but almost no patients","X":"Not classified yet"};
+    function sortClasses(list){return (list||[]).slice().sort((a,b)=>classOrder(a.name)-classOrder(b.name)||String(a.name).localeCompare(String(b.name)));}
     let doctorData = {doctors:[],locations:[],classifications:[],doctorLocations:[],assignments:[],members:[],supLocs:[],supervisors:[],mta:[],teams:[]};
     // Number of active doctors in a location: from the location itself when the server gave it, otherwise counted from the doctors page data.
     let locCountCache={key:"",map:new Map()};
@@ -50,7 +55,7 @@
         }
         const allowedMemberIds=new Set(members.map(m=>m.id));
         const visibleAssignments=assignmentRows.filter(a=>allowedMemberIds.has(a.member_id));
-        doctorData={doctors,locations,classifications,doctorLocations,assignments:visibleAssignments,members,supLocs:supLocRows||[],supervisors:supervisorRows||[],mta:mtaRows||[],teams:teamRows||[],editRequests:editReqRows||[]};
+        doctorData={doctors,locations,classifications:sortClasses(classifications),doctorLocations,assignments:visibleAssignments,members,supLocs:supLocRows||[],supervisors:supervisorRows||[],mta:mtaRows||[],teams:teamRows||[],editRequests:editReqRows||[]};
         renderDoctorsData();};
         if(dCached){try{applyDoctors(dCached);}catch(_){}}
         const fresh=await Promise.all(doctorJobs());swrSet("doctors",fresh);applyDoctors(fresh);
@@ -80,7 +85,7 @@
       byId("doctorCreateHint").textContent=isAdmin?"Platform Admin additions are approved immediately.":"Supervisor submissions are sent to the Platform Admin for approval.";
       byId("doctorCreateButton").textContent=isAdmin?"Create approved doctor":"Submit for approval";
       byId("doctorApprovalNote").textContent=isAdmin?"Doctors created by the Platform Admin are active immediately. Supervisor submissions appear in the approval queue.":"Your doctor submission remains pending until a Platform Administrator approves it.";
-      fillDoctorSelect("doctorClassification",doctorData.classifications.filter(c=>c.is_active),"No classification",c=>c.name);
+      fillDoctorSelect("doctorClassification",doctorData.classifications.filter(c=>c.is_active),"No classification",c=>c.name+(CLASS_MEANING[c.name]?" · "+T(CLASS_MEANING[c.name]):""));
       const sl=byId("specialtyList");if(sl)sl.innerHTML=[...new Set(doctorData.doctors.map(d=>(d.specialty||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ar")).map(x=>`<option value="${escapeHtml(x)}"></option>`).join("");
       const activeLocations=doctorData.locations.filter(l=>l.is_active);
       const locEl=byId("doctorLocations");const chosen=[...locEl.selectedOptions].map(o=>o.value);
@@ -88,7 +93,7 @@
       [...locEl.options].forEach(o=>o.selected=chosen.includes(o.value));
       const locLines=doctorData.locations.map(l=>`${escapeHtml(l.name)} <span class="metric-note">· ${locDoctorCount(l)??0} ${T("doctors")}</span>${l.address?" — "+escapeHtml(l.address):""} <span class="status-tag ${l.is_active?"active":"inactive"}">${l.is_active?"Active":"Inactive"}</span>`).join("<br>");
       byId("locationsList").innerHTML=locLines||"No locations have been added yet.";
-      const clsLines=doctorData.classifications.map(c=>`${escapeHtml(c.name)} <span class="status-tag ${c.is_active?"active":"inactive"}">${c.is_active?"Active":"Inactive"}</span>`).join("<br>");
+      const clsLines=doctorData.classifications.map(c=>`<b>${escapeHtml(c.name)}</b>${CLASS_MEANING[c.name]?` <span class="metric-note">· ${escapeHtml(T(CLASS_MEANING[c.name]))}</span>`:""} <span class="status-tag ${c.is_active?"active":"inactive"}">${c.is_active?"Active":"Inactive"}</span>`).join("<br>");
       byId("classificationsList").innerHTML=clsLines||"No classifications have been added yet.";
       showSub("doctors");
     }
@@ -130,7 +135,7 @@
       {const sel=byId("doctorSpecFilter");if(sel){const pool=doctorData.doctors.filter(d=>pass(d)&&matchT(d)),m={};pool.forEach(d=>{m[specOf(d)]=(m[specOf(d)]||0)+1;});
         sel.innerHTML=`<option value="">All specialties (${pool.length})</option>`+Object.keys(m).concat(sp&&!m[sp]?[sp]:[]).sort((a,b)=>a.localeCompare(b,"ar")).map(k=>`<option value="${escapeHtml(k)}"${k===sp?" selected":""}>${escapeHtml(k==="-"?"No specialty":k)} (${m[k]||0})</option>`).join("");}
         const fc=byId("doctorDirFacets");if(fc){const c={};rows.forEach(d=>{const k=doctorClassificationName(d.classification_id)||"—";c[k]=(c[k]||0)+1;});
-          fc.innerHTML=rows.length?`<div class="facet-row"><span class="fine">${rows.length} ${rows.length===1?"doctor":"doctors"}</span>${["A","B","C","X"].filter(k=>c[k]).map(k=>`<span class="facet static"><bdi>${k}</bdi> <b>${c[k]}</b></span>`).join("")}</div>`:"";}}
+          fc.innerHTML=rows.length?`<div class="facet-row"><span class="fine">${rows.length} ${rows.length===1?"doctor":"doctors"}</span>${DOCTOR_CLASSES.filter(k=>c[k]).map(k=>`<span class="facet static"><bdi>${k}</bdi> <b>${c[k]}</b></span>`).join("")}</div>`:"";}}
       const html=limitRows("doctors",rows,term,renderDoctorDirectory).map(d=>{
         const locIds=new Set(doctorData.doctorLocations.filter(x=>x.doctor_id===d.id).map(x=>x.location_id));
         const count=new Set(doctorData.assignments.filter(a=>!a.removed_at&&locIds.has(a.location_id)).map(a=>a.member_id)).size;

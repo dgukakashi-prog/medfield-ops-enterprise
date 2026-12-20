@@ -59,7 +59,7 @@
         fill("cvBy",uniq(names),"Anyone");}
       byId("cvBy").closest("div").classList.toggle("hidden",currentProfile&&currentProfile.role==="member");
     }
-    const CLASS_RANK={"A+":0,"A":1,"B":2,"C":3};
+    const CLASS_RANK={"A+":0,"A":1,"B":2,"C":3,"Z":4,"X":5};
     function classRank(c){const v=String(c||"").trim().toUpperCase();return v in CLASS_RANK?CLASS_RANK[v]:9;}
     function daysSince(iso,today){if(!iso)return null;const a=Date.parse(iso+"T00:00:00Z"),b=Date.parse((today||todayISO())+"T00:00:00Z");return isNaN(a)||isNaN(b)?null:Math.max(0,Math.round((b-a)/86400000));}
     function sortCoverageRows(rows,mode,today){

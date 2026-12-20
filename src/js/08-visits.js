@@ -242,7 +242,7 @@
       return openDialog(`<div class="doctor-form" style="grid-template-columns:1fr;min-width:0"><h2 style="margin:0;font-size:17px"><span>Add doctors</span> · <bdi>${planDay(date)}</bdi></h2>
         <p class="hint" style="margin:0">${dayAreas.length>=2?"This day already has two areas.":"Up to two areas per day."}</p>
         <div class="listbar"><select data-area class="inline-select" aria-label="Area">${areas.map(a=>`<option value="${escapeHtml(a.id)}"${a.id===area?" selected":""}>${escapeHtml(a.name)}</option>`).join("")}</select>
-          <select data-cls class="inline-select" aria-label="Class"><option value="">All classes</option><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="X">X</option></select>
+          <select data-cls class="inline-select" aria-label="Class"><option value="">All classes</option><option value="A+">A+</option><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="Z">Z</option><option value="X">X</option></select>
           <select data-spec class="inline-select" aria-label="Specialty"><option value="">All specialties</option></select>
           <select data-sort class="inline-select" aria-label="Sort"><option value="stale">Longest since visit</option><option value="name">Name</option><option value="class">Class</option></select>
           <input data-q type="search" placeholder="Search name or specialty" aria-label="Search name or specialty"></div>
@@ -259,7 +259,7 @@
             const specOf=r=>(r.specialty||"").trim()||"-";
             const cnt=(arr,f)=>arr.reduce((m,r)=>{const k=f(r);m[k]=(m[k]||0)+1;return m;},{});
             const byCls=cnt(rows.filter(r=>!spec||specOf(r)===spec),r=>r.class||"X"),bySpec=cnt(rows.filter(r=>!cls||r.class===cls),specOf);
-            $("[data-cls]").innerHTML=`<option value="">All classes</option>`+["A","B","C","X"].map(c=>`<option value="${c}"${cls===c?" selected":""}>${c} (${byCls[c]||0})</option>`).join("");
+            $("[data-cls]").innerHTML=`<option value="">All classes</option>`+DOCTOR_CLASSES.map(c=>`<option value="${escapeHtml(c)}"${cls===c?" selected":""}>${escapeHtml(c)} (${byCls[c]||0})</option>`).join("");
             $("[data-spec]").innerHTML=`<option value="">All specialties</option>`+Object.keys(bySpec).concat(spec&&!bySpec[spec]?[spec]:[]).sort((a,b)=>a.localeCompare(b,"ar")).map(k=>`<option value="${escapeHtml(k)}"${k===spec?" selected":""}>${escapeHtml(k==="-"?"No specialty":k)} (${bySpec[k]||0})</option>`).join("");
             let list=rows.filter(r=>(!cls||r.class===cls)&&(!spec||specOf(r)===spec)&&(!q||`${r.name} ${r.specialty||""}`.toLowerCase().includes(q)));
             list=list.slice().sort(sort==="name"?(a,b)=>a.name.localeCompare(b.name,"ar"):sort==="class"?(a,b)=>(a.class||"Z").localeCompare(b.class||"Z")||a.name.localeCompare(b.name,"ar"):(a,b)=>(a.last_visit||"").localeCompare(b.last_visit||"")||a.name.localeCompare(b.name,"ar"));
@@ -341,7 +341,7 @@
         const nBy=new Map(((cnt&&cnt.data)||[]).map(l=>[l.id,l.doctors]));
         const list=(locs.data||[]).map(x=>x.locations?{id:x.location_id,name:x.locations.name}:x).map(l=>({...l,doctors:nBy.has(l.id)?nBy.get(l.id):undefined})).sort((a,b)=>String(a.name).localeCompare(String(b.name),"ar"));
         byId("planDocLoc").innerHTML='<option value="">All locations</option>'+list.map(l=>`<option value="${escapeHtml(l.id)}">${locLabel(l)}</option>`).join("");
-        byId("planDocClass").innerHTML='<option value="">All classes</option>'+(cls.data||[]).map(c=>`<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join("");
+        byId("planDocClass").innerHTML='<option value="">All classes</option>'+sortClasses(cls.data||[]).map(c=>`<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join("");
       }
       const r=await supabaseClient.rpc("plan_doctor_stats",{p_location_id:byId("planDocLoc").value||null,p_class_id:byId("planDocClass").value||null,p_search:byId("planDocSearch").value.trim(),p_sort:byId("planDocSort").value,p_offset:planUI.docPage*PG_SIZE,p_limit:PG_SIZE,p_specialty:byId("planDocSpec").value||null});if(r.error)throw r.error;
       const rows=r.data?.rows||[],total=Number(r.data?.total||0);

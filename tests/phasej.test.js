@@ -1400,6 +1400,12 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('daily report: no warning on today',byId('visitPastNote').classList.contains('hidden'));
  ok('Arabic: past-day warning',trAr("Go to today's report")!=="Go to today's report");
  currentProfile=cp;supabaseClient=sc;window.__keepVisitDate=false;}
+ // doctor classes: A+ and Z, shown in order everywhere
+ {ok('classes: the order is A+, A, B, C, Z, X',DOCTOR_CLASSES.join()==='A+,A,B,C,Z,X');
+ ok('classes: lists from the database are sorted the same way',sortClasses([{name:'X'},{name:'B'},{name:'Z'},{name:'A'},{name:'A+'},{name:'C'}]).map(c=>c.name).join()==='A+,A,B,C,Z,X');
+ ok('classes: the doctor filter offers A+ and Z',[...byId('browseClass').options].some(o=>o.value==='A+')&&[...byId('browseClass').options].some(o=>o.value==='Z'));
+ ok('classes: each class has its meaning',CLASS_MEANING['A+'].includes('most')&&CLASS_MEANING.Z.includes('almost no patients')&&trAr(CLASS_MEANING.Z)!==CLASS_MEANING.Z);
+ ok('coverage: A+ ranks first and X after Z',classRank('A+')<classRank('A')&&classRank('Z')<classRank('X'));}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;
