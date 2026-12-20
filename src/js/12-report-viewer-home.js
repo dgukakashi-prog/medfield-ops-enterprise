@@ -247,8 +247,8 @@
       const e=escapeHtml,items=[],n=k=>Number(d[k]||0),add=(cls,text,go)=>items.push({cls,text,go});
       const isM=currentProfile.role==="member";
       if(isM){
-        if(d.report_last_open)add("bad",`${T("Report not submitted for")} <bdi dir="ltr">${e(d.report_last_open)}</bdi> · ${T("you have until midnight")}`,["visits"]);
-        if(d.report_today==="open")add("warn",T("Today's report: not submitted yet"),["visits"]);else if(d.report_today==="submitted")add("ok",T("Today's report submitted"),null);
+        if(d.report_last_open)add("bad",`${T("Report not submitted for")} <bdi dir="ltr">${e(d.report_last_open)}</bdi> · ${T("you have until midnight")}`,["visits",["visits","report"],()=>{byId("visitReportDate").value=d.report_last_open;window.__keepVisitDate=true;}]);
+        if(d.report_today==="open")add("warn",T("Today's report: not submitted yet"),["visits",["visits","report"],()=>{byId("visitReportDate").value=todayISO();window.__keepVisitDate=true;}]);else if(d.report_today==="submitted")add("ok",T("Today's report submitted"),null);
         if(n("my_requests_pending"))add("info",`<b>${n("my_requests_pending")}</b> ${T("request(s) waiting for a decision")}`,["dayoff"]);
       }else{
         if(n("missing"))add("bad",`<b>${n("missing")}</b> ${T("report(s) not submitted for")} <bdi dir="ltr">${e(d.missing_day||"")}</bdi>`,["coaching",["coaching","reporting"]]);
@@ -264,7 +264,7 @@
       host.innerHTML=`<h2>${e(T("Needs your attention"))}</h2><div class="attn-list">${items.map((x,i)=>x.go?`<button type="button" class="attn-item ${x.cls}" data-attn="${i}"><span class="attn-t">${x.text}</span></button>`:`<span class="attn-item static ${x.cls}"><span class="attn-t">${x.text}</span></span>`).join("")}</div>`;
       host.classList.remove("hidden");host._items=items;
     }
-    byId("attnStrip").addEventListener("click",ev=>{const b=ev.target.closest("[data-attn]");if(!b)return;const it=byId("attnStrip")._items[Number(b.dataset.attn)];if(it&&it.go)goPage(it.go[0],it.go[1]);});
+    byId("attnStrip").addEventListener("click",ev=>{const b=ev.target.closest("[data-attn]");if(!b)return;const it=byId("attnStrip")._items[Number(b.dataset.attn)];if(it&&it.go)goPage(it.go[0],it.go[1],it.go[2]);});
     async function loadDashboardData(){
       if(!supabaseClient||!currentProfile)return;
       {const pg=byId("overviewPage"),pq=byId("pqCard");if(pg&&pq){if(currentProfile.role==="member")pg.prepend(pq);else pg.appendChild(pq);const oc=byId("objCard");if(oc)pg.prepend(oc);}if(typeof loadObjectiveCard==="function")loadObjectiveCard();const h=byId("teamTodaySection")?.querySelector("h2");if(h)h.textContent=currentProfile.role==="platform_admin"?"Teams today":"Today's team";}

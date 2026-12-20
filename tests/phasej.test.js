@@ -1373,6 +1373,26 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  nav.click=oc;
  ok('Arabic: location filter strings',["Add another location","Clear locations","197 doctors in these locations"].every(x=>trAr(x)&&trAr(x)!==x));
  currentProfile=cp;supabaseClient=sc;browse.locSel=[];}
+ // daily report: the attention items open the right day; a past day is clearly marked
+ {const cp=currentProfile,sc=supabaseClient,ovl=openOrLoadVisitReport;const seen=[];
+ currentProfile={id:'m1',role:'member',status:'active'};
+ supabaseClient={rpc:async n=>n==='dashboard_attention'?{data:{report_last_open:'2026-12-19',report_today:'open'},error:null}:{data:null,error:null}};
+ const nav=document.querySelector('#navigation [data-page="visits"]'),oc=nav.click;nav.click=()=>{seen.push(byId('visitReportDate').value);};
+ await loadAttention();
+ const items=[...byId('attnStrip').querySelectorAll('[data-attn]')];
+ items.find(b=>b.textContent.includes('Report not submitted for')).click();
+ ok("attention: yesterday's report opens yesterday's date",seen.pop()==='2026-12-19'&&window.__keepVisitDate===true&&subState.visits==='report');
+ items.find(b=>b.textContent.includes("Today's report")).click();
+ ok("attention: today's report opens today",seen.pop()===todayISO());
+ nav.click=oc;
+ byId('visitReportDate').value='2026-12-19';window.__keepVisitDate=false;
+ ok('daily report: a normal visit to the page goes back to today',loadVisitsData.toString().includes('!window.__keepVisitDate'));
+ byId('visitReportDate').value='2026-12-01';try{await openOrLoadVisitReport(false);}catch(_){}
+ ok('daily report: a past day shows a clear warning with its date',!byId('visitPastNote').classList.contains('hidden')&&byId('visitPastNote').textContent.includes('2026-12-01'));
+ byId('visitReportDate').value=todayISO();try{await openOrLoadVisitReport(false);}catch(_){}
+ ok('daily report: no warning on today',byId('visitPastNote').classList.contains('hidden'));
+ ok('Arabic: past-day warning',trAr("Go to today's report")!=="Go to today's report");
+ currentProfile=cp;supabaseClient=sc;window.__keepVisitDate=false;}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;

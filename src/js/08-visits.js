@@ -124,7 +124,7 @@
         }
         fillVisitPickers();fillSampleOptions();
         byId("memberVisitStats").classList.toggle("hidden",!isMember);byId("teamVisitStats").classList.toggle("hidden",isMember);
-        if(isMember){if(!byId("visitReportDate").value)byId("visitReportDate").value=todayISO();byId("visitDateLabel").textContent=byId("visitReportDate").value;await openOrLoadVisitReport(false);renderOfflineQueue();syncOfflineQueue();}
+        if(isMember){if(!byId("visitReportDate").value||!window.__keepVisitDate)byId("visitReportDate").value=todayISO();window.__keepVisitDate=false;byId("visitDateLabel").textContent=byId("visitReportDate").value;await openOrLoadVisitReport(false);renderOfflineQueue();syncOfflineQueue();}
         else await loadSupervisorReports();
       }catch(err){if(isMember&&isNetworkError(err)&&loadVisitsOffline())return;showVisitsMessage(`Could not load visits module: ${err.message}`,"error");}
     }
@@ -135,10 +135,12 @@
       if(visitData.report)visitData.report.id=data;
       return data;
     }
+    byId("visitGoToday")?.addEventListener("click",()=>{byId("visitReportDate").value=todayISO();openOrLoadVisitReport(false);});
     async function openOrLoadVisitReport(showMessage=true){
       if(currentProfile?.role!=="member")return;
       const date=byId("visitReportDate").value;if(!date)return;
       byId("visitDateLabel").textContent=date;byId("visitReportStatus").textContent="Loading daily report…";
+      {const pn=byId("visitPastNote"),past=date!==todayISO();if(pn){pn.classList.toggle("hidden",!past);if(past)pn.querySelector("[data-past-date]").textContent=date;}}
       try{
         const [viewRes,planRes,missRes]=await Promise.all([supabaseClient.rpc("member_report_view",{p_visit_date:date}),
           supabaseClient.from("visit_plan_items").select("doctor_id,location_id").eq("member_id",currentProfile.id).eq("plan_date",date),
