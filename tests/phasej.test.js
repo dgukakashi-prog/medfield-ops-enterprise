@@ -1361,7 +1361,14 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('doctors: with no location picked all locations are searched',calls.filter(c=>c[0]==='doctor_directory').pop()[1].p_location_ids===null);
  doctorData={...dd,doctors:[{id:'d1',status:'active'},{id:'d2',status:'active'},{id:'d3',status:'inactive'}],doctorLocations:[{doctor_id:'d1',location_id:'L1'},{doctor_id:'d2',location_id:'L1'},{doctor_id:'d3',location_id:'L1'},{doctor_id:'d2',location_id:'L2'}]};
  const box=document.createElement('div');locBoxes(box,[{id:'L1',name:'Mezzeh'},{id:'L2',name:'Malki'}],new Set());
- ok('locations: checkboxes show the number of active doctors',box.textContent.includes('Mezzeh (2)')&&box.textContent.includes('Malki (1)'));
+ document.body.appendChild(box);
+ ok('locations: checkboxes show the number of active doctors',[...box.querySelectorAll('.loc-n')].map(x=>x.textContent).join()==='2,1');
+ box.querySelectorAll('input')[0].checked=true;box.querySelectorAll('input')[1].checked=true;locSum(box);
+ ok('locations: ticking several shows how many doctors they hold together, counted once',box.nextElementSibling.textContent.includes('2 location(s) ticked')&&box.nextElementSibling.textContent.includes('2 doctors together'));
+ box.querySelectorAll('input')[1].checked=false;locSum(box);
+ ok('locations: the total follows the ticks',box.nextElementSibling.textContent.includes('1 location(s) ticked · 2 doctors'));
+ ok('Arabic: location totals',trAr('2 location(s) ticked · 5 doctors together')!=='2 location(s) ticked · 5 doctors together'&&trAr('7 doctors in total')!=='7 doctors in total');
+ box.nextElementSibling.remove();box.remove();
  ok('locations: a count given by the server is used as it is',locLabel({id:'Lx',name:'Kafr Souseh',doctors:9})==='Kafr Souseh (9)');
  doctorData=dd;
  currentProfile={id:'adm',role:'platform_admin',status:'active'};subState.doctors='browse';

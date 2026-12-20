@@ -148,7 +148,13 @@
     }
     async function refreshDoctorsWithMessage(message){const ok=await loadDoctorsData();if(ok&&message)showDoctorMessage(message);}
     // ---- Locations model: assignment forms ----
-    function locBoxes(el,locs,checked){el.innerHTML=locs.length?locs.map(l=>`<label class="loc-opt"><input type="checkbox" value="${escapeHtml(l.id)}" ${checked.has(l.id)?"checked":""}> <span>${locLabel(l)}</span></label>`).join(""):'<div class="admin-empty">No locations available.</div>';}
+    function locBoxes(el,locs,checked){el.innerHTML=locs.length?locs.map(l=>{const n=locDoctorCount(l);return `<label class="loc-opt"><input type="checkbox" value="${escapeHtml(l.id)}" ${checked.has(l.id)?"checked":""}> <span><bdi>${escapeHtml(l.name)}</bdi></span>${n==null?"":`<b class="loc-n" title="${escapeHtml(T("Doctors"))}">${n}</b>`}</label>`;}).join(""):'<div class="admin-empty">No locations available.</div>';locSum(el);}
+    // Running total under a set of location tick boxes: how many locations are ticked and how many different doctors they hold together.
+    function locDoctorsTogether(ids){const want=new Set(ids),act=new Set((doctorData.doctors||[]).filter(d=>d.status==="active").map(d=>d.id)),docs=new Set();(doctorData.doctorLocations||[]).forEach(x=>{if(want.has(x.location_id)&&act.has(x.doctor_id))docs.add(x.doctor_id);});return docs.size;}
+    function locSum(el){if(!el)return;let s=el.nextElementSibling;if(!s||!s.classList.contains("loc-sum")){s=document.createElement("div");s.className="loc-sum";s.setAttribute("role","status");el.after(s);}
+      const ids=[...el.querySelectorAll("input:checked")].map(i=>i.value);
+      s.textContent=el.querySelector("input")?(ids.length?T(`${ids.length} location(s) ticked · ${locDoctorsTogether(ids)} doctors together`):T("No location ticked")):"";}
+    ["supLocBoxes","memLocBoxes"].forEach(id=>byId(id)?.addEventListener("change",e=>{if(e.target.matches("input[type=checkbox]"))locSum(byId(id));}));
     const checkedIds=el=>[...el.querySelectorAll("input:checked")].map(i=>i.value);
     function supervisorHeldLocations(supId){const held=new Set(doctorData.supLocs.filter(r=>r.supervisor_id===supId).map(r=>r.location_id));return doctorData.locations.filter(l=>l.is_active&&held.has(l.id));}
     function renderLocationAssign(){

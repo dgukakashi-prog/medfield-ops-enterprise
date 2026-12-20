@@ -155,3 +155,4 @@
 @media(min-width:561px){.mn-add{flex-wrap:nowrap}.mn-add input[type=date]{width:auto;flex:0 0 auto}.mn-add>.action-btn{flex:0 0 auto}}
 .loc-chips{margin:6px 0 0;align-items:center}.loc-chips .fb-chip b{font-weight:800}
 .past-note{margin:0 0 14px;padding:10px 14px;border-radius:10px;background:var(--warnbg);border:1px solid var(--warnbd);color:var(--warnfg);font-weight:600;font-size:14px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}.past-note.hidden{display:none}
+.loc-opt{display:flex;align-items:center;gap:8px}.loc-opt>span{flex:1 1 auto;min-width:0}.loc-n{margin-inline-start:auto;font-size:12px;font-weight:800;min-width:26px;text-align:center;padding:1px 7px;border-radius:999px;background:var(--tealbg);color:var(--tealfg)}.chip .loc-n{margin-inline-start:4px}.loc-sum{margin-top:8px;font-weight:700;font-size:13.5px;color:var(--tealfg)}.loc-tot{align-self:center;font-weight:700}

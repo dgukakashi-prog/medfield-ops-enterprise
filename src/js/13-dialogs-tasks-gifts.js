@@ -264,16 +264,16 @@
       showInfoDialog(`<h2 style="margin:0 0 4px;font-size:17px">Gifts received</h2><p class="hint" style="margin:0 0 12px">${escapeHtml(doc?.full_name||"")}</p><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Date</th><th>Gift</th><th>Price</th><th>Requested by</th></tr></thead><tbody>${g.map(x=>`<tr><td>${dayTag(x.admin_reviewed_at||x.created_at)}</td><td>${escapeHtml(x.description)}</td><td><bdi dir="ltr">${fmtMoney(x.estimated_price)}</bdi></td><td>${escapeHtml(x.member?.full_name||"Member")}</td></tr>`).join("")}</tbody></table></div>`);
     });
     // ---- Locations: current list with remove buttons ----
-    const chipHtml=(name,attr,id)=>`<span class="chip">${escapeHtml(name)} <button type="button" class="chip-x" ${attr}="${escapeHtml(id)}" aria-label="Remove ${escapeHtml(name)}" title="Remove">✕</button></span>`;
+    const chipHtml=(name,attr,id)=>{const l=doctorData.locations.find(x=>x.id===id),n=l?locDoctorCount(l):null;return `<span class="chip"><bdi>${escapeHtml(name)}</bdi>${n==null?"":` <b class="loc-n">${n}</b>`} <button type="button" class="chip-x" ${attr}="${escapeHtml(id)}" aria-label="Remove ${escapeHtml(name)}" title="Remove">✕</button></span>`;};
     function renderLocChips(){
       const locOf=id=>doctorData.locations.find(l=>l.id===id),none=t=>`<span class="metric-note">${t}</span>`;
       const mid=byId("memLocMember").value;
       const mem=doctorData.assignments.filter(a=>a.member_id===mid&&!a.removed_at).map(a=>locOf(a.location_id)).filter(Boolean);
-      byId("memLocCurrent").innerHTML=!mid?none("Select a member to see their locations."):mem.length?mem.map(l=>chipHtml(l.name,"data-rm-member-loc",l.id)).join(""):none("No locations assigned yet.");
+      byId("memLocCurrent").innerHTML=!mid?none("Select a member to see their locations."):mem.length?mem.map(l=>chipHtml(l.name,"data-rm-member-loc",l.id)).join("")+`<span class="metric-note loc-tot">${escapeHtml(T(`${locDoctorsTogether(mem.map(l=>l.id))} doctors in total`))}</span>`:none("No locations assigned yet.");
       if(currentProfile.role==="platform_admin"){
         const sid=byId("supLocSupervisor").value;
         const sl=doctorData.supLocs.filter(r=>r.supervisor_id===sid).map(r=>locOf(r.location_id)).filter(Boolean);
-        byId("supLocCurrent").innerHTML=!sid?none("Select a supervisor to see their locations."):sl.length?sl.map(l=>chipHtml(l.name,"data-rm-sup-loc",l.id)).join(""):none("No locations assigned yet.");
+        byId("supLocCurrent").innerHTML=!sid?none("Select a supervisor to see their locations."):sl.length?sl.map(l=>chipHtml(l.name,"data-rm-sup-loc",l.id)).join("")+`<span class="metric-note loc-tot">${escapeHtml(T(`${locDoctorsTogether(sl.map(l=>l.id))} doctors in total`))}</span>`:none("No locations assigned yet.");
       }
     }
     byId("memLocCurrent").addEventListener("click",async e=>{
