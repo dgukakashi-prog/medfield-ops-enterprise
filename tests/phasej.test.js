@@ -1419,6 +1419,41 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('specialties: the admin can add one',!!byId('specialtyCreateForm')&&!!byId('newSpecialtyName'));
  ok('Arabic: specialties strings',trAr('Add specialty')!=='Add specialty'&&trAr('Choose a specialty from the list (قلب is not on it)')!=='Choose a specialty from the list (قلب is not on it)');
  supabaseClient=sc;SPECIALTIES=[];}
+ // shortcuts on the Overview
+ {const cp=currentProfile,sc=supabaseClient;
+ supabaseClient={rpc:async()=>({data:{days:[{date:'2026-12-20',items:[]},{date:'2026-12-21',today:true,items:[{status:'visited'},{status:null},{status:null}]}]},error:null})};
+ currentProfile={id:'m1',role:'member',status:'active'};
+ renderShortcuts({report_today:'open'});await wait(20);
+ const keys=[...byId('scBar').querySelectorAll('[data-sc]')].map(b=>b.dataset.sc).join();
+ ok('shortcuts: members get report, plan, doctor and product',keys==='report,plan,doctor,product'&&!byId('scBar').classList.contains('hidden'));
+ const lab=k=>byId('scBar').querySelector('[data-sc="'+k+'"] .sc-s');
+ ok('shortcuts: report not submitted shows a warning label',lab('report').textContent==='Not submitted yet'&&lab('report').classList.contains('warn'));
+ ok("shortcuts: plan shows today's number of doctors",lab('plan').textContent==='3 doctors today');
+ supabaseClient={rpc:async()=>({data:{days:[{date:'2026-12-21',today:true,items:[{status:'visited'}]}]},error:null})};
+ renderShortcuts({report_today:'submitted'});await wait(20);
+ ok('shortcuts: submitted report and a fully visited plan show ticks',lab('report').textContent==='✓ Submitted'&&lab('report').classList.contains('ok')&&lab('plan').textContent==='✓ All visited');
+ supabaseClient={rpc:async()=>({data:{days:[{date:'2026-12-21',today:true,blocked:'Friday',items:[]}]},error:null})};
+ renderShortcuts({report_today:'not_expected'});await wait(20);
+ ok('shortcuts: a day with no report needed says so',lab('report').textContent==='No report needed today'&&lab('plan').textContent==='Nothing planned today');
+ currentProfile={id:'s1',role:'supervisor',status:'active'};
+ renderShortcuts({approvals:2,missing:1});
+ ok('shortcuts: supervisors get requests, team, minutes and reporting',[...byId('scBar').querySelectorAll('[data-sc]')].map(b=>b.dataset.sc).join()==='approvals,team,minutes,reporting');
+ ok('shortcuts: supervisor labels count what is waiting',lab('approvals').textContent==='2 waiting'&&lab('reporting').textContent==='1 not submitted'&&lab('reporting').classList.contains('bad'));
+ renderShortcuts({});
+ ok('shortcuts: nothing waiting is shown as fine',lab('approvals').textContent==='Nothing waiting'&&lab('reporting').textContent==='');
+ currentProfile={id:'p1',role:'platform_admin',status:'active'};renderShortcuts({});
+ ok('shortcuts: the admin has none',byId('scBar').classList.contains('hidden')&&!byId('scBar').children.length);
+ currentProfile={id:'m1',role:'member',status:'suspended'};renderShortcuts({});
+ ok('shortcuts: a suspended member has none',byId('scBar').classList.contains('hidden'));
+ currentProfile={id:'m1',role:'member',status:'active'};let hit=0;const g=SC.plan.go;SC.plan.go=()=>hit++;scPending='plan';
+ renderShortcuts({});await wait(80);
+ ok('shortcuts: opening the app from the icon shortcut goes straight there, once',hit===1&&scPending===null);
+ byId('scBar').querySelector('[data-sc="plan"]').click();
+ ok('shortcuts: tapping a button opens its screen',hit===2);SC.plan.go=g;
+ scPending='approvals';renderShortcuts({});await wait(60);
+ ok('shortcuts: an icon shortcut a member cannot use does nothing',scPending==='approvals');scPending=null;
+ ok('Arabic: shortcuts',trAr("Today's report")!=="Today's report"&&trAr('3 doctors today')==='3 طبيب اليوم'&&trAr('2 of 5 submitted')!=='2 of 5 submitted'&&trAr('Requests to decide')!=='Requests to decide');
+ currentProfile=cp;supabaseClient=sc;byId('scBar').classList.add('hidden');}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;

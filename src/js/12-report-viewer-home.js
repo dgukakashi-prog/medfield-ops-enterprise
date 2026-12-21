@@ -77,6 +77,7 @@
       else if(data&&data.holiday_name)sum.innerHTML=`<span>National holiday</span>: <bdi>${e(data.holiday_name)}</bdi>. <span>No reports are expected today.</span>`;
       else if(data&&data.is_friday)sum.innerHTML="<span>Friday is the weekly holiday. No reports are expected today.</span>";
       else sum.textContent=`${done} of ${active.length} submitted`+(away?` · ${away} on leave`:"")+(meet?` · ${meet} meeting day`:"");
+      tt.scLabel=list.length&&!(data&&(data.holiday_name||data.is_friday))?`${done} of ${active.length} submitted`:"";scSet("team",tt.scLabel);
       const counts={};states.filter(x=>!x.st.off).forEach(x=>{counts[x.st.key]=(counts[x.st.key]||0)+1;});
       byId("teamTodayChips").innerHTML=["report_pending","not_started","preparing","in_field","meeting_done","submitted"].filter(k=>counts[k]).map(k=>`<span class="status-tag ${TODAY_STATES[k].cls}"><bdi>${counts[k]}</bdi> <span>${TODAY_STATES[k].label}</span></span>`).join("");
       states.sort((a,b)=>(b.np-a.np)||a.st.rank-b.st.rank||String(a.m.name).localeCompare(String(b.m.name)));
@@ -240,10 +241,52 @@
     });
 
     // ---- "Needs your attention" strip on the home page ----
+    // ---- Shortcuts on the Overview: the screens members and supervisors open every day ----
+    const SC_GO=new URLSearchParams(location.search).get("go");let scPending=SC_GO;
+    const SC={
+      report:{t:"Today's report",i:"📝",go:()=>goPage("visits",["visits","report"],()=>{byId("visitReportDate").value=todayISO();window.__keepVisitDate=true;})},
+      plan:{t:"My plan",i:"🗓",go:()=>goPage("plan",["plan","mine"])},
+      doctor:{t:"Find a doctor",i:"🔎",go:()=>{goPage("doctors",["doctors","browse"]);setTimeout(()=>byId("browseSearch")?.focus(),250);}},
+      product:{t:"Check a product",i:"💊",go:()=>{const q=byId("pqSearch");if(!q)return;q.closest("section")?.scrollIntoView({behavior:"smooth",block:"center"});setTimeout(()=>q.focus(),200);}},
+      approvals:{t:"Requests to decide",i:"✅",go:()=>goPage("dayoff")},
+      team:{t:"Team today",i:"👥",go:()=>{const s=byId("teamTodaySection");if(s&&!s.classList.contains("hidden"))s.scrollIntoView({behavior:"smooth",block:"start"});}},
+      minutes:{t:"Meeting minutes",i:"🗒",go:()=>goPage("schedule",["schedule","minutes"])},
+      reporting:{t:"Reporting",i:"📊",go:()=>goPage("coaching",["coaching","reporting"])}
+    };
+    function scSet(k,txt,cls){const el=document.querySelector(`#scBar [data-sc="${k}"] .sc-s`);if(!el)return;el.textContent=txt?T(txt):"";el.className="sc-s"+(cls?" "+cls:"");}
+    function renderShortcuts(d){
+      const bar=byId("scBar");if(!bar)return;const role=currentProfile?.role;
+      const keys=role==="member"&&currentProfile.status!=="suspended"?["report","plan","doctor","product"]:role==="supervisor"?["approvals","team","minutes","reporting"]:[];
+      if(!keys.length){bar.classList.add("hidden");bar.innerHTML="";return;}
+      bar.innerHTML=keys.map(k=>`<button type="button" class="sc-btn" data-sc="${k}"><span class="sc-i" aria-hidden="true">${SC[k].i}</span><span class="sc-x"><span class="sc-t">${escapeHtml(T(SC[k].t))}</span><span class="sc-s"></span></span></button>`).join("");
+      bar.classList.remove("hidden");
+      const n=k=>Number(d[k]||0);
+      if(role==="member"){
+        scSet("report",d.report_today==="submitted"?"✓ Submitted":d.report_today==="open"?"Not submitted yet":d.report_today==="not_expected"?"No report needed today":"",d.report_today==="submitted"?"ok":d.report_today==="open"?"warn":"");
+        loadScPlan();
+      }else{
+        scSet("approvals",n("approvals")?`${n("approvals")} waiting`:"Nothing waiting",n("approvals")?"warn":"ok");
+        scSet("reporting",n("missing")?`${n("missing")} not submitted`:"",n("missing")?"bad":"");
+        if(tt.scLabel)scSet("team",tt.scLabel);
+      }
+      if(scPending&&keys.includes(scPending)){const k=scPending;scPending=null;try{history.replaceState(null,"",location.pathname+location.hash);}catch(_){}setTimeout(()=>SC[k].go(),50);}
+    }
+    async function loadScPlan(){
+      try{const r=await supabaseClient.rpc("plan_week",{p_member_id:null,p_week_start:null});if(r.error)throw r.error;
+        const day=(r.data?.days||[]).find(x=>x.today);
+        if(!day){scSet("plan","");return;}
+        if(day.blocked){scSet("plan","Nothing planned today");return;}
+        const c=(day.items||[]).length,left=(day.items||[]).filter(i=>i.status!=="visited").length;
+        scSet("plan",!c?"Nothing planned today":!left?"✓ All visited":`${c} ${c===1?"doctor":"doctors"} today`,!c?"warn":!left?"ok":"");
+      }catch(_){scSet("plan","");}
+    }
+    byId("scBar")?.addEventListener("click",e=>{const b=e.target.closest("[data-sc]");if(b&&SC[b.dataset.sc])SC[b.dataset.sc].go();});
+
     function goPage(page,sub,before){if(sub){const [k,v]=sub;subState[k]=v;}if(before)before();document.querySelector(`[data-page="${page}"]`)?.click();}
     async function loadAttention(){
       const host=byId("attnStrip");if(!currentProfile){host.classList.add("hidden");return;}
-      let d;try{const r=await supabaseClient.rpc("dashboard_attention");if(r.error)throw r.error;d=r.data||{};}catch(err){host.classList.add("hidden");console.warn(err);return;}
+      let d;try{const r=await supabaseClient.rpc("dashboard_attention");if(r.error)throw r.error;d=r.data||{};}catch(err){host.classList.add("hidden");console.warn(err);renderShortcuts({});return;}
+      renderShortcuts(d);
       const e=escapeHtml,items=[],n=k=>Number(d[k]||0),add=(cls,text,go)=>items.push({cls,text,go});
       const isM=currentProfile.role==="member";
       if(isM){
@@ -267,7 +310,7 @@
     byId("attnStrip").addEventListener("click",ev=>{const b=ev.target.closest("[data-attn]");if(!b)return;const it=byId("attnStrip")._items[Number(b.dataset.attn)];if(it&&it.go)goPage(it.go[0],it.go[1],it.go[2]);});
     async function loadDashboardData(){
       if(!supabaseClient||!currentProfile)return;
-      {const pg=byId("overviewPage"),pq=byId("pqCard");if(pg&&pq){if(currentProfile.role==="member")pg.prepend(pq);else pg.appendChild(pq);const oc=byId("objCard");if(oc)pg.prepend(oc);}if(typeof loadObjectiveCard==="function")loadObjectiveCard();const h=byId("teamTodaySection")?.querySelector("h2");if(h)h.textContent=currentProfile.role==="platform_admin"?"Teams today":"Today's team";}
+      {const pg=byId("overviewPage"),pq=byId("pqCard");if(pg&&pq){if(currentProfile.role==="member")pg.prepend(pq);else pg.appendChild(pq);const oc=byId("objCard");if(oc)pg.prepend(oc);const sc=byId("scBar");if(sc&&oc)oc.after(sc);}if(typeof loadObjectiveCard==="function")loadObjectiveCard();const h=byId("teamTodaySection")?.querySelector("h2");if(h)h.textContent=currentProfile.role==="platform_admin"?"Teams today":"Today's team";}
       loadAttention();
       loadDashboardMeeting();
       {const m=currentProfile.role==="member";["dashMembers","dashPending","dashLowStock"].forEach(id=>byId(id).closest(".stage8-stat").classList.toggle("hidden",m&&id!=="dashLowStock"));byId("dashUnread").closest(".stage8-stat").classList.add("hidden");}
