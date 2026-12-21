@@ -219,7 +219,7 @@
                 <h2>Add a doctor</h2><p class="hint" id="doctorCreateHint">Submit a doctor for approval.</p>
                 <form id="doctorCreateForm" class="doctor-form">
                   <div class="wide"><label for="doctorName">Doctor full name *</label><input id="doctorName" required maxlength="180" placeholder="Doctor name"></div>
-                  <div><label for="doctorSpecialty">Specialty</label><input id="doctorSpecialty" maxlength="160" placeholder="e.g. Cardiology" list="specialtyList" autocomplete="off"></div>
+                  <div><label for="doctorSpecialty">Specialty</label><select id="doctorSpecialty"><option value="">No specialty</option></select></div>
                   <div><label for="doctorClassification">Classification</label><select id="doctorClassification"><option value="">No classification</option></select></div>
                   <div class="wide"><label for="doctorLocations">Locations * (select one or more)</label><select id="doctorLocations" multiple required></select></div>
                   <div class="wide"><label for="doctorNotes">Notes</label><textarea id="doctorNotes" maxlength="2000"></textarea></div>
@@ -263,6 +263,12 @@
                   <div class="wide"><button class="action-btn" type="submit">Add classification</button></div>
                 </form>
                 <div id="classificationsList" class="doctor-note">Loading classifications…</div>
+                <h2 style="margin-top:22px">Specialties</h2><p class="hint">Every doctor's specialty is chosen from this list, so the same specialty is always written the same way. Add one here if it is missing.</p>
+                <form id="specialtyCreateForm" class="doctor-form">
+                  <div class="wide"><label for="newSpecialtyName">Specialty name *</label><input id="newSpecialtyName" required maxlength="80" dir="auto"></div>
+                  <div class="wide"><button class="action-btn" type="submit">Add specialty</button></div>
+                </form>
+                <div id="specialtiesList" class="doctor-note spec-list">Loading specialties…</div>
               </section>
             </div>
             <section class="doctor-card" id="doctorImportCard" data-sub="import">
@@ -280,7 +286,6 @@
               <h2 style="margin:22px 0 4px">Doctor changes waiting</h2><p class="hint" style="margin:0 0 8px">Changes supervisors asked for. Nothing changes until you approve.</p>
               <div id="doctorEditRequestsTable" class="admin-table-wrap"></div>
             </section>
-            <datalist id="specialtyList"></datalist>
             <section class="doctor-card" id="doctorBrowseCard" data-sub="browse">
               <div class="doctor-toolbar"><div><h2>Doctors</h2><p class="hint" style="margin:4px 0 0">Search by name or specialty. Pick one or more locations to narrow the list.</p></div></div>
               <div class="doctor-form">

@@ -209,6 +209,11 @@
         pendingLocationImport=[];await loadDoctorsData();const out=byId("locationImportResult");out.classList.remove("hidden");out.textContent=`Location import finished: ${added} added, ${failed.length} failed.`+(failed.length?` Details: ${failed.slice(0,10).join(" | ")}${failed.length>10?" | …":""}`:"");showDoctorMessage(`Location import completed: ${added} added, ${failed.length} failed.`,failed.length?"error":"success");
       }catch(err){showDoctorMessage(err.message,"error");}finally{setButtonBusy(confirmButton,false);}
     });
+    byId("specialtyCreateForm")?.addEventListener("submit",async e=>{
+      e.preventDefault();const b=e.submitter||e.target.querySelector("button");setButtonBusy(b,true,"Saving…");
+      try{const {error}=await supabaseClient.rpc("admin_add_specialty",{p_name:byId("newSpecialtyName").value});if(error)throw error;byId("newSpecialtyName").value="";await loadSpecialties(true);renderSpecialtyList();const ds=byId("doctorSpecialty");if(ds)ds.innerHTML=specOptions(ds.value);toast(T("Specialty added."),"success");}
+      catch(err){toast(err.message,"error");}finally{setButtonBusy(b,false);}
+    });
     byId("classificationCreateForm").addEventListener("submit",async e=>{
       e.preventDefault();const button=e.submitter;setButtonBusy(button,true);
       try{const {error}=await supabaseClient.rpc("admin_create_doctor_classification",{p_name:byId("newClassificationName").value.trim()});if(error)throw error;byId("classificationCreateForm").reset();await refreshDoctorsWithMessage("Classification added successfully.");}
@@ -246,13 +251,14 @@
     byId("doctorFilter").addEventListener("change",renderDoctorDirectory);
     byId("doctorSpecFilter").addEventListener("change",renderDoctorDirectory);
     async function editDoctorDialog(d,asRequest){
+      try{await loadSpecialties();}catch(err){console.warn(err);}
       const locIds=new Set(doctorData.doctorLocations.filter(x=>x.doctor_id===d.id).map(x=>x.location_id));
       const mine=new Set((doctorData.supLocs||[]).filter(x=>x.supervisor_id===currentProfile.id).map(x=>x.location_id));
       const cls=doctorData.classifications.filter(c=>c.is_active||c.id===d.classification_id).map(c=>`<option value="${escapeHtml(c.id)}"${c.id===d.classification_id?" selected":""}>${escapeHtml(c.name+(CLASS_MEANING[c.name]?" · "+T(CLASS_MEANING[c.name]):""))}</option>`).join("");
       const locs=doctorData.locations.filter(l=>locIds.has(l.id)||(l.is_active&&(!asRequest||mine.has(l.id)))).map(l=>`<option value="${escapeHtml(l.id)}"${locIds.has(l.id)?" selected":""}>${locLabel(l)}</option>`).join("");
       return openDialog(`<form class="doctor-form" data-form><h2 class="wide" style="margin:0;font-size:17px">${asRequest?"Request a change":"Edit doctor"}</h2>${asRequest?'<p class="wide hint" style="margin:0">The administrator must approve this before it takes effect.</p>':""}
         <div class="wide"><label for="edDocName">Full name *</label><input id="edDocName" required maxlength="180" value="${escapeHtml(d.full_name)}"></div>
-        <div><label for="edDocSpec">Specialty</label><input id="edDocSpec" maxlength="160" list="specialtyList" autocomplete="off" value="${escapeHtml(d.specialty||"")}"></div>
+        <div><label for="edDocSpec">Specialty</label><select id="edDocSpec">${specOptions(d.specialty)}</select></div>
         <div><label for="edDocClass">Class</label><select id="edDocClass"><option value="">No class</option>${cls}</select></div>
         <div class="wide"><label for="edDocLocs">Locations * (select one or more)</label><select id="edDocLocs" multiple size="6">${locs}</select></div>
         <div class="wide"><label for="edDocNotes">Notes</label><textarea id="edDocNotes" maxlength="2000">${escapeHtml(d.notes||"")}</textarea></div>

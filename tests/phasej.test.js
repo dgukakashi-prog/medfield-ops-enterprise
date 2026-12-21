@@ -355,7 +355,7 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('doctors: "Missing specialty" shows only those doctors',byId('doctorDirectoryTable').textContent.includes('قتيبة زيادة')&&!byId('doctorDirectoryTable').textContent.includes('سامر حسن'));
  byId('doctorFilter').value='cls:A';renderDoctorDirectory();
  ok('doctors: class filter',byId('doctorDirectoryTable').textContent.includes('سامر حسن')&&!byId('doctorDirectoryTable').textContent.includes('قتيبة زيادة'));
- renderDoctorsData();ok('doctors: specialty suggestions are filled',byId('specialtyList').querySelectorAll('option').length===1);
+ SPECIALTIES=[{name:'قلبية',sort_order:1,is_active:true},{name:'عينية',sort_order:2,is_active:true}];renderDoctorsData();await wait(20);ok('doctors: the specialty box offers the fixed list',byId('doctorSpecialty').tagName==='SELECT'&&byId('doctorSpecialty').textContent.includes('عينية'));
  byId('doctorFilter').value='';renderDoctorDirectory();
  byId('doctorDirectoryTable').querySelector('[data-doctor-edit="d1"]').click();await wait(20);
  const dlg=document.querySelector('dialog');
@@ -1406,6 +1406,19 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('classes: the doctor filter offers A+ and Z',[...byId('browseClass').options].some(o=>o.value==='A+')&&[...byId('browseClass').options].some(o=>o.value==='Z'));
  ok('classes: each class has its meaning',CLASS_MEANING['A+'].includes('most')&&CLASS_MEANING.Z.includes('almost no patients')&&trAr(CLASS_MEANING.Z)!==CLASS_MEANING.Z);
  ok('coverage: A+ ranks first and X after Z',classRank('A+')<classRank('A')&&classRank('Z')<classRank('X'));}
+ // specialties: one fixed list, chosen not typed
+ {const sc=supabaseClient;
+ supabaseClient={from:()=>({select:()=>({order:()=>({order:async()=>({data:[{name:'نسائية',sort_order:1,is_active:true},{name:'أذن أنف حنجرة',sort_order:7,is_active:true},{name:'قديم',sort_order:99,is_active:false}],error:null})})})})};
+ await loadSpecialties(true);
+ ok('specialties: the add-doctor box is a list, not free text',byId('doctorSpecialty').tagName==='SELECT'&&!byId('specialtyList'));
+ const o=specOptions('');
+ ok('specialties: only active specialties are offered',o.includes('أذن أنف حنجرة')&&!o.includes('قديم')&&o.includes('No specialty'));
+ ok("specialties: a doctor's current specialty stays selected even if it was switched off",specOptions('قديم').includes('value="قديم" selected'));
+ const box=document.createElement('select');box.innerHTML=specOptions('نسائية');
+ ok('specialties: the edit form shows the doctor specialty selected',box.value==='نسائية');
+ ok('specialties: the admin can add one',!!byId('specialtyCreateForm')&&!!byId('newSpecialtyName'));
+ ok('Arabic: specialties strings',trAr('Add specialty')!=='Add specialty'&&trAr('Choose a specialty from the list (قلب is not on it)')!=='Choose a specialty from the list (قلب is not on it)');
+ supabaseClient=sc;SPECIALTIES=[];}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;

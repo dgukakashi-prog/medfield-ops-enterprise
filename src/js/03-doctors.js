@@ -12,6 +12,12 @@
     function locDoctorCount(l){if(!l)return null;if(l.doctors!=null)return Number(l.doctors);const dl=doctorData.doctorLocations||[],ds=doctorData.doctors||[];if(!dl.length||!ds.length)return null;
       const key=dl.length+"/"+ds.length;if(locCountCache.key!==key){const act=new Set(ds.filter(d=>d.status==="active").map(d=>d.id)),m=new Map(),seen=new Set();dl.forEach(x=>{const k=x.doctor_id+"|"+x.location_id;if(act.has(x.doctor_id)&&!seen.has(k)){seen.add(k);m.set(x.location_id,(m.get(x.location_id)||0)+1);}});locCountCache={key,map:m};}
       return locCountCache.map.get(l.id)||0;}
+    // The fixed list of specialties (table doctor_specialties). Doctors can only have a specialty from it; the database turns old spellings into the list's name.
+    let SPECIALTIES=[];
+    async function loadSpecialties(force){if(SPECIALTIES.length&&!force)return SPECIALTIES;if(!supabaseClient)return SPECIALTIES;const {data,error}=await supabaseClient.from("doctor_specialties").select("name,sort_order,is_active").order("sort_order").order("name");if(error)throw error;SPECIALTIES=data||[];return SPECIALTIES;}
+    function specOptions(cur){const c=(cur||"").trim(),list=SPECIALTIES.filter(s=>s.is_active||s.name===c);return `<option value="">${escapeHtml(T("No specialty"))}</option>`+(c&&!list.some(s=>s.name===c)?`<option value="${escapeHtml(c)}" selected>${escapeHtml(c)}</option>`:"")+list.map(s=>`<option value="${escapeHtml(s.name)}"${s.name===c?" selected":""}>${escapeHtml(s.name)}</option>`).join("");}
+    function renderSpecialtyList(){const el=byId("specialtiesList");if(!el)return;const n=new Map();(doctorData.doctors||[]).filter(d=>d.status==="active").forEach(d=>{const k=(d.specialty||"").trim();if(k)n.set(k,(n.get(k)||0)+1);});
+      el.innerHTML=SPECIALTIES.length?SPECIALTIES.map(s=>`<span class="spec-item"><bdi>${escapeHtml(s.name)}</bdi> <b class="loc-n">${n.get(s.name)||0}</b></span>`).join(""):escapeHtml(T("No specialties yet."));}
     function locLabel(l){const n=locDoctorCount(l);return escapeHtml(l.name)+(n==null?"":` (${n})`);}
     function showDoctorMessage(message,type="success"){toast(message,type);}
     function doctorLocationNames(doctorId){
@@ -86,7 +92,7 @@
       byId("doctorCreateButton").textContent=isAdmin?"Create approved doctor":"Submit for approval";
       byId("doctorApprovalNote").textContent=isAdmin?"Doctors created by the Platform Admin are active immediately. Supervisor submissions appear in the approval queue.":"Your doctor submission remains pending until a Platform Administrator approves it.";
       fillDoctorSelect("doctorClassification",doctorData.classifications.filter(c=>c.is_active),"No classification",c=>c.name+(CLASS_MEANING[c.name]?" · "+T(CLASS_MEANING[c.name]):""));
-      const sl=byId("specialtyList");if(sl)sl.innerHTML=[...new Set(doctorData.doctors.map(d=>(d.specialty||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ar")).map(x=>`<option value="${escapeHtml(x)}"></option>`).join("");
+      loadSpecialties().then(()=>{const ds=byId("doctorSpecialty");if(ds){const cur=ds.value;ds.innerHTML=specOptions(cur);}renderSpecialtyList();}).catch(err=>console.warn(err));
       const activeLocations=doctorData.locations.filter(l=>l.is_active);
       const locEl=byId("doctorLocations");const chosen=[...locEl.selectedOptions].map(o=>o.value);
       locEl.innerHTML=activeLocations.map(l=>`<option value="${escapeHtml(l.id)}">${escapeHtml(l.name)}${l.address?" — "+escapeHtml(l.address):""}</option>`).join("");
