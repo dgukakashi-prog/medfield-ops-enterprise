@@ -58,6 +58,6 @@ This repo is public. Never commit secrets, emails, user ids or passwords here.
 5. Tell the owner in plain words what changed. Users may need to reopen the app once.
 
 ## Overview shortcuts
-- `#scBar` on the Overview (right after the team objective): members get Today's report, My plan, Find a doctor, Check a product; supervisors get Requests to decide, Team today, Meeting minutes, Reporting; the admin gets none. Code: `SC`, `renderShortcuts(d)` (called from `loadAttention` with `dashboard_attention` data), `loadScPlan` (plan_week, today's doctors), `tt.scLabel` from `renderTeamToday`.
-- Android icon shortcuts in `manifest.webmanifest` open `./?go=report|plan|doctor|product`; `renderShortcuts` runs the matching shortcut once and removes `?go` from the address.
+- `#scBar` on the Overview (right after the team objective): members get My plan, Request a gift (label: own gift requests still waiting), My tasks (open/overdue from `dashboard_attention`), Collect samples (inventory › My samples, scrolls to the collection form); supervisors get Requests to decide, Team today, Meeting minutes, Reporting; the admin gets none. Code: `SC`, `renderShortcuts(d)` (called from `loadAttention` with `dashboard_attention` data), `loadScPlan` (plan_week, today's doctors), `tt.scLabel` from `renderTeamToday`.
+- Android icon shortcuts in `manifest.webmanifest` open `./?go=plan|gift|tasks|collect`; `renderShortcuts` runs the matching shortcut once and removes `?go` from the address.
 

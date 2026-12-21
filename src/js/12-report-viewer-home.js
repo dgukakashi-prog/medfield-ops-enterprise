@@ -244,10 +244,10 @@
     // ---- Shortcuts on the Overview: the screens members and supervisors open every day ----
     const SC_GO=new URLSearchParams(location.search).get("go");let scPending=SC_GO;
     const SC={
-      report:{t:"Today's report",i:"📝",go:()=>goPage("visits",["visits","report"],()=>{byId("visitReportDate").value=todayISO();window.__keepVisitDate=true;})},
       plan:{t:"My plan",i:"🗓",go:()=>goPage("plan",["plan","mine"])},
-      doctor:{t:"Find a doctor",i:"🔎",go:()=>{goPage("doctors",["doctors","browse"]);setTimeout(()=>byId("browseSearch")?.focus(),250);}},
-      product:{t:"Check a product",i:"💊",go:()=>{const q=byId("pqSearch");if(!q)return;q.closest("section")?.scrollIntoView({behavior:"smooth",block:"center"});setTimeout(()=>q.focus(),200);}},
+      gift:{t:"Request a gift",i:"🎁",go:()=>goPage("gifts",["gifts","request"])},
+      tasks:{t:"My tasks",i:"☑",go:()=>goPage("tasks",["tasks","mine"])},
+      collect:{t:"Collect samples",i:"📦",go:()=>{goPage("inventory",["inventory","mine"]);setTimeout(()=>{const c=byId("memberCollectionCard");if(c&&!c.classList.contains("hidden")){c.scrollIntoView({behavior:"smooth",block:"start"});byId("collectProduct")?.focus({preventScroll:true});}},250);}},
       approvals:{t:"Requests to decide",i:"✅",go:()=>goPage("dayoff")},
       team:{t:"Team today",i:"👥",go:()=>{const s=byId("teamTodaySection");if(s&&!s.classList.contains("hidden"))s.scrollIntoView({behavior:"smooth",block:"start"});}},
       minutes:{t:"Meeting minutes",i:"🗒",go:()=>goPage("schedule",["schedule","minutes"])},
@@ -256,14 +256,14 @@
     function scSet(k,txt,cls){const el=document.querySelector(`#scBar [data-sc="${k}"] .sc-s`);if(!el)return;el.textContent=txt?T(txt):"";el.className="sc-s"+(cls?" "+cls:"");}
     function renderShortcuts(d){
       const bar=byId("scBar");if(!bar)return;const role=currentProfile?.role;
-      const keys=role==="member"&&currentProfile.status!=="suspended"?["report","plan","doctor","product"]:role==="supervisor"?["approvals","team","minutes","reporting"]:[];
+      const keys=role==="member"&&currentProfile.status!=="suspended"?["plan","gift","tasks","collect"]:role==="supervisor"?["approvals","team","minutes","reporting"]:[];
       if(!keys.length){bar.classList.add("hidden");bar.innerHTML="";return;}
       bar.innerHTML=keys.map(k=>`<button type="button" class="sc-btn" data-sc="${k}"><span class="sc-i" aria-hidden="true">${SC[k].i}</span><span class="sc-x"><span class="sc-t">${escapeHtml(T(SC[k].t))}</span><span class="sc-s"></span></span></button>`).join("");
       bar.classList.remove("hidden");
       const n=k=>Number(d[k]||0);
       if(role==="member"){
-        scSet("report",d.report_today==="submitted"?"✓ Submitted":d.report_today==="open"?"Not submitted yet":d.report_today==="not_expected"?"No report needed today":"",d.report_today==="submitted"?"ok":d.report_today==="open"?"warn":"");
-        loadScPlan();
+        scSet("tasks",n("tasks_overdue")?`${n("tasks_overdue")} overdue`:n("tasks_open")?`${n("tasks_open")} open`:"No open tasks",n("tasks_overdue")?"bad":n("tasks_open")?"warn":"ok");
+        loadScPlan();loadScGifts();
       }else{
         scSet("approvals",n("approvals")?`${n("approvals")} waiting`:"Nothing waiting",n("approvals")?"warn":"ok");
         scSet("reporting",n("missing")?`${n("missing")} not submitted`:"",n("missing")?"bad":"");
@@ -279,6 +279,10 @@
         const c=(day.items||[]).length,left=(day.items||[]).filter(i=>i.status!=="visited").length;
         scSet("plan",!c?"Nothing planned today":!left?"✓ All visited":`${c} ${c===1?"doctor":"doctors"} today`,!c?"warn":!left?"ok":"");
       }catch(_){scSet("plan","");}
+    }
+    async function loadScGifts(){
+      try{const r=await supabaseClient.from("gift_requests").select("id",{count:"exact",head:true}).eq("member_id",currentProfile.id).in("status",["pending_supervisor","pending_admin"]);if(r.error)throw r.error;
+        const c=Number(r.count||0);scSet("gift",c?`${c} waiting`:"");}catch(_){scSet("gift","");}
     }
     byId("scBar")?.addEventListener("click",e=>{const b=e.target.closest("[data-sc]");if(b&&SC[b.dataset.sc])SC[b.dataset.sc].go();});
 
