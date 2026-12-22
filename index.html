@@ -319,13 +319,14 @@
         <div id="inventoryManagementPage" class="hidden">
           <div class="doctor-wrap">
             <div class="doctor-stats">
-              <div class="doctor-stat"><small>Active products</small><strong id="invStatProducts">—</strong></div>
+              <div class="doctor-stat"><small id="invStatProductsLabel">Active products</small><strong id="invStatProducts">—</strong></div>
               <div class="doctor-stat" id="invStatCentralCard"><small>Central units</small><strong id="invStatCentral">—</strong></div>
               <div class="doctor-stat"><small id="invStatMemberLabel">Your inventory units</small><strong id="invStatMember">—</strong></div>
               <div class="doctor-stat"><small id="invStatLowLabel">Low-stock products</small><strong id="invStatLow">—</strong></div>
             </div>
             <section class="doctor-card" id="memberCollectionCard" data-sub="mine">
               <h2>Collect samples from office</h2><p class="hint">Collection is recorded immediately and added to your inventory.</p>
+              <div class="admin-empty hidden" id="collectEmpty">No samples in stock at the office right now.</div>
               <form id="memberCollectionForm" class="doctor-form">
                 <div><label for="collectProduct">Sample product *</label><select id="collectProduct" required><option value="">Select product</option></select></div>
                 <div><label for="collectQuantity">Quantity *</label><input id="collectQuantity" type="number" min="1" step="1" required placeholder="Enter quantity"></div>

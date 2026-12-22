@@ -55,7 +55,10 @@
       const centralTotal=inventoryData.central.reduce((n,x)=>n+Number(x.quantity),0);
       const memberTotal=[...balances.values()].reduce((n,x)=>n+x,0);
       const low=inventoryData.products.filter(p=>{const c=centralMap.get(p.id);return c&&Number(c.quantity)<=Number(c.minimum_quantity);}).length;
-      byId("invStatProducts").textContent=inventoryData.products.length;
+      // Members see only what the office has in stock; "inStock" is null for everyone else.
+      const shown=isMember?inventoryData.products.filter(p=>inventoryData.inStock?.has(p.id)):inventoryData.products;
+      byId("invStatProducts").textContent=shown.length;byId("invStatProductsLabel").textContent=isMember?"Products in stock":"Active products";
+      byId("memberCollectionForm").classList.toggle("hidden",isMember&&!shown.length);byId("collectEmpty").classList.toggle("hidden",!isMember||!!shown.length);
       byId("invStatCentral").textContent=isMember?"—":centralTotal.toLocaleString();
       byId("invStatMember").textContent=isMember?memberTotal.toLocaleString():"—";
       byId("invStatMemberLabel").textContent=isMember?"Your inventory units":"Member inventory units";
@@ -64,17 +67,17 @@
       byId("invStatCentralCard").classList.toggle("hidden",isMember);
       byId("catalogueTitle").textContent=isMember?"Sample catalogue":"Sample catalogue & stock";
       byId("catalogueHint").textContent=isMember?"Products you can collect from the office.":"Live product balances. Platform Admin can also set minimum stock thresholds.";
-      const options=inventoryData.products.map(p=>`<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join("");
+      const options=shown.map(p=>`<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join("");
       ["collectProduct","receiveProduct","adjustProduct"].forEach(id=>{const el=byId(id);if(el){const old=el.value;el.innerHTML='<option value="">Select product</option>'+options;el.value=old;}});
       const q=(byId("sampleSearch")?.value||"").trim().toLowerCase();
-      const matchedProducts=inventoryData.products.filter(p=>p.name.toLowerCase().includes(q));const rows=limitRows("catalogue",matchedProducts,q,renderInventoryData).map(p=>{
+      const matchedProducts=shown.filter(p=>p.name.toLowerCase().includes(q));const rows=limitRows("catalogue",matchedProducts,q,renderInventoryData).map(p=>{
         if(isMember)return `<tr><td><strong>${escapeHtml(p.name)}</strong></td></tr>`;
         const c=centralMap.get(p.id);const qty=c?Number(c.quantity):0;const min=c?Number(c.minimum_quantity):0;
         const stock=`${qty.toLocaleString()}${isLowStock(qty,min)?` <span class="status-tag pending">Low stock</span>`:""}`;
         const minimum=isAdmin?`<input type="number" min="0" step="1" value="${min}" data-minimum-value="${escapeHtml(p.id)}" style="width:80px;padding:6px;border:1px solid var(--bd);border-radius:6px"> <button class="action-btn secondary" data-save-minimum="${escapeHtml(p.id)}">Save</button>`:"—";
         return `<tr><td><strong>${escapeHtml(p.name)}</strong></td><td>${stock}</td><td>${minimum}</td></tr>`;
       }).join("");
-      byId("sampleCatalogueTable").innerHTML=rows?`<table class="admin-table"><thead><tr><th>Product</th>${isMember?"":"<th>Central availability</th><th>Minimum stock</th>"}</tr></thead><tbody>${rows}</tbody></table>${moreBar("catalogue",matchedProducts.length)}`:emptyAction("No matching sample products.",q?"Clear search":"","clear:sampleSearch");
+      byId("sampleCatalogueTable").innerHTML=rows?`<table class="admin-table"><thead><tr><th>Product</th>${isMember?"":"<th>Central availability</th><th>Minimum stock</th>"}</tr></thead><tbody>${rows}</tbody></table>${moreBar("catalogue",matchedProducts.length)}`:emptyAction(isMember&&!shown.length?"No samples in stock at the office right now.":"No matching sample products.",q?"Clear search":"","clear:sampleSearch");
       const invRows=inventoryData.products.map(p=>({name:p.name,quantity:balances.get(p.id)||0})).filter(x=>x.quantity!==0).sort((a,b)=>a.name.localeCompare(b.name));
       byId("memberInventoryTable").innerHTML=invRows.length?`<table class="admin-table"><thead><tr><th>Sample product</th><th>Current quantity</th></tr></thead><tbody>${invRows.map(x=>`<tr><td>${escapeHtml(x.name)}</td><td><strong>${x.quantity.toLocaleString()}</strong></td></tr>`).join("")}</tbody></table>`:'<div class="admin-empty">No sample inventory recorded yet.</div>';
       if(!isMember){
@@ -93,14 +96,15 @@
     async function loadInventoryData(){
       if(!supabaseClient||!currentProfile)return;
       try{
-        const [productsRows,centralRows,ledgerRows,transactions]=await Promise.all([
+        const [productsRows,centralRows,ledgerRows,transactions,inStock]=await Promise.all([
           fetchAllStage8Rows(()=>supabaseClient.from("sample_products").select("id,name,is_active").eq("is_active",true).eq("is_sample",true).order("name").order("id")),
           currentProfile.role==="member"?Promise.resolve([]):fetchAllStage8Rows(()=>supabaseClient.from("central_stock").select("product_id,quantity,minimum_quantity,updated_at").order("product_id")),
           fetchAllStage8Rows(()=>supabaseClient.from("member_inventory_ledger").select("member_id,product_id,quantity_delta,transaction_id,created_at").order("created_at").order("id")),
-          Promise.resolve([])
+          Promise.resolve([]),
+          currentProfile.role==="member"?supabaseClient.rpc("member_samples_in_stock").then(r=>{if(r.error)throw r.error;return new Set(Array.isArray(r.data)?r.data:[]);}):null
         ]);
         let people=[];if(currentProfile.role!=="member"){people=await peopleIndex();}
-        inventoryData={products:productsRows||[],central:centralRows||[],ledger:(ledgerRows||[]).filter(x=>x.member_id===currentProfile.id),transactions:transactions||[],people:new Map(people.map(p=>[p.id,p.full_name]))};
+        inventoryData={products:productsRows||[],central:centralRows||[],ledger:(ledgerRows||[]).filter(x=>x.member_id===currentProfile.id),transactions:transactions||[],inStock,people:new Map(people.map(p=>[p.id,p.full_name]))};
         renderInventoryData();if(["cards","dist"].includes(subState.inventory))loadTalkingPoints(true).catch(err=>console.warn(err));await loadInventoryHistory();
       }catch(err){showInventoryMessage(`Could not load inventory: ${err.message}`,"error");}
     }

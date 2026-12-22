@@ -53,7 +53,7 @@ const toasts=()=>[...document.querySelectorAll('#toastHost .toast')];
  const tables={sample_products:[{id:'p1',name:'Alpha'},{id:'p2',name:'Beta'},{id:'p3',name:'Gamma'}],central_stock:[{product_id:'p1',quantity:987,minimum_quantity:5}],
   member_inventory_ledger:[{member_id:'m1',product_id:'p1',quantity_delta:5},{member_id:'m1',product_id:'p2',quantity_delta:40},{member_id:'m1',product_id:'p3',quantity_delta:2},{member_id:'m1',product_id:'p3',quantity_delta:-2}]};
  const from=t=>{asked.push(t);const q=new Proxy({},{get:(_,k)=>k==='then'?res=>res({data:tables[t]||[],error:null,count:0}):k==='range'?(a)=>({then:res=>res({data:a?[]:(tables[t]||[]),error:null})}):()=>q});return q;};
- supabaseClient={from,rpc:async()=>({data:{doctor_visits:0,pharmacy_visits:0,reports_total:0,reports_submitted:0},error:null})};
+ supabaseClient={from,rpc:async n=>({data:n==='member_samples_in_stock'?['p1']:{doctor_visits:0,pharmacy_visits:0,reports_total:0,reports_submitted:0},error:null})};
  currentProfile={id:'m1',role:'member',status:'active'};
  await loadInventoryData();
  const cat=byId('sampleCatalogueTable').textContent;

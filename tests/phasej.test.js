@@ -1457,6 +1457,21 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('shortcuts: an icon shortcut a member cannot use does nothing',scPending==='approvals');scPending=null;
  ok('Arabic: shortcuts',trAr('1 overdue')==='1 متأخرة'&&trAr('3 open')==='3 مفتوحة'&&trAr('1 waiting')==='1 بالانتظار'&&trAr('Collect samples')!=='Collect samples'&&trAr('3 doctors today')==='3 طبيب اليوم'&&trAr('2 of 5 submitted')!=='2 of 5 submitted'&&trAr('Requests to decide')!=='Requests to decide');
  currentProfile=cp;supabaseClient=sc;byId('scBar').classList.add('hidden');}
+ // members see only samples the office has in stock
+ {const cp=currentProfile,sc=supabaseClient,iv=inventoryData;let stock=['a'],asked=[];
+ const tb={sample_products:[{id:'a',name:'Alpha'},{id:'b',name:'Beta'}],central_stock:[{product_id:'a',quantity:3,minimum_quantity:0},{product_id:'b',quantity:0,minimum_quantity:0}],member_inventory_ledger:[{member_id:'m1',product_id:'b',quantity_delta:4}]};
+ supabaseClient={rpc:async n=>{asked.push(n);return {data:n==='member_samples_in_stock'?stock:null,error:null};},from:t=>{const q=new Proxy({},{get:(_,k)=>k==='then'?r=>r({data:tb[t]||[],error:null,count:0}):k==='range'?a=>({then:r=>r({data:a?[]:(tb[t]||[]),error:null,count:0})}):()=>q});return q;}};
+ const opts=id=>[...byId(id).options].map(o=>o.value).filter(Boolean).join();
+ currentProfile={id:'m1',role:'member',status:'active'};await loadInventoryData();
+ ok('samples: a member can pick only products in stock',opts('collectProduct')==='a'&&!byId('memberCollectionForm').classList.contains('hidden')&&byId('collectEmpty').classList.contains('hidden'));
+ ok('samples: the member catalogue lists only products in stock',byId('sampleCatalogueTable').textContent.includes('Alpha')&&!byId('sampleCatalogueTable').textContent.includes('Beta')&&byId('invStatProducts').textContent==='1');
+ ok('samples: a member still sees what they hold when the office has run out',byId('memberInventoryTable').textContent.includes('Beta'));
+ stock=[];await loadInventoryData();
+ ok('samples: with nothing in stock the form gives way to a message',opts('collectProduct')===''&&byId('memberCollectionForm').classList.contains('hidden')&&!byId('collectEmpty').classList.contains('hidden')&&byId('sampleCatalogueTable').textContent.includes('No samples in stock'));
+ asked=[];currentProfile={id:'p1',role:'platform_admin',status:'active'};await loadInventoryData();
+ ok('samples: the admin still sees and receives every product',opts('receiveProduct')==='a,b'&&byId('sampleCatalogueTable').textContent.includes('Beta')&&!asked.includes('member_samples_in_stock'));
+ ok('Arabic: samples in stock',trAr('No samples in stock at the office right now.')!=='No samples in stock at the office right now.'&&trAr('Products in stock')!=='Products in stock');
+ currentProfile=cp;supabaseClient=sc;inventoryData=iv;}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;

@@ -1,6 +1,6 @@
 // Zyara service worker: caches the app shell so the app opens offline.
 // It never caches or intercepts Supabase traffic (data, auth, storage), so data is never stale or leaked.
-const V = "medfield-shell-v34";
+const V = "medfield-shell-v35";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./apple-touch-icon.png", "./fonts/plex-latin-400.woff2", "./fonts/plex-latin-600.woff2", "./fonts/plex-latin-700.woff2", "./fonts/plex-arabic-400.woff2", "./fonts/plex-arabic-600.woff2", "./fonts/plex-arabic-700.woff2"];
 const CDN = ["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2", "https://cdn.jsdelivr.net/npm/@e965/xlsx@0.20.3/dist/xlsx.full.min.js"];
 // On a slow connection, the saved copy opens after this many ms; the fresh copy is still saved for next time.
