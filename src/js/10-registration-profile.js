@@ -225,22 +225,45 @@
       try{
         const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();
         if(sub){await supabaseClient.rpc("delete_push_subscription",{p_endpoint:sub.endpoint});await sub.unsubscribe();toast("Alerts turned off for this device.","info");}
-        else{
+        else await turnOnAlerts();
+      }catch(err){toast(err.message,"error");}finally{setButtonBusy(b,false);await refreshChannels();}
+    });
+    async function turnOnAlerts(){
+          const reg=await navigator.serviceWorker.ready;
           const perm=await Notification.requestPermission();if(perm!=="granted")throw new Error("Permission was not given.");
           const ns=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64ToBytes(VAPID_PUBLIC)}),j=ns.toJSON();
           const r=await supabaseClient.rpc("save_push_subscription",{p_endpoint:ns.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth,p_user_agent:navigator.userAgent});if(r.error)throw r.error;
           toast("Alerts turned on for this device.","success");
-        }
-      }catch(err){toast(err.message,"error");}finally{setButtonBusy(b,false);await refreshChannels();}
-    });
-    byId("tgLinkButton").addEventListener("click",async e=>{
-      const b=e.currentTarget,bot=b.dataset.bot;if(!bot)return;setButtonBusy(b,true,"Working…");
+    }
+    // ---- Overview: a member or supervisor with neither phone alerts nor Telegram is asked to turn one on ----
+    const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent||"");
+    const alertsKey=()=>`zy.alerts.later.${currentProfile?.id}`;
+    async function loadAlertsCard(){
+      const c=byId("alertsCard");if(!c)return;const uid=currentProfile?.id,hide=()=>{c.classList.add("hidden");c.innerHTML="";};
+      if(!["member","supervisor"].includes(currentProfile?.role)||currentProfile.status!=="active"||Date.now()-Number(lsGet(alertsKey())||0)<7*864e5)return hide();
+      let tg={};try{const r=await supabaseClient.rpc("telegram_status");if(!r.error&&r.data&&typeof r.data==="object")tg=r.data;}catch(_){}
+      if(tg.linked||await currentPushSub())return hide();
+      if(currentProfile?.id!==uid)return;
+      const can=pushSupported(),blocked=can&&Notification.permission==="denied",iosFirst=!can&&isIOS();
+      if(!can&&!iosFirst&&!tg.bot)return hide();
+      const why=blocked?"Alerts are blocked for this site in your browser settings.":iosFirst?"On iPhone, first add Zyara to your Home Screen: tap Share, then Add to Home Screen, and open it from there.":"";
+      c.innerHTML=`<h2 style="margin:0 0 4px;font-size:17px">Turn on alerts</h2><p class="hint" style="margin:0">Get report reminders, answers to your requests and new tasks on this phone, even when Zyara is closed.</p>${why?`<p class="fine" style="margin:8px 0 0">${why}</p>`:""}
+        <div class="admin-actions" style="margin-top:12px">${can&&!blocked?'<button type="button" class="action-btn" data-al="push">Turn on alerts</button>':""}${tg.bot?'<button type="button" class="action-btn secondary" data-al="tg">Use Telegram</button>':""}<button type="button" class="action-btn secondary" data-al="later">Not now</button></div>`;
+      c.dataset.bot=tg.bot||"";c.classList.remove("hidden");
+    }
+    byId("alertsCard").addEventListener("click",async e=>{const b=e.target.closest("[data-al]");if(!b)return;
+      if(b.dataset.al==="later"){lsSet(alertsKey(),String(Date.now()));byId("alertsCard").classList.add("hidden");toast("You can turn alerts on any time in My profile.","info");return;}
+      if(b.dataset.al==="tg"){linkTelegram(b,byId("alertsCard").dataset.bot);return;}
+      setButtonBusy(b,true,"Working…");try{await turnOnAlerts();}catch(err){toast(err.message,"error");}finally{setButtonBusy(b,false);}await loadAlertsCard();});
+    byId("tgLinkButton").addEventListener("click",e=>linkTelegram(e.currentTarget,e.currentTarget.dataset.bot));
+    async function linkTelegram(b,bot){
+      if(!bot)return;setButtonBusy(b,true,"Working…");
       try{const r=await supabaseClient.rpc("telegram_new_link_code");if(r.error)throw r.error;
         window.open(`https://t.me/${encodeURIComponent(bot)}?start=${encodeURIComponent(r.data)}`,"_blank","noopener");
         toast("Press Start in Telegram, then come back here.","info");
-        let n=0;const t=setInterval(async()=>{n++;await refreshChannels();if(byId("tgLinkButton").classList.contains("hidden")||n>20)clearInterval(t);},4000);
+        let n=0;const t=setInterval(async()=>{n++;await refreshChannels();const done=byId("tgLinkButton").classList.contains("hidden");if(done||n>20)clearInterval(t);if(done)loadAlertsCard();},4000);
       }catch(err){toast(err.message,"error");}finally{setButtonBusy(b,false);}
-    });
+    }
     byId("tgUnlinkButton").addEventListener("click",async e=>{
       const b=e.currentTarget;if(!await askConfirm("Unlink Telegram?","You will stop receiving notifications in Telegram.","Unlink",true))return;
       setButtonBusy(b,true,"Working…");try{const r=await supabaseClient.rpc("telegram_unlink");if(r.error)throw r.error;toast("Telegram unlinked.","info");}catch(err){toast(err.message,"error");}finally{setButtonBusy(b,false);await refreshChannels();}

@@ -55,7 +55,7 @@
         <button class="navitem" data-page="plan"><span class="ico">☷</span>Visit plan</button>
         <button class="navitem" data-page="coaching"><span class="ico">✎</span>Coaching</button>
         <button class="navitem hidden" data-page="finance"><span class="ico">₤</span>Finance</button>
-        <button class="navitem" data-page="dayoff"><span class="ico">◷</span>Day-off management</button>
+        <button class="navitem" data-page="dayoff"><span class="ico">◷</span>Days off & requests</button>
         <button class="navitem" data-page="tasks"><span class="ico">☑</span>Tasks <span class="status-tag pending navbadge hidden" style="margin-inline-start:auto">0</span></button>
         <button class="navitem" data-page="gifts"><span class="ico">✦</span>Gifts <span class="status-tag pending navbadge hidden" style="margin-inline-start:auto">0</span></button>
         <button class="navitem" data-page="inventory"><span class="ico">▤</span>Inventory</button>
@@ -79,6 +79,8 @@
           <section id="objCard" class="obj-card hidden" aria-label="Team objective"></section>
           <nav id="scBar" class="sc-bar hidden" aria-label="Shortcuts"></nav>
           <section id="attnStrip" class="attn hidden" aria-label="Needs your attention"></section>
+          <section id="alertsCard" class="card hidden" style="margin-bottom:16px" aria-label="Alerts"></section>
+          <section id="setupCard" class="card hidden" style="margin-bottom:16px" aria-label="Setup"></section>
           <div class="card hidden" id="myDayCard" style="margin-bottom:16px"><div class="metric-label">My day</div>
             <div id="myDayHoliday" class="metric-value hidden" style="font-size:20px"></div>
             <div class="daysteps" id="myDaySteps" role="group" aria-label="Choose today's status">
@@ -441,6 +443,7 @@
                 <div class="wide"><label for="visitNotes">Visit notes</label><textarea id="visitNotes" maxlength="2000" placeholder="Optional visit details"></textarea></div>
                 <div><label for="visitSampleProduct">Samples distributed</label><select id="visitSampleProduct"><option value="">No samples</option></select><button type="button" class="tp-link" id="visitTpBtn">Product info</button></div>
                 <div><label for="visitSampleQuantity">Sample quantity</label><input id="visitSampleQuantity" type="number" min="1" step="1" placeholder="Quantity"></div>
+                <div class="wide" id="visitSampleMore"><div id="visitSampleChips" class="chips hidden"></div><button type="button" class="action-btn secondary" id="visitSampleAdd">+ Add another sample</button></div>
                 <div class="wide hidden" id="visitMissingField"><label>Products missing at this pharmacy</label><div id="visitMissingChips" class="chips"></div><button type="button" class="action-btn secondary" id="visitMissingBtn" style="margin-top:6px">Report a missing product</button></div>
                 <div class="wide" id="addVisitBar"><button class="action-btn" type="submit" id="addVisitButton">Save visit</button></div>
               </form>
@@ -475,10 +478,8 @@
               <div class="fine" id="svCount" role="status" style="margin:8px 0"></div>
               <div id="supervisorReportsTable" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading reports…</span><i></i><i></i><i></i></div></div>
               <div id="svPager" class="pager hidden"></div>
-              <div class="doctor-form" style="margin-top:14px"><div class="wide"><label for="supervisorReviewNote">Review note (optional)</label><textarea id="supervisorReviewNote" maxlength="1000" placeholder="Feedback for the member"></textarea></div></div>
               <div id="selectedReportVisits" class="admin-table-wrap" style="margin-top:14px"><div class="admin-empty">Open a report with the View button.</div></div>
-              <div class="sectionhead" style="margin-top:22px"><h2>Pending attendance & late-entry approvals</h2><button class="action-btn secondary" type="button" id="refreshExceptionQueueButton">Refresh</button></div>
-              <div id="supervisorExceptionQueue" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading approvals…</span><i></i><i></i><i></i></div></div>
+              <div class="admin-actions" style="margin-top:14px"><button class="action-btn secondary" type="button" id="svGoRequests">Requests to decide</button></div>
             </section>
           </div>
         </div>
@@ -501,9 +502,13 @@
               <div class="admin-note" style="margin-top:12px">Requests must be made before the day off, or on the same day before 2:00 PM. Friday is the weekly holiday and cannot be requested. Same-team overlapping requests are flagged for your attention.</div>
             </section>
             <section class="doctor-card" id="supervisorDayOffQueueCard">
-              <div class="doctor-toolbar"><div><h2>Requests awaiting your decision</h2><p class="hint" style="margin:4px 0 0">Review each member’s requests in earliest-requested order. Paid allowance is checked again when approving.</p></div><button class="action-btn secondary" id="refreshDayOffQueueButton" type="button">Refresh</button></div>
+              <div class="doctor-toolbar"><div><h2>Days off to decide</h2><p class="hint" style="margin:4px 0 0">Review each member’s requests in earliest-requested order. Paid allowance is checked again when approving.</p></div><button class="action-btn secondary" id="refreshDayOffQueueButton" type="button">Refresh</button></div>
               <div id="supervisorDayOffQueue" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading requests…</span><i></i><i></i><i></i></div></div>
               <div id="dayOffQueuePager" class="pager hidden"></div>
+            </section>
+            <section class="doctor-card" id="exceptionQueueCard">
+              <div class="doctor-toolbar"><div><h2>Attendance, late entries and late reports</h2><p class="hint" style="margin:4px 0 0">Admin days, double visits, late-entry requests and the reasons for late reports.</p></div><button class="action-btn secondary" type="button" id="refreshExceptionQueueButton">Refresh</button></div>
+              <div id="supervisorExceptionQueue" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading approvals…</span><i></i><i></i><i></i></div></div>
             </section>
             <section class="doctor-card">
               <div class="doctor-toolbar"><div><h2 id="dayOffCalendarTitle">Day-off calendar & request history</h2><p class="hint" style="margin:4px 0 0">Approved days are shown here for members and their supervisors.</p></div><button class="action-btn secondary" id="refreshDayOffCalendarButton" type="button">Refresh</button></div>
@@ -540,7 +545,7 @@
             <div class="stage8-stat"><small>Doctor visits</small><strong id="anDoctorVisits">—</strong><span>Including approved credits</span></div>
             <div class="stage8-stat"><small>Pharmacy visits</small><strong id="anPharmacyVisits">—</strong><span>Not counted in doctor target</span></div>
             <div class="stage8-stat"><small>Reports submitted</small><strong id="anReportsSubmitted">—</strong><span id="anReportsTotal">Of all daily reports</span></div>
-            <div class="stage8-stat"><small>12+ doctor report rate</small><strong id="anTargetRate">—</strong><span>Share of submitted reports with 12 or more doctor visits</span></div>
+            <div class="stage8-stat"><small>Reports that met the target</small><strong id="anTargetRate">—</strong><span>Submitted reports that reached the member's daily doctor target</span></div>
           </div>
           <div class="section stage8-layout">
             <section class="stage8-panel"><h2>Daily doctor visits</h2><p class="hint">Daily totals across reports visible to your account.</p><div id="analyticsDailyChart" class="stage8-bars"><div class="stage8-empty">Choose a date range and update analytics.</div></div></section>
@@ -622,7 +627,7 @@
             <div id="scheduleHistoryTable" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading schedule…</span><i></i><i></i><i></i></div></div>
           </section>
           <section class="stage8-panel section" data-sub="holidays">
-            <h2>National holidays</h2><p class="hint">On a national holiday members do not choose a status or enter a report, and each working day removed from the visit target is worth 12 doctor visits. Fridays and team meeting days are already excluded.</p>
+            <h2>National holidays</h2><p class="hint">On a national holiday members do not choose a status or enter a report, and each working day off lowers the visit target by one day's visits. Fridays and team meeting days are already excluded.</p>
             <form id="holidayForm" class="admin-form hidden">
               <div><label for="holidayName">Holiday name *</label><input id="holidayName" maxlength="120" required placeholder="For example Eid al-Fitr"></div>
               <div><label for="holidayFrom">First day *</label><input id="holidayFrom" type="date" required></div>

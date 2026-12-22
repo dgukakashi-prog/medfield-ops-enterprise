@@ -28,7 +28,7 @@
       byId("visitEntryForm").classList.remove("hidden");byId("submitVisitReportButton").disabled=true;
       byId("visitReportStatus").textContent="Offline mode: new visits are saved on this device and sync automatically when you are back online. Submit the daily report after syncing.";
       byId("dailyVisitRows").innerHTML='<div class="admin-empty">Saved visits appear below under Waiting to sync.</div>';
-      renderOfflineQueue();return true;
+      renderOfflineQueue();applyPendingPick();return true;
     }
     function renderOfflineQueue(){
       const box=byId("offlineQueueBox");updateOfflineBanner();if(currentProfile?.role==="member")fillSampleOptions();
@@ -46,14 +46,12 @@
       if(new Date(date+"T12:00:00").getDay()===5)return bad("Friday is the weekly holiday");
       if(type==="doctor"&&!doctorId)return bad("Select a doctor from your assigned list");
       if(type==="pharmacy"&&!pharm)return bad("Enter a pharmacy name");
-      const product=byId("visitSampleProduct").value,qty=Number(byId("visitSampleQuantity").value);
-      if(product&&(!Number.isInteger(qty)||qty<=0))return bad("Enter a valid positive sample quantity.");
-      {const av=product?sampleAvailable(product):null;if(av!==null&&qty>av)return bad(`Only ${av} available in your inventory for this sample.`);}
+      let samples;try{samples=collectVisitSamples();}catch(err){return bad(err.message);}
       const q=loadQueue();
       if(type==="doctor"&&q.some(x=>x.date===date&&x.doctorId===doctorId))return bad("This doctor is already recorded in this report");
       if(q.filter(x=>x.date===date).length>=20)return bad("Daily limit of 20 visits reached");
       const doc=visitData.doctors.find(d=>d.id===doctorId);
-      q.push({cid:cid||crypto.randomUUID(),date,type,doctorId,label:type==="doctor"?(doc?.full_name||"Doctor"):pharm,specialty:type==="doctor"?(byId("visitSpecialty").value.trim()||doc?.specialty||null):null,pharmacy:pharm,locationId:type==="doctor"?(byId("visitLocation").value||null):null,notes:byId("visitNotes").value.trim()||null,sample:product?{product_id:product,quantity:qty}:null,missing:type==="pharmacy"?mp.picked.slice():[],savedAt:Date.now(),fatal:false,error:null});
+      q.push({cid:cid||crypto.randomUUID(),date,type,doctorId,label:type==="doctor"?(doc?.full_name||"Doctor"):pharm,specialty:type==="doctor"?(byId("visitSpecialty").value.trim()||doc?.specialty||null):null,pharmacy:pharm,locationId:type==="doctor"?(byId("visitLocation").value||null):null,notes:byId("visitNotes").value.trim()||null,samples,missing:type==="pharmacy"?mp.picked.slice():[],savedAt:Date.now(),fatal:false,error:null});
       try{saveQueue(q);}catch(err){return bad(err.message);}
       resetVisitFormKeepLocation();renderOfflineQueue();
       showVisitsMessage(navigator.onLine?"Weak connection: visit saved on this device and will sync automatically.":"Offline: visit saved on this device and will sync automatically when you are back online.","warning");
@@ -71,7 +69,7 @@
           try{
             let rid=reports.get(item.date);
             if(!rid){const older=item.date<shiftISO(todayISO(),-1);const {data,error}=await supabaseClient.rpc(older?"member_open_approved_late_report":"member_open_daily_report",{p_visit_date:item.date});if(error)throw error;rid=data;reports.set(item.date,rid);}
-            const {data:qVid,error}=await supabaseClient.rpc("member_add_visit",{p_daily_report_id:rid,p_visit_type:item.type,p_doctor_id:item.doctorId,p_doctor_name:null,p_specialty:item.specialty,p_pharmacy_name:item.pharmacy,p_location_id:item.locationId,p_notes:item.notes,p_samples:item.sample?[item.sample]:[],p_client_id:item.cid});
+            const {data:qVid,error}=await supabaseClient.rpc("member_add_visit",{p_daily_report_id:rid,p_visit_type:item.type,p_doctor_id:item.doctorId,p_doctor_name:null,p_specialty:item.specialty,p_pharmacy_name:item.pharmacy,p_location_id:item.locationId,p_notes:item.notes,p_samples:queuedSamples(item),p_client_id:item.cid});
             if(error)throw error;
             if(item.missing&&item.missing.length)await saveMissingFor(qVid,item.missing);
             item.done=true;synced++;

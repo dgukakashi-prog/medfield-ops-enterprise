@@ -1472,6 +1472,58 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('samples: the admin still sees and receives every product',opts('receiveProduct')==='a,b'&&byId('sampleCatalogueTable').textContent.includes('Beta')&&!asked.includes('member_samples_in_stock'));
  ok('Arabic: samples in stock',trAr('No samples in stock at the office right now.')!=='No samples in stock at the office right now.'&&trAr('Products in stock')!=='Products in stock');
  currentProfile=cp;supabaseClient=sc;inventoryData=iv;}
+ // ---- release: requests page, several samples, fix/delete, targets, alerts, setup, next report ----
+ {const cp=currentProfile,sc=supabaseClient,vd={...visitData},od={...orgData};const calls=[];let rpc={};
+ const mk=rows=>{const q={};['select','eq','neq','order','in','is','not','limit','range','gte','lte','or','maybeSingle','single'].forEach(k=>q[k]=()=>q);q.then=r=>r({data:rows||[],error:null,count:0});return q;};
+ supabaseClient={rpc:async(n,a)=>{calls.push([n,a]);return {data:typeof rpc[n]==='function'?rpc[n](a):rpc[n]===undefined?null:rpc[n],error:null};},from:()=>mk([])};
+ ok('requests: the late and attendance list is on the days-off page',!!byId('dayOffManagementPage').querySelector('#supervisorExceptionQueue')&&!byId('visitsManagementPage').querySelector('#supervisorExceptionQueue'));
+ ok('requests: the shared review note box is gone',!byId('supervisorReviewNote'));
+ currentProfile={id:'m1',role:'member',status:'active'};
+ visitData.products=[{id:'p1',name:'Alpha',available:5},{id:'p2',name:'Beta',available:4}];visitData.visitSamples=[{visit_id:'v1',product_id:'p1',quantity:2}];
+ visitData.report={id:'r1',status:'open',visit_date:'2026-12-14'};visitData.locations=[{id:'l1',name:'Mezzeh'}];visitData.doctors=[{id:'d1',full_name:'Dr A',location_id:'l1'}];
+ visitData.visits=[{id:'v1',visit_type:'pharmacy',pharmacy_name:'City',created_at:'2026-12-14T08:00:00Z',notes:'x'}];
+ vsPicked=[];fillSampleOptions();byId('visitSampleProduct').value='p1';byId('visitSampleQuantity').value='2';byId('visitSampleAdd').click();
+ ok('samples: added one waits as a chip and the form is free again',vsPicked.length===1&&byId('visitSampleChips').textContent.includes('Alpha')&&byId('visitSampleProduct').value===''&&sampleAvailable('p1')===3);
+ byId('visitSampleProduct').value='p2';byId('visitSampleQuantity').value='1';
+ ok('samples: the chip and the form are sent together',JSON.stringify(collectVisitSamples())===JSON.stringify([{product_id:'p1',quantity:2},{product_id:'p2',quantity:1}]));
+ byId('visitSampleProduct').value='p1';byId('visitSampleQuantity').value='4';let em='';try{collectVisitSamples();}catch(e){em=e.message;}
+ ok('samples: chips count against what is available',em.includes('Only 3 available'));
+ byId('visitSampleProduct').value='';byId('visitSampleQuantity').value='';byId('visitSampleChips').querySelector('[data-vs-x]').click();ok('samples: a chip can be removed',!vsPicked.length&&byId('visitSampleChips').classList.contains('hidden'));
+ ok('offline: old queued visits with one sample still sync',queuedSamples({sample:{product_id:'p1',quantity:1}}).length===1&&queuedSamples({samples:[{},{}]}).length===2&&queuedSamples({sample:null}).length===0);
+ renderVisitRows();ok('visits: old visit in an open report can be corrected and deleted',!!byId('dailyVisitRows').querySelector('[data-correct-visit]')&&!!byId('dailyVisitRows').querySelector('[data-delete-visit]'));
+ byId('dailyVisitRows').querySelector('[data-correct-visit]').click();await wait(30);let dl=[...document.querySelectorAll('dialog')].pop();
+ ok('correct: shows the samples of the visit',dl.querySelector('[data-cv-p]').value==='p1'&&dl.querySelector('[data-cv-q]').value==='2');
+ dl.querySelector('[data-cv-q]').value='6';dl.returnValue='ok';dl.dispatchEvent(new Event('close'));await wait(60);
+ const cc=calls.find(c=>c[0]==='member_correct_visit');ok('correct: the new sample quantity is sent',cc&&JSON.stringify(cc[1].p_samples)===JSON.stringify([{product_id:'p1',quantity:6}]));
+ visitData.report={id:'r1',status:'open',visit_date:'2026-12-14'};visitData.visits=[{id:'v1',visit_type:'pharmacy',pharmacy_name:'City',created_at:'2026-12-14T08:00:00Z'}];renderVisitRows();
+ byId('dailyVisitRows').querySelector('[data-delete-visit]').click();await wait(30);ok('delete: asks first',!calls.some(c=>c[0]==='member_delete_visit'));
+ document.querySelector('dialog [data-ok]').click();await wait(60);ok('delete: then deletes that visit',calls.some(c=>c[0]==='member_delete_visit'&&c[1].p_visit_id==='v1'));
+ visitData.report={id:'r1',status:'submitted',visit_date:'2026-12-14'};visitData.visits=[{id:'v1',visit_type:'pharmacy',pharmacy_name:'City',created_at:'2026-12-14T08:00:00Z'}];renderVisitRows();
+ ok('visits: after submitting, an old visit is locked',!byId('dailyVisitRows').querySelector('[data-correct-visit],[data-delete-visit]'));
+ visitData.report={id:'r1',status:'open',visit_date:'2026-12-14'};byId('visitReportDate').value='2026-12-14';byId('visitLocation').innerHTML='<option value=""></option><option value="l1">Mezzeh</option>';visitData.doctorLocations=[{doctor_id:'d1',location_id:'l1'}];
+ pendingPick={doc:'zz',loc:'l1',date:'2026-12-13',at:Date.now()};byId('visitLocation').value='';applyPendingPick();ok('record visit: another date is left alone',byId('visitLocation').value==='');
+ pendingPick={doc:'d1',loc:'l1',date:'2026-12-14',at:Date.now()};applyPendingPick();ok('record visit: the area is chosen',byId('visitLocation').value==='l1');pendingPick=null;
+ rpc={dashboard_attention:{role:'member',reports_unsent:[{date:'2026-12-10',visits:3}]}};await loadAttention();
+ ok('unsent: an old saved report is shown',byId('attnStrip').textContent.includes('2026-12-10')&&byId('attnStrip').textContent.includes('Never submitted'));
+ rpc={telegram_status:{linked:false,bot:'zzbot'}};localStorage.removeItem(alertsKey());await loadAlertsCard();
+ ok('alerts: the card asks when nothing is on',!byId('alertsCard').classList.contains('hidden')&&!!byId('alertsCard').querySelector('[data-al="tg"]'));
+ byId('alertsCard').querySelector('[data-al="later"]').click();await loadAlertsCard();ok('alerts: Not now hides it for a while',byId('alertsCard').classList.contains('hidden'));localStorage.removeItem(alertsKey());
+ rpc={telegram_status:{linked:true,bot:'zzbot'}};await loadAlertsCard();ok('alerts: no card when Telegram is linked',byId('alertsCard').classList.contains('hidden'));
+ currentProfile={id:'adm',role:'platform_admin',status:'active'};localStorage.removeItem(setupKey());
+ rpc={admin_setup_status:{never_signed_in:['<b>Zed</b>','Amal'],no_team:[],no_stock:true,no_selling_points:0}};await loadSetupCard();
+ ok('setup: lists only what is missing, names escaped',byId('setupCard').querySelectorAll('li').length===2&&byId('setupCard').textContent.includes('<b>Zed</b>'));
+ byId('setupCard').querySelector('[data-setup-hide="no_stock"]').click();await wait(30);ok('setup: Not needed hides a line',byId('setupCard').querySelectorAll('li').length===1);localStorage.removeItem(setupKey());
+ currentProfile={id:'m1',role:'member',status:'active'};await loadSetupCard();ok('setup: only the admin sees it',byId('setupCard').classList.contains('hidden'));
+ currentProfile={id:'adm',role:'platform_admin',status:'active'};orgData.profiles=[{id:'m1',full_name:'Kamal',role:'member',status:'active',email:'a'}];orgData.targets={m1:{weekly:30,part_time:true}};
+ ok('target: label shows part-time',targetLabel('m1')==='Visit target: 30 (part-time)'&&targetLabel('zz')==='Visit target: 60');
+ editMemberTarget('m1');await wait(20);dl=[...document.querySelectorAll('dialog')].pop();ok('target: a field day is a fifth',dl.querySelector('#mtDay').textContent==='6');
+ dl.querySelector('#mtWeekly').value='2';dl.querySelector('[data-ok]').click();ok('target: too small is refused',!dl.querySelector('[data-err]').classList.contains('hidden'));
+ dl.querySelector('#mtWeekly').value='40';dl.querySelector('[data-ok]').click();await wait(40);ok('target: saved for that member',calls.some(c=>c[0]==='admin_set_member_target'&&c[1].p_member_id==='m1'&&c[1].p_weekly===40&&c[1].p_part_time===true));
+ calls.length=0;rpc={reports_page:{rows:[{id:'r1',status:'submitted'},{id:'r2',status:'submitted'}]}};await openNextReview('r1').catch(()=>null);
+ ok('review: goes on to the next waiting report',calls.some(c=>c[0]==='report_detail'&&JSON.stringify(c[1]).includes('r2')));
+ calls.length=0;rpc={reports_page:{rows:[]}};await openNextReview('r2');ok('review: stops when none are left',!calls.some(c=>c[0]==='report_detail'));
+ ok('Arabic: new texts',['Record visit','Setup checklist','Turn on alerts','Not now','Reviewed, next report','Days off & requests','Teams without members: 3','Visit target: 30 (part-time)','Never submitted:'].every(k=>trAr(k)&&trAr(k)!==k));
+ closeReportViewer();document.querySelectorAll('dialog').forEach(x=>x.remove());Object.assign(visitData,vd);Object.assign(orgData,od);vsPicked=[];supabaseClient=sc;currentProfile=cp;}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;

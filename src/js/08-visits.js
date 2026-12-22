@@ -49,7 +49,9 @@
       }catch(err){progress.textContent="—";note.textContent="Target could not be loaded";console.warn("Cycle target load failed:",err);}
     }
     function renderVisitRows(){
-      const rows=visitData.visits.map(v=>{const editable=(Date.now()-new Date(v.created_at).getTime())<=600000;const samples=(visitData.visitSamples||[]).filter(x=>x.visit_id===v.id).map(x=>{const product=visitData.products.find(p=>p.id===x.product_id);return `${escapeHtml(product?.name||"Sample")} × ${Number(x.quantity)}`;}).join("; ")||"—";const offPlan=v.visit_type==="doctor"&&(visitData.plan||[]).length&&visitData.planDate===visitData.report?.visit_date&&!(visitData.plan||[]).some(x=>x.doctor_id===v.doctor_id);return `<tr><td>${escapeHtml(v.visit_type)}</td><td>${escapeHtml(v.doctor_name_snapshot||v.pharmacy_name||"—")}${offPlan?' <span class="status-tag inactive" title="This doctor was not in the plan for this day">Not planned</span>':""}</td><td>${escapeHtml(v.specialty_snapshot||"—")}</td><td>${escapeHtml(visitData.locations.find(x=>x.id===v.location_id)?.name||"—")}</td><td>${escapeHtml(samples)}</td><td>${escapeHtml(v.notes||"—")}${(()=>{const ms=(visitData.missing||[]).filter(x=>x.visit_id===v.id);return ms.length?`<div class="mp-note"><span class="status-tag pending">Missing</span> ${ms.map(x=>escapeHtml(mpName(x.product_id))).join(", ")}</div>`:"";})()}</td><td>${editable?`<button class="action-btn secondary" data-correct-visit="${escapeHtml(v.id)}" data-current-notes="${escapeHtml(v.notes||"")}">Correct visit</button>`:'—'}</td></tr>`;}).join("");
+      const isOpen=visitData.report?.status==="open";
+      // A visit can be corrected or deleted until the report is submitted; after that only within 10 minutes of saving it.
+      const rows=visitData.visits.map(v=>{const editable=isOpen||(Date.now()-new Date(v.created_at).getTime())<=600000;const samples=(visitData.visitSamples||[]).filter(x=>x.visit_id===v.id).map(x=>{const product=visitData.products.find(p=>p.id===x.product_id);return `${escapeHtml(product?.name||"Sample")} × ${Number(x.quantity)}`;}).join("; ")||"—";const offPlan=v.visit_type==="doctor"&&(visitData.plan||[]).length&&visitData.planDate===visitData.report?.visit_date&&!(visitData.plan||[]).some(x=>x.doctor_id===v.doctor_id);return `<tr><td>${escapeHtml(v.visit_type)}</td><td>${escapeHtml(v.doctor_name_snapshot||v.pharmacy_name||"—")}${offPlan?' <span class="status-tag inactive" title="This doctor was not in the plan for this day">Not planned</span>':""}</td><td>${escapeHtml(v.specialty_snapshot||"—")}</td><td>${escapeHtml(visitData.locations.find(x=>x.id===v.location_id)?.name||"—")}</td><td>${escapeHtml(samples)}</td><td>${escapeHtml(v.notes||"—")}${(()=>{const ms=(visitData.missing||[]).filter(x=>x.visit_id===v.id);return ms.length?`<div class="mp-note"><span class="status-tag pending">Missing</span> ${ms.map(x=>escapeHtml(mpName(x.product_id))).join(", ")}</div>`:"";})()}</td><td>${editable?`<button class="action-btn secondary" data-correct-visit="${escapeHtml(v.id)}" data-current-notes="${escapeHtml(v.notes||"")}">Correct visit</button>${isOpen?` <button class="action-btn danger" data-delete-visit="${escapeHtml(v.id)}">Delete</button>`:""}`:'—'}</td></tr>`;}).join("");
       const credit=Number(visitData.report?.credited_doctor_visits||0);const creditRow=credit?`<tr><td>Double Visit credit</td><td>Additional doctor visits</td><td>—</td><td>—</td><td>—</td><td>${credit} credited after supervisor approval</td><td>—</td></tr>`:"";
       byId("dailyVisitRows").innerHTML=(rows||creditRow)?`<table class="admin-table"><thead><tr><th>Type</th><th>Name</th><th>Specialty</th><th>Location</th><th>Samples distributed</th><th>Notes</th><th>Correction</th></tr></thead><tbody>${rows}${creditRow}</tbody></table>`:'<div class="admin-empty">No visits have been added to this report yet.</div>'.replace("</div>",currentProfile?.role==="member"&&visitData.report?.status!=="submitted"?`<div class="empty-next"><button type="button" class="action-btn secondary" data-go="focus:visitType">Add a visit</button></div></div>`:"</div>");
       renderVisitCounts();byId("submitVisitReportButton").disabled=!visitData.report||visitData.report.status!=="open"||(visitData.visits.length===0&&credit===0);
@@ -61,8 +63,47 @@
       fillVisitDoctors();
     }
     // ---- Samples the member can hand out: only what is in their own inventory, with the number available ----
-    function queuedSampleTotals(){const t={};try{loadQueue().forEach(x=>{if(x.sample&&!x.fatal)t[x.sample.product_id]=(t[x.sample.product_id]||0)+Number(x.sample.quantity||0);});}catch(_){}return t;}
-    function sampleAvailable(pid){const p=visitData.products.find(x=>x.id===pid);if(!p||p.available===undefined)return null;return Math.max(0,Number(p.available)-(queuedSampleTotals()[pid]||0));}
+    // Several products can be left at one visit: the ones already added wait in vsPicked, the one in the form is added on save.
+    let vsPicked=[];
+    const queuedSamples=x=>Array.isArray(x.samples)?x.samples:x.sample?[x.sample]:[];
+    function takeFormSample(){
+      const product=byId("visitSampleProduct").value,raw=byId("visitSampleQuantity").value,qty=Number(raw);
+      if(!product){if(raw)throw new Error("Select a sample product or clear the quantity.");return null;}
+      if(!Number.isInteger(qty)||qty<=0)throw new Error("Enter a valid positive sample quantity.");
+      const av=sampleAvailable(product);if(av!==null&&qty>av)throw new Error(`Only ${av} available in your inventory for this sample.`);
+      return {product_id:product,quantity:qty};
+    }
+    const mergeSamples=list=>[...list.reduce((m,s)=>m.set(s.product_id,(m.get(s.product_id)||0)+s.quantity),new Map())].map(([product_id,quantity])=>({product_id,quantity}));
+    function collectVisitSamples(){const s=takeFormSample();return mergeSamples(s?[...vsPicked,s]:vsPicked);}
+    function renderVisitSampleChips(){const box=byId("visitSampleChips");box.classList.toggle("hidden",!vsPicked.length);
+      box.innerHTML=vsPicked.map((s,i)=>`<span class="chip"><bdi>${escapeHtml(visitData.products.find(p=>p.id===s.product_id)?.name||"Sample")}</bdi> × ${s.quantity}<button type="button" class="chip-x" data-vs-x="${i}" aria-label="Remove">×</button></span>`).join("");}
+    byId("visitSampleAdd").addEventListener("click",()=>{
+      try{const s=takeFormSample();if(!s){toast("Choose a sample product first.","info");byId("visitSampleProduct").focus();return;}
+        vsPicked=mergeSamples([...vsPicked,s]);byId("visitSampleProduct").value="";byId("visitSampleQuantity").value="";renderVisitSampleChips();fillSampleOptions();byId("visitSampleProduct").focus();
+      }catch(err){showVisitsMessage(err.message,"error");}
+    });
+    byId("visitSampleChips").addEventListener("click",e=>{const x=e.target.closest("[data-vs-x]");if(x){vsPicked.splice(Number(x.dataset.vsX),1);renderVisitSampleChips();fillSampleOptions();}});
+    // ---- "Record visit" on a planned doctor: opens the form for that day with the area and doctor chosen ----
+    let pendingPick=null;
+    function applyPendingPick(){
+      const p=pendingPick;if(!p||Date.now()-p.at>20000||byId("visitReportDate").value!==p.date)return;
+      if(visitData.report&&visitData.report.status!=="open"){pendingPick=null;toast("This day's report was already submitted.","warning");return;}
+      const ty=byId("visitType"),l=byId("visitLocation"),d=byId("visitDoctor");
+      if(ty.value!=="doctor"){ty.value="doctor";ty.dispatchEvent(new Event("change"));}
+      l.value=p.loc;if(l.value!==p.loc)return;fillVisitDoctors();
+      d.value=p.doc;if(d.value!==p.doc)return;d.dispatchEvent(new Event("change"));
+      if(!p.done){p.done=true;byId("visitEntryForm").scrollIntoView?.({behavior:"smooth",block:"start"});setTimeout(()=>byId("visitNotes").focus({preventScroll:true}),350);}
+    }
+    ["visitLocation","visitDoctor","visitType"].forEach(id=>byId(id).addEventListener("change",e=>{if(e.isTrusted)pendingPick=null;}));
+    async function recordPlannedVisit(doc,loc,date){
+      pendingPick={doc,loc,date,at:Date.now(),done:false};
+      goPage("visits",["visits","report"],()=>{byId("visitReportDate").value=date;window.__keepVisitDate=true;});
+      await new Promise(r=>setTimeout(r,900));
+      if(pendingPick&&!pendingPick.done&&visitData.locations.length)await openOrLoadVisitReport(false);
+    }
+    document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-plan-record]");if(b)recordPlannedVisit(b.dataset.planRecord,b.dataset.loc,b.dataset.date);});
+    function queuedSampleTotals(){const t={};try{loadQueue().forEach(x=>{if(!x.fatal)queuedSamples(x).forEach(s=>{t[s.product_id]=(t[s.product_id]||0)+Number(s.quantity||0);});});}catch(_){}return t;}
+    function sampleAvailable(pid){const p=visitData.products.find(x=>x.id===pid);if(!p||p.available===undefined)return null;return Math.max(0,Number(p.available)-(queuedSampleTotals()[pid]||0)-vsPicked.filter(s=>s.product_id===pid).reduce((n,s)=>n+s.quantity,0));}
     function fillSampleOptions(){
       const sel=byId("visitSampleProduct"),old=sel.value,member=currentProfile?.role==="member";
       const list=visitData.products.map(p=>({p,n:sampleAvailable(p.id)})).filter(x=>!member||x.n===null||x.n>0);
@@ -155,7 +196,7 @@
         visitData.report=report;visitData.visits=v.visits||[];visitData.visitSamples=v.samples||[];visitData.missing=(missRes&&!missRes.error&&Array.isArray(missRes.data))?missRes.data:[];if(visitData.missing.length)await ensureAllProducts().catch(()=>null);fillVisitDoctors();
         byId("visitEntryForm").classList.toggle("hidden",report.status!=="open");
         byId("visitReportStatus").textContent=report.status==="open"?`Report is open for ${date}. You can add visits and submit when finished.`:report.status==="submitted"?"This report was submitted and is read-only.":report.status==="corrected"?"This report was corrected and is read-only.":"This report was reviewed and is read-only.";
-        renderVisitRows();if(showMessage)showVisitsMessage("Daily report loaded.");
+        renderVisitRows();applyPendingPick();if(showMessage)showVisitsMessage("Daily report loaded.");
       }catch(err){visitData.report=null;visitData.visits=[];byId("visitEntryForm").classList.add("hidden");byId("submitVisitReportButton").disabled=true;byId("visitReportStatus").textContent=err.message;renderVisitRows();if(showMessage)showVisitsMessage(err.message,"error");}
     }
     // ---- Shared paging helpers (15 per page, server-side) ----
@@ -222,7 +263,7 @@
           const status=i.status==="visited"?'<span class="status-tag active">✓ Visited</span>':i.status==="missed"?'<span class="status-tag pending">Missed</span>':"";
           return `<div class="plan-item"><div style="flex:1;min-width:0"><div class="nm" dir="auto">${escapeHtml(i.name)}</div><div class="meta"><bdi>${escapeHtml(i.specialty||"No specialty")}</bdi> · <span>${escapeHtml(i.class||"—")}</span>${areas.length>1?` · <bdi>${escapeHtml(i.location)}</bdi>`:""}</div>
             <div class="plan-tags">${status}${i.status==="visited"?"":recencyChip(i.last_visit,d.date)}${i.staff?`<span class="status-tag pending" title="${escapeHtml(i.added_by||"")}">Added by supervisor</span>`:""}</div></div>
-            <div style="display:flex;gap:4px;align-items:center">${canMove?`<button type="button" class="action-btn secondary plan-mini" data-plan-move="${escapeHtml(i.id)}" data-from="${d.date}">Move</button>`:""}${canRemove?`<button type="button" class="chip-x" data-plan-remove="${escapeHtml(i.id)}" aria-label="Remove from plan" title="Remove from plan">×</button>`:""}</div></div>`;}).join("");
+            <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end">${!staff&&i.status!=="visited"&&!d.blocked&&(d.date===today||d.date===shiftISO(today,-1))?`<button type="button" class="action-btn plan-mini" data-plan-record="${escapeHtml(i.doctor_id)}" data-loc="${escapeHtml(i.location_id)}" data-date="${d.date}">Record visit</button>`:""}${canMove?`<button type="button" class="action-btn secondary plan-mini" data-plan-move="${escapeHtml(i.id)}" data-from="${d.date}">Move</button>`:""}${canRemove?`<button type="button" class="chip-x" data-plan-remove="${escapeHtml(i.id)}" aria-label="Remove from plan" title="Remove from plan">×</button>`:""}</div></div>`;}).join("");
         const counts=`<span class="fine"><span>${its.length} planned</span>${Number(d.visited_total)?` · <span>${Number(d.visited_total)} visited</span>`:""}</span>`;
         const empty=!its.length?`<div class="fine" style="padding:6px 0">${d.blocked?"No visits planned on this day.":d.editable?"Nothing planned yet.":"No plan for this day."}</div>`:"";
         return `<div class="plan-day${d.today?" today":""}${d.blocked?" off":""}"><h3><bdi>${planDay(d.date)}</bdi><span style="display:flex;gap:4px;flex-wrap:wrap">${tags}</span></h3>

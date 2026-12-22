@@ -30,7 +30,7 @@
       const button = event.target.closest("button[data-page]");
       if (!button) return;
       document.querySelectorAll(".navitem").forEach(item => item.classList.toggle("active", item === button));
-      const labels = {finance:"Finance",coaching:"Coaching",plan:"Visit plan",overview:"Overview",teams:"Teams & people",schedule:"Team schedule",profile:"My profile",history:"My history",doctors:"Doctors",coverage:"Coverage",visits:"Visits & reports",dayoff:"Day-off management",inventory:"Inventory",approvals:"Approvals",reports:"Analytics",notifications:"Notifications",audit:"Audit log",tasks:"Tasks",gifts:"Gifts"};
+      const labels = {finance:"Finance",coaching:"Coaching",plan:"Visit plan",overview:"Overview",teams:"Teams & people",schedule:"Team schedule",profile:"My profile",history:"My history",doctors:"Doctors",coverage:"Coverage",visits:"Visits & reports",dayoff:"Days off & requests",inventory:"Inventory",approvals:"Approvals",reports:"Analytics",notifications:"Notifications",audit:"Audit log",tasks:"Tasks",gifts:"Gifts"};
       const page = button.dataset.page;
       if (currentProfile?.status === "suspended" && page !== "history") return;
       const warmNow = pageIsWarm(page);pageWarm[page]=Date.now();
@@ -136,15 +136,16 @@
       try {
         // Load every RLS-visible organization record in stable pages. Supabase's default
         // response cap must never silently truncate people, teams or assignment history.
-        const [teams, profiles, supervisorAssignments, memberAssignments, permissionGrants, pwStatus] = await Promise.all([
+        const [teams, profiles, supervisorAssignments, memberAssignments, permissionGrants, pwStatus, targets] = await Promise.all([
           fetchAllStage8Rows(()=>supabaseClient.from("teams").select("id,name,description,normal_meeting_day,is_active,created_at,updated_at").order("name").order("id")),
           fetchAllStage8Rows(()=>supabaseClient.from("profiles").select("id,role,status,full_name,email,phone,member_code,address,date_of_birth,photo_path,joining_date,created_at").order("full_name").order("id")),
           fetchAllStage8Rows(()=>supabaseClient.from("supervisor_team_assignments").select("id,supervisor_id,team_id,is_active,assigned_at,ended_at").order("assigned_at",{ascending:false}).order("id",{ascending:false})),
           fetchAllStage8Rows(()=>supabaseClient.from("member_team_assignments").select("id,member_id,team_id,supervisor_id,is_current,assigned_at,ended_at").eq("is_current",true).order("assigned_at",{ascending:false}).order("id",{ascending:false})),
           fetchAllStage8Rows(()=>supabaseClient.from("permission_grants").select("id,supervisor_id,permission_key,starts_at,expires_at,revoked_at,reason,created_at").order("created_at",{ascending:false}).order("id",{ascending:false})),
-          fetchAllStage8Rows(()=>supabaseClient.from("password_status").select("user_id,temp_issued_at,changed_at").order("user_id")).catch(()=>[])
+          fetchAllStage8Rows(()=>supabaseClient.from("password_status").select("user_id,temp_issued_at,changed_at").order("user_id")).catch(()=>[]),
+          fetchAllStage8Rows(()=>supabaseClient.from("member_targets").select("member_id,weekly,part_time").order("member_id")).catch(()=>[])
         ]);
-        orgData = {teams,profiles,supervisorAssignments,memberAssignments,permissionGrants,pwStatus:Object.fromEntries((pwStatus||[]).map(x=>[x.user_id,x]))};
+        orgData = {teams,profiles,supervisorAssignments,memberAssignments,permissionGrants,pwStatus:Object.fromEntries((pwStatus||[]).map(x=>[x.user_id,x])),targets:Object.fromEntries((targets||[]).map(x=>[x.member_id,x]))};
         renderOrganizationData();
         return true;
       } catch (error) {
@@ -200,12 +201,33 @@
       if(st.temp_issued_at)return ` <span class="pw-state warn" title="The person has not changed the temporary password yet."><span>Temporary password</span> · <bdi dir="ltr">${escapeHtml(pwWhen(st.temp_issued_at))}</bdi></span>`;
       return "";
     }
+    // ---- Weekly visit target per member: 60 unless the administrator sets another; a field day is a fifth of it ----
+    const targetOf=id=>{const t=(orgData.targets||{})[id];return {weekly:Number(t?.weekly||60),part:!!t?.part_time};};
+    const targetLabel=id=>{const t=targetOf(id);return `Visit target: ${t.weekly}${t.part?" (part-time)":""}`;};
+    async function editMemberTarget(id){
+      const p=orgData.profiles.find(x=>x.id===id),t=targetOf(id);if(!p)return;
+      const out=await openDialog(`<div class="doctor-form" style="grid-template-columns:1fr"><h2 style="margin:0;font-size:17px"><span>Visit target</span> · <bdi>${escapeHtml(p.full_name)}</bdi></h2>
+        <div><label for="mtType">Work type</label><select id="mtType"><option value="full"${t.part?"":" selected"}>Full-time</option><option value="part"${t.part?" selected":""}>Part-time</option></select></div>
+        <div><label for="mtWeekly">Doctor visits a week</label><input id="mtWeekly" type="number" min="5" max="200" step="1" value="${t.weekly}"></div>
+        <p class="fine" style="margin:0"><span>Doctor visits on a field day:</span> <strong id="mtDay"></strong></p>
+        <p class="hidden" data-err style="margin:0;color:var(--badfg)"></p>
+        <div class="admin-actions"><button type="button" class="action-btn" data-ok>Save target</button><button type="button" class="action-btn secondary" data-cancel>Cancel</button></div></div>`,(d,fin)=>{
+        const w=d.querySelector("#mtWeekly"),ty=d.querySelector("#mtType"),day=()=>{d.querySelector("#mtDay").textContent=Number(w.value)>0?String(Math.ceil(Number(w.value)/5)):"—";};day();
+        w.addEventListener("input",day);ty.addEventListener("change",()=>{if(ty.value==="part"&&Number(w.value)===60)w.value=30;else if(ty.value==="full"&&Number(w.value)===30)w.value=60;day();});
+        d.querySelector("[data-cancel]").addEventListener("click",()=>fin(null));
+        d.querySelector("[data-ok]").addEventListener("click",()=>{const n=Number(w.value);if(!Number.isInteger(n)||n<5||n>200){const x=d.querySelector("[data-err]");x.textContent="Enter a weekly target between 5 and 200";x.classList.remove("hidden");return;}fin({weekly:n,part:ty.value==="part"});});});
+      if(!out)return;
+      try{const {error}=await supabaseClient.rpc("admin_set_member_target",{p_member_id:id,p_weekly:out.weekly,p_part_time:out.part});if(error)throw error;
+        orgData.targets={...(orgData.targets||{}),[id]:{member_id:id,weekly:out.weekly,part_time:out.part}};renderPeopleTable();toast("Visit target saved.","success");}
+      catch(err){toast(err.message,"error");}
+    }
+    byId("peopleTable").addEventListener("click",e=>{const b=e.target.closest("[data-target-person]");if(b)editMemberTarget(b.dataset.targetPerson);});
     function renderPeopleTable() {
       const term=(byId("peopleSearch").value||"").trim().toLowerCase();
       const tf=byId("peopleTeamFilter")?.value||"";
       const teamsOf=p=>p.role==="member"?orgData.memberAssignments.filter(a=>a.member_id===p.id).map(a=>a.team_id):orgData.supervisorAssignments.filter(a=>a.supervisor_id===p.id&&a.is_active).map(a=>a.team_id);
       const rows=orgData.profiles.filter(p=>{if(tf){const ts=teamsOf(p);if(tf==="none"?ts.length:!ts.includes(tf))return false;}return `${p.full_name} ${p.email} ${p.member_code||""} ${p.role} ${p.status}`.toLowerCase().includes(term);});
-      const html=limitRows("people",rows,term,renderPeopleTable).map(p=>`<tr><td><div class="person-cell">${miniAvatar(p)}<div><strong>${escapeHtml(p.full_name)}</strong><div style="color:var(--muted)">${escapeHtml(p.email)}</div></div></div></td><td>${escapeHtml(p.role.replaceAll("_"," "))}</td><td>${escapeHtml(p.member_code||"—")}</td><td><span class="status-tag ${escapeHtml(p.status)}">${escapeHtml(p.status)}</span></td><td>${p.id===currentProfile.id?'<span style="color:var(--muted)">Current account</span>':`<select class="inline-select" data-status-select="${escapeHtml(p.id)}"><option value="active" ${p.status==="active"?"selected":""}>Active</option><option value="inactive" ${p.status==="inactive"?"selected":""}>Inactive</option><option value="suspended" ${p.status==="suspended"?"selected":""}>Suspended</option><option value="pending" ${p.status==="pending"?"selected":""}>Pending</option></select> <button class="action-btn secondary" data-save-status="${escapeHtml(p.id)}">Save</button>${p.role!=="platform_admin"?` <button class="action-btn secondary" data-reset-password="${escapeHtml(p.id)}">Reset password</button>${pwStatusTag(p.id)}`:""} <button class="action-btn secondary" data-signout-person="${escapeHtml(p.id)}">Sign out of all devices</button>`}</td></tr>`).join("");
+      const html=limitRows("people",rows,term,renderPeopleTable).map(p=>`<tr><td><div class="person-cell">${miniAvatar(p)}<div><strong>${escapeHtml(p.full_name)}</strong><div style="color:var(--muted)">${escapeHtml(p.email)}</div></div></div></td><td>${escapeHtml(p.role.replaceAll("_"," "))}</td><td>${escapeHtml(p.member_code||"—")}</td><td><span class="status-tag ${escapeHtml(p.status)}">${escapeHtml(p.status)}</span></td><td>${p.id===currentProfile.id?'<span style="color:var(--muted)">Current account</span>':`<select class="inline-select" data-status-select="${escapeHtml(p.id)}"><option value="active" ${p.status==="active"?"selected":""}>Active</option><option value="inactive" ${p.status==="inactive"?"selected":""}>Inactive</option><option value="suspended" ${p.status==="suspended"?"selected":""}>Suspended</option><option value="pending" ${p.status==="pending"?"selected":""}>Pending</option></select> <button class="action-btn secondary" data-save-status="${escapeHtml(p.id)}">Save</button>${p.role!=="platform_admin"?` <button class="action-btn secondary" data-reset-password="${escapeHtml(p.id)}">Reset password</button>${pwStatusTag(p.id)}`:""} <button class="action-btn secondary" data-signout-person="${escapeHtml(p.id)}">Sign out of all devices</button>${p.role==="member"?` <button class="action-btn secondary" data-target-person="${escapeHtml(p.id)}">${targetLabel(p.id)}</button>`:""}`}</td></tr>`).join("");
       byId("peopleTable").innerHTML=html?`<table class="admin-table"><thead><tr><th>Person</th><th>Role</th><th>Member code</th><th>Status</th><th>Change status</th></tr></thead><tbody>${html}</tbody></table>${moreBar("people",rows.length)}`:emptyAction("No matching profiles.",term?"Clear search":"","clear:peopleSearch");
     }
     function loadEditTeamDetails() {

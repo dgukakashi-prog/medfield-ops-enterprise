@@ -15,17 +15,24 @@
         ${r.review_note?`<div class="admin-note" style="margin-top:12px"><strong>Review note:</strong> ${e(r.review_note)}</div>`:""}
         ${r.late_review?`<div class="admin-note rv-late" style="margin-top:12px"><div><strong>Reason it is late:</strong> <span>${e(r.late_reason||"—")}</span> ${lateReviewTag(r.late_review)}</div>${r.late_review_note?`<div class="fine"><span>Decision note:</span> ${e(r.late_review_note)}</div>`:""}${r.late_can_decide?`<div class="admin-actions" style="margin-top:8px"><button type="button" class="action-btn" data-rv-late="1">Accept reason</button><button type="button" class="action-btn danger" data-rv-late="0">Do not accept</button></div>${rqSlot("late_report",r.id)}`:""}</div>`:""}
         <div class="admin-table-wrap" style="margin-top:12px">${visits.length?`<table class="admin-table"><thead><tr><th>Type</th><th>Name</th><th>Specialty</th><th>Location</th><th>Samples distributed</th><th>Notes</th></tr></thead><tbody>${visits.map(v=>`<tr><td>${e(v.type)}</td><td>${e(v.name||"—")}</td><td>${e(v.specialty||"—")}</td><td>${e(v.location||"—")}</td><td>${(v.samples||[]).map(x=>`${e(x.name)} × ${Number(x.quantity)}`).join("; ")||"—"}</td><td>${e(v.notes||"—")}</td></tr>`).join("")}</tbody></table>`:'<div class="admin-empty">No visits were recorded in this report.</div>'}</div>
-        ${canReview?`<div class="doctor-form" style="margin-top:12px"><div class="wide"><label for="rvNote">Review note (optional)</label><textarea id="rvNote" maxlength="1000" placeholder="Feedback for the member"></textarea></div><div class="wide"><button type="button" class="action-btn" id="rvReview">Mark reviewed</button></div></div>`:""}`;
+        ${canReview?`<div class="doctor-form" style="margin-top:12px"><div class="wide"><label for="rvNote">Review note (optional)</label><textarea id="rvNote" maxlength="1000" placeholder="Feedback for the member"></textarea></div><div class="wide"><button type="button" class="action-btn" id="rvReviewNext">Reviewed, next report</button> <button type="button" class="action-btn secondary" id="rvReview">Mark reviewed</button></div></div>`:""}`;
     }
     byId("rvClose").addEventListener("click",closeReportViewer);
     byId("reportViewer").addEventListener("click",async e=>{
       if(e.target===byId("reportViewer")){closeReportViewer();return;}
       const lb=e.target.closest("[data-rv-late]");if(lb&&rvCurrent){const id=rvCurrent.report.id;if(await decideLateReport(id,lb.dataset.rvLate==="1",lb))await openReportViewer(id);return;}
-      const btn=e.target.closest("#rvReview");if(!btn||!rvCurrent)return;
-      const id=rvCurrent.report.id;setButtonBusy(btn,true,"Saving…");
-      try{const {error}=await supabaseClient.rpc("supervisor_review_daily_report",{p_daily_report_id:id,p_review_note:byId("rvNote").value.trim()||null});if(error)throw error;toast("Report marked as reviewed and member notified.");await openReportViewer(id);if(!byId("visitsManagementPage").classList.contains("hidden"))loadSupervisorReports(false);if(!byId("overviewPage").classList.contains("hidden"))loadDashboardData();}
+      const btn=e.target.closest("#rvReview,#rvReviewNext");if(!btn||!rvCurrent)return;
+      const id=rvCurrent.report.id,goNext=btn.id==="rvReviewNext";setButtonBusy(btn,true,"Saving…");
+      try{const {error}=await supabaseClient.rpc("supervisor_review_daily_report",{p_daily_report_id:id,p_review_note:byId("rvNote").value.trim()||null});if(error)throw error;toast("Report marked as reviewed and member notified.");if(goNext)await openNextReview(id);else await openReportViewer(id);if(!byId("visitsManagementPage").classList.contains("hidden"))loadSupervisorReports(false);if(!byId("overviewPage").classList.contains("hidden"))loadDashboardData();}
       catch(err){toast(err.message,"error");setButtonBusy(btn,false);}
     });
+    // The next submitted report of the last 60 days that nobody has reviewed yet.
+    async function openNextReview(doneId){
+      const r=await supabaseClient.rpc("reports_page",{p_from:shiftISO(todayISO(),-60),p_to:todayISO(),p_member_id:null,p_team_id:null,p_filter:"review",p_search:"",p_offset:0,p_limit:15});if(r.error)throw r.error;
+      const next=(Array.isArray(r.data?.rows)?r.data.rows:[]).find(x=>x.id!==doneId&&x.status==="submitted");
+      if(!next){closeReportViewer();toast("All submitted reports are reviewed.","success");return;}
+      await openReportViewer(next.id);byId("rvBody").closest("[role=dialog],.report-sheet,#reportViewer")?.scrollTo?.(0,0);
+    }
     document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!byId("reportViewer").classList.contains("hidden"))closeReportViewer();});
     // ---- A report sent after the deadline carries the member's reason; the supervisor accepts it or not ----
     function lateReviewTag(st){return st==="approved"?'<span class="status-tag active">Late reason accepted</span>':st==="rejected"?'<span class="status-tag suspended">Late reason not accepted</span>':'<span class="status-tag pending">Late reason waiting</span>';}
@@ -34,7 +41,7 @@
       if(!picked)return false;if(btn)setButtonBusy(btn,true,"Saving…");
       try{const {error}=await supabaseClient.rpc("supervisor_decide_late_report",{p_report_id:id,p_approve:approve,p_review_note:picked.note||null});if(error)throw error;
         toast(approve?"Reason accepted and member notified.":"Reason not accepted and member notified.");
-        if(!byId("visitsManagementPage").classList.contains("hidden"))loadSupervisorExceptionQueue().catch(()=>null);return true;}
+        if(!byId("dayOffManagementPage").classList.contains("hidden"))loadSupervisorExceptionQueue().catch(()=>null);return true;}
       catch(err){toast(err.message,"error");return false;}finally{if(btn&&btn.isConnected)setButtonBusy(btn,false);}
     }
     document.addEventListener("click",e=>{const b=e.target.closest("[data-open-report]");if(b)openReportViewer(b.dataset.openReport);});
@@ -214,7 +221,7 @@
     byId("holidayForm")?.addEventListener("submit",async e=>{
       e.preventDefault();const name=byId("holidayName").value.trim(),from=byId("holidayFrom").value,to=byId("holidayTo").value;
       if(!name||!from||!to||to<from){toast("Choose a valid date range.","error");return;}
-      if(!await askConfirm("Add this national holiday?","Members and supervisors will be notified. No report is needed on these days and the visit target is reduced by 12 for each working day.","Add holiday"))return;
+      if(!await askConfirm("Add this national holiday?","Members and supervisors will be notified. No report is needed on these days and the visit target is lowered by one day's visits for each working day.","Add holiday"))return;
       const b=byId("holidaySaveButton");setButtonBusy(b,true,"Saving…");
       try{const {error}=await supabaseClient.rpc("admin_add_national_holiday",{p_name:name,p_start:from,p_end:to});if(error)throw error;
         byId("holidayForm").reset();toast("National holiday added.","success");await loadHolidays();}
@@ -296,6 +303,8 @@
       if(isM){
         if(d.report_last_open)add("bad",`${T("Report not submitted for")} <bdi dir="ltr">${e(d.report_last_open)}</bdi> · ${T("you have until midnight")}`,["visits",["visits","report"],()=>{byId("visitReportDate").value=d.report_last_open;window.__keepVisitDate=true;}]);
         if(d.report_today==="open")add("warn",T("Today's report: not submitted yet"),["visits",["visits","report"],()=>{byId("visitReportDate").value=todayISO();window.__keepVisitDate=true;}]);else if(d.report_today==="submitted")add("ok",T("Today's report submitted"),null);
+        // Reports that were started but never sent, older than yesterday: the visits are saved, only the submit is missing.
+        (Array.isArray(d.reports_unsent)?d.reports_unsent:[]).forEach(r=>add("bad",`${T("Never submitted:")} <bdi dir="ltr">${e(r.date)}</bdi> · <b>${Number(r.visits)}</b> ${T("visit(s) saved")}`,["visits",["visits","report"],()=>{byId("visitReportDate").value=r.date;window.__keepVisitDate=true;}]));
         if(n("my_requests_pending"))add("info",`<b>${n("my_requests_pending")}</b> ${T("request(s) waiting for a decision")}`,["dayoff"]);
       }else{
         if(n("missing"))add("bad",`<b>${n("missing")}</b> ${T("report(s) not submitted for")} <bdi dir="ltr">${e(d.missing_day||"")}</bdi>`,["coaching",["coaching","reporting"]]);
@@ -312,10 +321,36 @@
       host.classList.remove("hidden");host._items=items;
     }
     byId("attnStrip").addEventListener("click",ev=>{const b=ev.target.closest("[data-attn]");if(!b)return;const it=byId("attnStrip")._items[Number(b.dataset.attn)];if(it&&it.go)goPage(it.go[0],it.go[1],it.go[2]);});
+    // ---- Setup checklist for the administrator: what still stops the team from working ----
+    const SETUP_ITEMS=[
+      ["never_signed_in",n=>`People who have never signed in: ${n}`,["teams",["teams","people"]]],
+      ["no_team",n=>`Members without a team: ${n}`,["teams",["teams","people"]]],
+      ["no_supervisor",n=>`Teams with members but no supervisor: ${n}`,["teams",["teams","sup"]]],
+      ["no_locations",n=>`Members without locations, who cannot record doctor visits: ${n}`,["doctors",["doctors","assign"]]],
+      ["no_alerts",n=>`People using Zyara without phone alerts or Telegram: ${n}`,null],
+      ["empty_teams",n=>`Teams without members: ${n}`,["teams",["teams","dir"]]],
+      ["no_stock",()=>"The office sample stock is empty, so members cannot collect samples",["inventory",["inventory","stock"]]],
+      ["no_selling_points",n=>`Products without selling points in Product info: ${n}`,["inventory",["inventory","cards"]]]];
+    const setupKey=()=>`zy.setup.hide.${currentProfile?.id}`;
+    const setupHidden=()=>{try{return JSON.parse(lsGet(setupKey())||"[]");}catch(_){return [];}};
+    async function loadSetupCard(){
+      const c=byId("setupCard");if(!c)return;if(currentProfile?.role!=="platform_admin"){c.classList.add("hidden");return;}
+      const r=await supabaseClient.rpc("admin_setup_status");if(r.error||!r.data||typeof r.data!=="object"){c.classList.add("hidden");return;}
+      const hid=setupHidden(),e=escapeHtml,count=v=>Array.isArray(v)?v.length:Number(v||0);
+      const all=SETUP_ITEMS.map(([k,t,go])=>({k,go,v:r.data[k],n:count(r.data[k]),t})).filter(x=>x.n>0),open=all.filter(x=>!hid.includes(x.k));
+      if(!open.length){c.classList.add("hidden");return;}
+      const wasOpen=c.querySelector("details")?.open!==false;
+      c.innerHTML=`<details${wasOpen?" open":""}><summary style="cursor:pointer"><strong style="font-size:17px">Setup checklist</strong> <span class="status-tag pending"><bdi>${open.length}</bdi> <span>left</span></span></summary><ul class="setup-list">${open.map(x=>{const i=SETUP_ITEMS.findIndex(s=>s[0]===x.k),names=Array.isArray(x.v)?x.v:[];
+        return `<li><div class="setup-t"><strong>${e(x.t(x.n))}</strong>${names.length?`<div class="fine">${names.slice(0,6).map(nm=>`<bdi>${e(nm)}</bdi>`).join(ttSep())}${names.length>6?` <span dir="ltr">+${names.length-6}</span>`:""}</div>`:""}</div><div class="setup-a">${x.go?`<button type="button" class="action-btn secondary" data-setup-go="${i}">Open</button>`:""}<button type="button" class="action-btn secondary" data-setup-hide="${e(x.k)}">Not needed</button></div></li>`;}).join("")}</ul></details>`;
+      c.classList.remove("hidden");
+    }
+    byId("setupCard").addEventListener("click",ev=>{const g=ev.target.closest("[data-setup-go]"),h=ev.target.closest("[data-setup-hide]");
+      if(g){const go=SETUP_ITEMS[Number(g.dataset.setupGo)][2];goPage(go[0],go[1]);}
+      else if(h){lsSet(setupKey(),JSON.stringify([...setupHidden(),h.dataset.setupHide]));loadSetupCard().catch(()=>null);}});
     async function loadDashboardData(){
       if(!supabaseClient||!currentProfile)return;
       {const pg=byId("overviewPage"),pq=byId("pqCard");if(pg&&pq){if(currentProfile.role==="member")pg.prepend(pq);else pg.appendChild(pq);const oc=byId("objCard");if(oc)pg.prepend(oc);const sc=byId("scBar");if(sc&&oc)oc.after(sc);}if(typeof loadObjectiveCard==="function")loadObjectiveCard();const h=byId("teamTodaySection")?.querySelector("h2");if(h)h.textContent=currentProfile.role==="platform_admin"?"Teams today":"Today's team";}
-      loadAttention();
+      loadAttention();loadAlertsCard().catch(()=>null);loadSetupCard().catch(()=>null);
       loadDashboardMeeting();
       {const m=currentProfile.role==="member";["dashMembers","dashPending","dashLowStock"].forEach(id=>byId(id).closest(".stage8-stat").classList.toggle("hidden",m&&id!=="dashLowStock"));byId("dashUnread").closest(".stage8-stat").classList.add("hidden");}
       loadTeamToday();

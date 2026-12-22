@@ -58,7 +58,7 @@
         await ensureXLSX();if(!window.XLSX)throw new Error("The spreadsheet library did not load. Check your connection and try again.");
         const d=await collectExportData(),a=d.sum;const wb=XLSX.utils.book_new();if(getLang()==="ar")wb.Workbook={Views:[{RTL:true}]};
         const add=(name,rows,widths)=>{const ws=XLSX.utils.aoa_to_sheet(rows);ws["!cols"]=widths.map(w=>({wch:w}));XLSX.utils.book_append_sheet(wb,ws,name);};
-        add("Summary",[["Period",`${d.f} to ${d.t}`],["Doctor visits (incl. credits)",Number(a.doctor_visits)],["Pharmacy visits",Number(a.pharmacy_visits)],["Reports total",Number(a.reports_total)],["Reports submitted",Number(a.reports_submitted)],["Reports with 12+ doctors",Number(a.reports_target)]],[34,26]);
+        add("Summary",[["Period",`${d.f} to ${d.t}`],["Doctor visits (incl. credits)",Number(a.doctor_visits)],["Pharmacy visits",Number(a.pharmacy_visits)],["Reports total",Number(a.reports_total)],["Reports submitted",Number(a.reports_submitted)],["Reports that met the target",Number(a.reports_target)]],[34,26]);
         add("Members",[["Member","Code","Reports","Doctor visits","Pharmacy visits","Submitted"],...(a.members||[]).map(m=>[m.name||"Member",m.code||"",Number(m.reports),Number(m.doctors),Number(m.pharmacies),Number(m.submitted)])],[28,14,10,14,16,12]);
         add("Daily",[["Date","Doctor visits"],...(a.daily||[]).map(x=>[x.date,Number(x.doctors)])],[14,14]);
         add("Visits",[["Date","Member","Code","Type","Name","Specialty","Location","Notes"],...d.visits.map(v=>{const p=d.people.get(v.member_id);return [v.visit_date,p?.full_name||"Member",p?.member_code||"",v.visit_type,v.doctor_name_snapshot||v.pharmacy_name||"",v.specialty_snapshot||"",d.locs.get(v.location_id)||"",v.notes||""];})],[12,26,12,10,28,20,22,40]);
@@ -66,7 +66,7 @@
         showAnalyticsMessage(`Excel file prepared: ${d.visits.length} visit row(s).`);
       }catch(err){showAnalyticsMessage(err.message,"error");}finally{setButtonBusy(btn,false);}
     }
-    const REPORT_LABELS={en:{title:"Zyara — Field activity report",period:"Period",generated:"Generated",doctors:"Doctor visits",pharm:"Pharmacy visits",rep:"Reports submitted",rate:"12+ doctor report rate",daily:"Daily doctor visits",members:"Member performance",member:"Member",code:"Code",reports:"Reports",submitted:"Submitted",date:"Date"},ar:{title:"زيارة — تقرير النشاط الميداني",period:"الفترة",generated:"تاريخ الإنشاء",doctors:"زيارات الأطباء",pharm:"زيارات الصيدليات",rep:"التقارير المرسلة",rate:"نسبة التقارير بـ12 طبيباً فأكثر",daily:"زيارات الأطباء اليومية",members:"أداء الأعضاء",member:"العضو",code:"الرمز",reports:"التقارير",submitted:"المرسلة",date:"التاريخ"}};
+    const REPORT_LABELS={en:{title:"Zyara — Field activity report",period:"Period",generated:"Generated",doctors:"Doctor visits",pharm:"Pharmacy visits",rep:"Reports submitted",rate:"Reports that met the target",daily:"Daily doctor visits",members:"Member performance",member:"Member",code:"Code",reports:"Reports",submitted:"Submitted",date:"Date"},ar:{title:"زيارة — تقرير النشاط الميداني",period:"الفترة",generated:"تاريخ الإنشاء",doctors:"زيارات الأطباء",pharm:"زيارات الصيدليات",rep:"التقارير المرسلة",rate:"التقارير التي حققت الهدف",daily:"زيارات الأطباء اليومية",members:"أداء الأعضاء",member:"العضو",code:"الرمز",reports:"التقارير",submitted:"المرسلة",date:"التاريخ"}};
     async function printAnalyticsReport(){
       const btn=byId("printAnalyticsButton");setButtonBusy(btn,true,"Preparing…");
       try{
