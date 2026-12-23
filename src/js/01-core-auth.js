@@ -25,7 +25,7 @@
     }
     function showApp(profile) {
       currentProfile = profile;
-      setTimeout(()=>{try{schedulePreload();}catch(_){}} ,0);
+      setTimeout(()=>{try{schedulePreload();}catch(_){}} ,0);setTimeout(sendErrors,4000);
       setupTasksGiftsRoles();if(typeof setupQuickAdd==="function")setupQuickAdd();if(typeof restoreFilters==="function")restoreFilters();
       const suspendedReadOnly = profile.role === "member" && profile.status === "suspended";
       document.querySelector('[data-page="teams"]').classList.toggle("hidden", profile.role !== "platform_admin" || suspendedReadOnly);
@@ -186,6 +186,8 @@
     // ---- Password check before Finance and sensitive account actions. The database keeps the answer, per device, while the person is working. ----
     async function identityOpen() { const r = await supabaseClient.rpc("identity_keep"); if (r.error) throw r.error; return r.data === true; }
     const tokenSession = token => { try { return JSON.parse(atob(token.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))).session_id; } catch (_) { return null; } };
+    // A random name for this device, so the administrator is told when Finance is unlocked on one not seen before.
+    function deviceId() { let d = lsGet("zy.device"); if (!d) { d = crypto.randomUUID ? crypto.randomUUID() : [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, "0")).join(""); lsSet("zy.device", d); } return d; }
     async function verifyPassword(password) {
       const { data: { session } } = await supabaseClient.auth.getSession();
       if (!session) throw new Error("Please sign in again.");
@@ -193,7 +195,7 @@
       const temp = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "zy-confirm" } });
       const r = await temp.auth.signInWithPassword({ email: session.user.email, password });
       if (r.error) throw r.error.code === "invalid_credentials" || r.error.status === 400 ? new Error("That password is not correct.") : r.error;
-      try { const c = await temp.rpc("confirm_identity", { p_session: tokenSession(session.access_token) }); if (c.error) throw c.error; }
+      try { const c = await temp.rpc("confirm_identity", { p_session: tokenSession(session.access_token), p_device: deviceId() }); if (c.error) throw c.error; }
       finally { try { await temp.auth.signOut({ scope: "local" }); } catch (_) {} }
       return true;
     }
@@ -236,7 +238,7 @@
         await loadProfile(data.user);
         saveLastUse(data.user.id);
         // The password was typed a moment ago, so do not ask for it again straight away.
-        if (currentProfile?.role === "platform_admin") { try { await supabaseClient.rpc("confirm_identity", { p_session: tokenSession((await supabaseClient.auth.getSession()).data.session.access_token) }); } catch (_) {} }
+        if (currentProfile?.role === "platform_admin") { try { await supabaseClient.rpc("confirm_identity", { p_session: tokenSession((await supabaseClient.auth.getSession()).data.session.access_token), p_device: deviceId() }); } catch (_) {} }
       } catch (error) {
         showLogin();
         showError(error.message || "Sign-in failed. Please check your details and try again.");

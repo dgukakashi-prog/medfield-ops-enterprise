@@ -21,44 +21,75 @@ jobs:
 
   backup:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       DB_URL: ${{ secrets.SUPABASE_DB_URL }}
       PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+      SUPABASE_URL: https://kvetzehfntwznqisasiw.supabase.co
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # No secrets means no backup, and that must be red, not green.
       - name: Check that the backup secrets exist
-        id: check
         run: |
           if [ -z "$DB_URL" ] || [ -z "$PASSPHRASE" ]; then
-            echo "::warning::Backup skipped. Add the repository secrets SUPABASE_DB_URL and BACKUP_PASSPHRASE (see README.md)."
-            echo "run=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "::error::NO BACKUP WAS MADE. Add the repository secrets SUPABASE_DB_URL and BACKUP_PASSPHRASE (see README.md)."; exit 1
           fi
-      - name: Install PostgreSQL 17 client (must match the Supabase server version)
-        if: steps.check.outputs.run == 'true'
+          if [ "${#PASSPHRASE}" -lt 20 ]; then
+            echo "::error::NO BACKUP WAS MADE. BACKUP_PASSPHRASE must have at least 20 characters, because the encrypted file can be downloaded by anyone."; exit 1
+          fi
+          case "$DB_URL" in *YOUR-PASSWORD*) echo "::error::NO BACKUP WAS MADE. Replace [YOUR-PASSWORD] in SUPABASE_DB_URL with the database password."; exit 1 ;; esac
+      - name: Install PostgreSQL 17 (must match the Supabase server version)
         run: |
           sudo install -d /usr/share/postgresql-common/pgdg
           sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
           echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
           sudo apt-get update -qq
-          sudo apt-get install -y -qq postgresql-client-17
-      - name: Dump the database and encrypt it
-        if: steps.check.outputs.run == 'true'
+          sudo apt-get install -y -qq postgresql-17
+          echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
+      - name: Copy the database
+        run: bash tools/backup/dump.sh work/data
+      - name: Copy the uploaded files
+        run: |
+          if [ -z "$SERVICE_KEY" ]; then
+            echo "::warning::The uploaded files (price lists, employee files, doctor's notes, photos) are NOT in this backup. Add the secret SUPABASE_SERVICE_KEY to include them (see README.md)."
+          else
+            node tools/backup/files.mjs work/data/files
+          fi
+      - name: Encrypt it
         run: |
           set -euo pipefail
-          stamp=$(date -u +%F)
-          pg_dump "$DB_URL" --no-owner --no-privileges --schema=public --file=public.sql
-          pg_dump "$DB_URL" --no-owner --no-privileges --data-only --table=auth.users --table=auth.identities --file=auth-users.sql
-          tar czf backup.tar.gz public.sql auth-users.sql
+          name="zyara-backup-$(date -u +%F).tar.gz.gpg"
           printf '%s' "$PASSPHRASE" > pass.txt
-          gpg --batch --yes --pinentry-mode loopback --passphrase-file pass.txt --symmetric --cipher-algo AES256 -o "medfield-backup-$stamp.tar.gz.gpg" backup.tar.gz
-          shred -u pass.txt public.sql auth-users.sql backup.tar.gz
-          ls -l medfield-backup-*.gpg
+          tar czf - -C work data | gpg --batch --yes --pinentry-mode loopback --passphrase-file pass.txt --symmetric --cipher-algo AES256 --s2k-digest-algo SHA512 --s2k-count 65011712 -o "$name"
+          rm -rf work/data
+          ls -l "$name"
+      # The proof: open the encrypted file again and rebuild the whole database from it.
+      - name: Test that the backup can be restored
+        run: |
+          set -euo pipefail
+          mkdir -p test && gpg --batch --quiet --pinentry-mode loopback --passphrase-file pass.txt --decrypt zyara-backup-*.gpg | tar xz -C test
+          shred -u pass.txt
+          sudo install -d -o "$(id -u)" /tmp/zypg
+          initdb -D /tmp/zypg/d -U postgres -A trust > /dev/null
+          pg_ctl -D /tmp/zypg/d -o "-p 5599 -k /tmp/zypg" -l /tmp/zypg/log -w start > /dev/null
+          createdb -h localhost -p 5599 -U postgres zytest
+          TEST_URL="postgresql://postgres@localhost:5599/zytest" bash tools/backup/restore-test.sh test/data
+          rm -rf test/data /tmp/zypg/d
       - name: Keep the encrypted backup for 30 days
-        if: steps.check.outputs.run == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: medfield-backup
-          path: medfield-backup-*.gpg
+          name: zyara-backup
+          path: zyara-backup-*.gpg
           retention-days: 30
           if-no-files-found: error
+      - name: Tell Zyara that the backup is good
+        run: |
+          set -euo pipefail
+          . test/restore-result
+          files=$(cat work/files-result 2>/dev/null || true)
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -Xq -v t="$tables" -v r="$rows" -v f="$files" -v b="$(stat -c %s zyara-backup-*.gpg)" <<'SQL'
+          insert into public.backup_runs(tables, total_rows, files, bytes) values (:t, :r, nullif(:'f', '')::int, :b);
+          SQL

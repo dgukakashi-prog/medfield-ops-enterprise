@@ -339,6 +339,7 @@
     byId("attnStrip").addEventListener("click",ev=>{const b=ev.target.closest("[data-attn]");if(!b)return;const it=byId("attnStrip")._items[Number(b.dataset.attn)];if(it&&it.go)goPage(it.go[0],it.go[1],it.go[2]);});
     // ---- Setup checklist for the administrator: what still stops the team from working ----
     const SETUP_ITEMS=[
+      ["no_backup",()=>"There is no backup from the last 3 days",null],
       ["never_signed_in",n=>`People who have never signed in: ${n}`,["teams",["teams","people"]]],
       ["no_start_date",n=>`People without a start date in their employee file: ${n}`,["teams",["teams","hr"]]],
       ["no_team",n=>`Members without a team: ${n}`,["teams",["teams","people"]]],

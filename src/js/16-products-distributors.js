@@ -3,7 +3,7 @@
     const TP_COLS="id,name,name_ar,indication,is_sample,is_active,talking_points,points_updated_at,composition,pack_form,net_price,public_price,normal_offer,target_specialties,objections,competitors,price_updated_at,dosage,competitor_list,category";
     const TP_CATS=[["drops","Drops"],["ampoules","Ampoules"],["suppositories","Suppositories and ovules"],["supplements","Supplements"],["medicines","Medicines"],["antibiotics","Antibiotics"],["topicals","Creams, gels and ointments"],["psychiatric","Psychiatric"]];
     const LIST_BUCKET="distributor-lists",LIST_STALE_DAYS=14;
-    const PDFJS_URL="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js",PDFJS_WORKER="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js",TESS_URL="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
+    const PDFJS_URL="./vendor/pdf-3.11.174.js",PDFJS_WORKER="./vendor/pdf-worker-3.11.174.js",TESS_URL="./vendor/tesseract-5.1.1.js";
     const listAgeDays=iso=>Math.floor((Date.now()-new Date(iso).getTime())/864e5);
     const arNorm=s=>String(s||"").toLowerCase().normalize("NFKC").replace(/[ً-ٰٟـ]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/(\d)([a-z؀-ۿ])/g,"$1 $2").replace(/([a-z؀-ۿ])(\d)/g,"$1 $2").replace(/[^a-z0-9؀-ۿ]+/g," ").trim();
     const aliasKey=line=>arNorm(line).replace(/لا/g,"ال").split(" ").filter(t=>t&&!/^\d+$/.test(t)).join(" ");
@@ -315,7 +315,7 @@
       }
       if(/\.pdf$/.test(name)||type==="application/pdf"){
         await loadScriptOnce(PDFJS_URL,()=>!!window.pdfjsLib);window.pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS_WORKER;
-        const doc=await window.pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise,lines=[];
+        const doc=await window.pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}).promise,lines=[];
         for(let i=1;i<=Math.min(doc.numPages,40);i++){const pg=await doc.getPage(i),tc=await pg.getTextContent(),rows=new Map();
           tc.items.forEach(it=>{if(!it.str||!it.str.trim())return;const y=Math.round(it.transform[5]/3);if(!rows.has(y))rows.set(y,[]);rows.get(y).push(it);});
           [...rows.entries()].sort((a,b)=>b[0]-a[0]).forEach(([,its])=>lines.push(its.sort((a,b)=>a.transform[4]-b.transform[4]).map(x=>x.str.trim()).join(" ")));}

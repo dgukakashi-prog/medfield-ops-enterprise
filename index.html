@@ -2,6 +2,7 @@
 <html lang="en" dir="ltr">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https://kvetzehfntwznqisasiw.supabase.co; connect-src 'self' data: blob: https://kvetzehfntwznqisasiw.supabase.co wss://kvetzehfntwznqisasiw.supabase.co https://cdn.jsdelivr.net; object-src 'none'; base-uri 'none'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#10243a">
   <script id="earlyTheme">(function(){try{var t=localStorage.getItem("medfield_theme")||"auto";var d=t==="dark"||(t==="auto"&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.setAttribute("data-theme",d?"dark":"light");}catch(e){}})();</script>
@@ -13,7 +14,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <title>Zyara — Medical Promotion Field Management</title>
-  <script vite-ignore src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
+  <script vite-ignore src="./vendor/supabase-2.119.2.js"></script>
   <!-- zyara:styles -->
 </head>
 <body>
@@ -602,7 +603,7 @@
           <section class="stage8-panel hidden" data-sub="ann" id="annSentCard"><div class="admin-toolbar"><h2>Sent announcements</h2><select id="annSentFilter" class="inline-select" aria-label="Show"><option value="current">Current</option><option value="archived">Archived</option></select></div><div id="annSent" class="admin-table-wrap" style="margin-top:10px"></div></section>
           <section class="stage8-panel" data-sub="inbox">
             <div class="admin-toolbar"><div><h2>Notification center</h2><p class="hint" style="margin:4px 0 0">Alerts and updates sent to your account. Notifications are private to their recipient.</p></div><button class="action-btn secondary" id="refreshNotificationsButton" type="button">Refresh</button></div>
-            <div class="stage8-toolbar"><label for="notificationFilter">Show</label><select id="notificationFilter"><option value="unread" selected>Unread only</option><option value="all">All notifications</option><option value="read">Read only</option></select><label for="notificationCategory">Type</label><select id="notificationCategory"><option value="">All types</option><option value="reports">Reports &amp; field status</option><option value="requests">Requests &amp; approvals</option><option value="tasks">Tasks</option><option value="gifts">Gifts</option><option value="schedule">Meetings &amp; schedule</option><option value="announcements">Announcements</option><option value="other">Other</option></select><input id="notificationSearch" type="search" placeholder="Search by member or text" aria-label="Search notifications" maxlength="60" style="min-width:160px"><button class="action-btn secondary" id="markAllNotificationsButton" type="button">Mark all as read</button></div>
+            <div class="stage8-toolbar"><label for="notificationFilter">Show</label><select id="notificationFilter"><option value="unread" selected>Unread only</option><option value="all">All notifications</option><option value="read">Read only</option></select><label for="notificationCategory">Type</label><select id="notificationCategory"><option value="">All types</option><option value="reports">Reports &amp; field status</option><option value="requests">Requests &amp; approvals</option><option value="tasks">Tasks</option><option value="gifts">Gifts</option><option value="schedule">Meetings &amp; schedule</option><option value="announcements">Announcements</option><option value="other">Other</option><option value="safety">Security &amp; app health</option></select><input id="notificationSearch" type="search" placeholder="Search by member or text" aria-label="Search notifications" maxlength="60" style="min-width:160px"><button class="action-btn secondary" id="markAllNotificationsButton" type="button">Mark all as read</button></div>
             <div id="notificationsList"><div class="skel" role="status"><span class="sr-only">Loading notifications…</span><i></i><i></i><i></i></div></div>
             <div class="admin-actions" id="notificationPager" style="margin-top:12px;align-items:center"><button class="action-btn secondary" type="button" id="notificationPrev">Previous</button><span class="fine" id="notificationPageInfo" role="status"></span><button class="action-btn secondary" type="button" id="notificationNext">Next</button></div>
           </section>
@@ -893,6 +894,7 @@
           </div>
         </div>
         <div id="auditManagementPage" class="hidden">
+          <section class="stage8-panel" style="margin-bottom:16px"><h2>App errors</h2><p class="hint">When something breaks on someone's phone or computer, it is listed here. No passwords or form contents are saved.</p><div id="appErrors"><div class="skel" role="status"><span class="sr-only">Loading…</span><i></i></div></div></section>
           <section class="stage8-panel">
             <h2>Audit log</h2><p class="hint">Every sensitive change is recorded here. Visible to the Platform Administrator only.</p>
             <div class="stage8-toolbar">

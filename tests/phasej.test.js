@@ -8,6 +8,7 @@ const test=`
 const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{try{
  await wait(30);
+ const realSend=sendErrors;sendErrors=async()=>{};// error reports have their own tests
  const realConfirm=confirmPassword,realEnsure=finEnsure;confirmPassword=async()=>true;finEnsure=async()=>true; // the password check has its own tests
  ok('low stock: only when a minimum is set',isLowStock(0,0)===false&&isLowStock(3,5)===true&&isLowStock(6,5)===false&&isLowStock(5,5)===true);
  auditNames=new Map([['744e8bae-dd98-4199-9cc2-cea46e2851c2','Dr Test']]);
@@ -1624,6 +1625,20 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('typing: text fields hide the bar, ticks do not',typesText(byId('visitNotes'))&&!typesText(Object.assign(document.createElement('input'),{type:'checkbox'})));
  ok('Arabic: bars and views',['Main buttons','Everyone in rows','One by one','Samples'].every(k=>trAr(k)&&trAr(k)!==k));
  localStorage.removeItem('zy.tt.view.adm9');tt.open.clear();opened.forEach(x=>tt.open.add(x));scopeData.mta=sm;scopeData.teams=stt;currentProfile=cp;}
+ {const cp=currentProfile,sc=supabaseClient;localStorage.removeItem('zy.err');errSeen.clear();currentProfile={id:'e1',role:'member',status:'active'};const calls=[];supabaseClient={rpc:async(n,a)=>{calls.push([n,a]);return {data:null,error:null};}};
+ noteError(new TypeError('Failed to fetch'));noteError('ResizeObserver loop limit exceeded');ok('app errors: connection trouble is not an error',!errQueue().length);
+ noteError(new TypeError("Cannot read properties of null (reading 'x')"));noteError(new TypeError("Cannot read properties of null (reading 'x')"));ok('app errors: kept once, with the kind of error',errQueue().length===1&&errQueue()[0].m.startsWith('TypeError: Cannot read'));
+ toast('Please write a reason.','error');ok('app errors: ordinary messages are not reported',errQueue().length===1);toast('permission denied for table visits','error');ok('app errors: technical messages are',errQueue().length===2);
+ console.warn('x failed:',new ReferenceError('abc is not defined'));ok('app errors: quietly handled ones are too',errQueue().length===3);
+ await realSend();ok('app errors: sent and cleared',calls.length===3&&calls.every(c=>c[0]==='log_client_error'&&c[1].p_message)&&!errQueue().length);
+ currentProfile=null;errSeen.clear();noteError(new Error('early problem'));await realSend();ok('app errors: kept until someone signs in',calls.length===3&&errQueue().length===1);localStorage.removeItem('zy.err');
+ currentProfile={id:'adm',role:'platform_admin',status:'active'};supabaseClient={rpc:async(n,a)=>{calls.push([n,a]);return {data:n==='admin_client_errors'?[{id:'er1',message:'<b>x</b> is null',place:'app.js:1:2',page:'visits',version:'abc',device:'Chrome on Android',hits:4,last_at:'2026-12-23T10:00:00Z',people:['Amal','Bassam']}]:null,error:null};}};
+ await loadAppErrors();const h=byId('appErrors');ok('app errors: the administrator sees what, where and who',h.textContent.includes('<b>x</b> is null')&&!h.querySelector('b')&&h.textContent.includes('Chrome on Android')&&h.textContent.includes('Amal')&&h.textContent.includes('4'));
+ h.querySelector('[data-err-fixed]').click();await wait(30);ok('app errors: mark as solved',calls.some(c=>c[0]==='admin_client_error_fixed'&&c[1].p_id==='er1'));
+ const d1=deviceId();ok('device name: random, kept on the device',d1.length>=32&&deviceId()===d1);
+ ok('safety notifications: labels and type filter',notifTypeLabel('security_alert')==='Security alert'&&NOTIF_CATS.safety.length===3&&!!byId('notificationCategory').querySelector('option[value=safety]'));
+ ok('Arabic: safety texts',['App errors','Mark as solved','Finance unlocked on a new device','There is no backup from the last 3 days','Amal is now Administrator (was Member). Changed by Bassam. If you did not do this, act now.','Chrome on Windows · Owner. If this was not you, change your password and sign out your other devices in My profile.'].every(k=>trAr(k)&&trAr(k)!==k));
+ currentProfile=cp;supabaseClient=sc;}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;

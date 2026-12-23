@@ -18,6 +18,18 @@ const STATIC = ["manifest.webmanifest", "icon.svg", "icon-maskable.svg", "icon-1
   "icon-maskable-512.png", "apple-touch-icon.png",
   ...fs.readdirSync(path.join(ROOT, "fonts")).map(f => "fonts/" + f)];
 
+// Outside libraries, copied from the npm packages in package-lock.json and served from our own address:
+// nobody else's server can change what runs in the app. The name carries the version; change both together.
+const VENDOR = {
+  "vendor/supabase-2.119.2.js": "@supabase/supabase-js/dist/umd/supabase.js",
+  "vendor/xlsx-0.20.3.js": "@e965/xlsx/dist/xlsx.full.min.js",
+  "vendor/exceljs-4.4.0.js": "exceljs/dist/exceljs.min.js",
+  "vendor/pdf-3.11.174.js": "pdfjs-dist/build/pdf.min.js",
+  "vendor/pdf-worker-3.11.174.js": "pdfjs-dist/build/pdf.worker.min.js",
+  "vendor/tesseract-5.1.1.js": "tesseract.js/dist/tesseract.min.js",
+};
+const vendorFile = f => fs.readFileSync(path.join(ROOT, "node_modules", VENDOR[f]));
+
 const hash = s => crypto.createHash("sha256").update(s).digest("hex").slice(0, 10);
 
 // JS: minify conservatively: strip whitespace/comments and shorten local names only. Top-level names
@@ -53,6 +65,7 @@ function zyara() {
       emit(assets.jsName, assets.js);
       emit(assets.cssName, assets.css);
       emit("sw.js", buildServiceWorker(fs.readFileSync(path.join(ROOT, "sw.js"), "utf8"), assets));
+      for (const f of Object.keys(VENDOR)) emit(f, vendorFile(f));
       for (const f of STATIC) emit(f, fs.readFileSync(path.join(ROOT, f)));
     },
     transformIndexHtml: {
@@ -68,6 +81,7 @@ function zyara() {
       // Dev: serve the joined parts fresh on every request, and reload the page when a part changes.
       server.middlewares.use((req, res, next) => {
         const u = (req.url || "").split("?")[0];
+        if (VENDOR[u.slice(1)]) { res.setHeader("Content-Type", "text/javascript; charset=utf-8"); return res.end(vendorFile(u.slice(1))); }
         if (u !== "/app.dev.js" && u !== "/app.dev.css") return next();
         res.setHeader("Content-Type", u.endsWith(".js") ? "text/javascript; charset=utf-8" : "text/css; charset=utf-8");
         res.setHeader("Cache-Control", "no-store");

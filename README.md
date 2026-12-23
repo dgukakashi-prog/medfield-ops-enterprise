@@ -12,25 +12,30 @@ Every push runs `npm test` (GitHub → Actions → Tests). Locally: `npm ci && n
 The suite runs on the source and again on the minified build.
 
 ## Nightly encrypted backup + keep-alive (one-time setup)
-The workflow `.github/workflows/backup-and-keepalive.yml` pings Supabase and saves an **encrypted** dump
-of your database every night (kept 30 days under Actions → the run → Artifacts).
-The repository is public, so the dump is encrypted with AES-256 before upload; without the passphrase it is unreadable.
+Every night `.github/workflows/backup-and-keepalive.yml` pings Supabase, copies the whole database, encrypts the copy
+(AES-256), **opens it again and rebuilds the database from it as a test**, and keeps it for 30 days under Actions → the run → Artifacts.
+The run is red when no good backup was made. Zyara's setup checklist also says so when the last good one is older than 3 days.
+The repository is public, so anyone can download the encrypted file; without the passphrase it is unreadable.
 
-Add two secrets under **Settings → Secrets and variables → Actions → New repository secret**:
+Add these under **Settings → Secrets and variables → Actions → New repository secret**. Never send them to anyone:
 
-1. `SUPABASE_DB_URL` — Supabase dashboard → **Connect** → *Session pooler* connection string
-   (looks like `postgresql://postgres.<ref>:<password>@aws-...pooler.supabase.com:5432/postgres`).
-   Use the pooler, not the direct connection: GitHub runners cannot reach the IPv6-only direct host.
-2. `BACKUP_PASSPHRASE` — a long random phrase. **Store it in your password manager.** Without it backups cannot be opened.
+1. `SUPABASE_DB_URL`: Supabase dashboard → **Connect** → *Session pooler* connection string, with `[YOUR-PASSWORD]` replaced
+   by the database password (looks like `postgresql://postgres.<ref>:<password>@aws-...pooler.supabase.com:5432/postgres`).
+   Use the pooler: GitHub cannot reach the direct host. Special characters in the password must be URL-encoded (`@` is `%40`).
+2. `BACKUP_PASSPHRASE`: at least 20 characters. **Store it in your password manager.** Without it no backup can ever be opened.
+3. `SUPABASE_SERVICE_KEY` (for the uploaded files: price lists, employee files, doctor's notes, photos): Supabase dashboard →
+   **Settings → API Keys** → a secret key. Without it the database is still backed up, with a warning that the files are not.
 
-Until both exist the backup step is skipped with a warning (the keep-alive still runs).
+Then **Actions → Backup and keep-alive → Run workflow** makes the first one.
 
 ### Restore
 ```
-gpg --decrypt medfield-backup-YYYY-MM-DD.tar.gz.gpg | tar xz     # asks for the passphrase
-psql "<connection string of an EMPTY Supabase project>" -f public.sql
+gpg --decrypt zyara-backup-YYYY-MM-DD.tar.gz.gpg | tar xz     # asks for the passphrase; makes the folder data/
+# In a NEW, EMPTY Supabase project with the extensions pg_trgm, pg_cron and pg_net switched on, in this order:
+psql "<connection string of the new project>" -f data/1-auth.sql -f data/2-public.sql -f data/3-extras.sql
 ```
-Profile photos (Storage) are not part of the dump; they are small and members can re-upload.
+The files are in `data/files/<store>/`; upload them to the stores of the same name. The four functions in Supabase (Edge Functions),
+their secrets and the keys in the Vault are not in the copy and are set up again by hand.
 
 ### Good to know
 - GitHub pauses scheduled workflows in a public repository after 60 days without any commit. Pushing any change

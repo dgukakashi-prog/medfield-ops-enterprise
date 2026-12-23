@@ -1,12 +1,12 @@
 // Zyara service worker: caches the app shell so the app opens offline.
 // It never caches or intercepts Supabase traffic (data, auth, storage), so data is never stale or leaked.
-const V = "medfield-shell-v40";
+const V = "medfield-shell-v41";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./apple-touch-icon.png", "./fonts/plex-latin-400.woff2", "./fonts/plex-latin-600.woff2", "./fonts/plex-latin-700.woff2", "./fonts/plex-arabic-400.woff2", "./fonts/plex-arabic-600.woff2", "./fonts/plex-arabic-700.woff2"];
-const CDN = ["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2", "https://cdn.jsdelivr.net/npm/@e965/xlsx@0.20.3/dist/xlsx.full.min.js"];
+const VENDOR = ["./vendor/supabase-2.119.2.js", "./vendor/xlsx-0.20.3.js"];
 // On a slow connection, the saved copy opens after this many ms; the fresh copy is still saved for next time.
 const NAV_TIMEOUT = 3000;
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(V).then(c => Promise.all([c.addAll(SHELL), ...CDN.map(u => fetch(u, { mode: "cors" }).then(r => r.ok && c.put(u, r)).catch(() => {}))])).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(V).then(c => Promise.all([c.addAll(SHELL), ...VENDOR.map(u => c.add(u).catch(() => {}))])).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim()));
@@ -29,7 +29,7 @@ self.addEventListener("fetch", e => {
     return;
   }
   e.respondWith(caches.match(r).then(hit => {
-    const net = fetch(r).then(res => { if (res.ok && (u.origin === location.origin || CDN.includes(r.url))) { const cp = res.clone(); caches.open(V).then(c => c.put(r, cp)); } return res; }).catch(() => hit);
+    const net = fetch(r).then(res => { if (res.ok && u.origin === location.origin) { const cp = res.clone(); caches.open(V).then(c => c.put(r, cp)); } return res; }).catch(() => hit);
     return hit || net;
   }));
 });

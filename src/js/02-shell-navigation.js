@@ -101,7 +101,7 @@
     const meetingDayNames = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
     const byId = id => document.getElementById(id);
     function toast(message,type="success",opts){
-      const host=byId("toastHost"),msg=String(message??"");
+      const host=byId("toastHost"),msg=String(message??"");if(type==="error"&&ERR_TECH.test(msg))noteError(msg,"message");
       [...host.children].filter(t=>t.dataset.msg===msg).forEach(t=>t.remove());
       const el=document.createElement("div"),text=document.createElement("span"),close=document.createElement("button");
       el.className=`toast ${type}`;el.dataset.msg=msg;el.setAttribute("role",type==="error"?"alert":"status");

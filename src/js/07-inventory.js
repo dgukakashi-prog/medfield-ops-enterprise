@@ -9,7 +9,7 @@
       xlsxLoading=new Promise(res=>{
         const done=ok=>{clearTimeout(t);if(!ok)xlsxLoading=null;res(window.XLSX||false);};
         const t=setTimeout(()=>done(false),window.__xlsxTimeout||20000);
-        const sc=document.createElement("script");sc.src="https://cdn.jsdelivr.net/npm/@e965/xlsx@0.20.3/dist/xlsx.full.min.js";sc.async=true;
+        const sc=document.createElement("script");sc.src="./vendor/xlsx-0.20.3.js";sc.async=true;
         sc.onload=()=>done(true);sc.onerror=()=>done(false);document.head.appendChild(sc);});
       return xlsxLoading;
     }

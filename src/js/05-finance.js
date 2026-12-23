@@ -416,7 +416,7 @@
         items:iHeads.map(h=>({id:h.id,name:T(h.name),lines:fin.lines.filter(l=>l.heading_id===h.id).map(l=>({desc:l.label,amount:Number(l.amount||0),note:l.note||""}))})),
         totals:heads.map(h=>{const t=T0.by.get(h.id);return {id:h.id,name:T(h.name),kind:h.kind,n:t.n,earn:t.earn,ded:t.ded,net:t.net};}),grand:T0.all,changes};
     }
-    async function ensureExcelJS(){await loadScriptOnce("https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js",()=>!!window.ExcelJS,45000);return window.ExcelJS;}
+    async function ensureExcelJS(){await loadScriptOnce("./vendor/exceljs-4.4.0.js",()=>!!window.ExcelJS,45000);return window.ExcelJS;}
     function finBuildWorkbook(ExcelJS,M){
       const wb=new ExcelJS.Workbook();wb.creator="Zyara";wb.created=new Date();
       const NAVY="FF10243A",TEAL="FF0F8B83",TEAL_L="FFE6F4F2",GRAY_L="FFF5F7F9",LINE="FFD5DCE3",WHITE="FFFFFFFF",MUTED="FF5B6B7A";
