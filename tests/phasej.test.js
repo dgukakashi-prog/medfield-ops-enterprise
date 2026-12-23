@@ -1524,6 +1524,28 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  calls.length=0;rpc={reports_page:{rows:[]}};await openNextReview('r2');ok('review: stops when none are left',!calls.some(c=>c[0]==='report_detail'));
  ok('Arabic: new texts',['Record visit','Setup checklist','Turn on alerts','Not now','Reviewed, next report','Days off & requests','Teams without members: 3','Visit target: 30 (part-time)','Never submitted:'].every(k=>trAr(k)&&trAr(k)!==k));
  closeReportViewer();document.querySelectorAll('dialog').forEach(x=>x.remove());Object.assign(visitData,vd);Object.assign(orgData,od);vsPicked=[];supabaseClient=sc;currentProfile=cp;}
+ // ---- employee files ----
+ {const cp=currentProfile,sc=supabaseClient,calls=[];const D=n=>shiftISO(todayISO(),n);
+ const rows=[{id:'e1',full_name:'<b>Amal</b>',role:'member',status:'active',teams:'T1',start_date:null,weekly:60,documents:0},{id:'e2',full_name:'Bassam',role:'supervisor',status:'active',start_date:'2020-01-01',contract_end:D(10),documents:1},{id:'e3',full_name:'Carla',role:'member',status:'inactive',start_date:'2020-01-01',end_date:D(-3),documents:0}];
+ supabaseClient={rpc:async(n,a)=>{calls.push([n,a]);if(n==='admin_employees')return {data:rows,error:null};if(n==='admin_employee')return {data:{...rows[0],docs:[{id:'d1',title:'Contract',path:'e1/x.pdf',expires_on:D(5),added:'2026-01-01'}],history:[{date:'2026-01-01',kind:'work_type',old:'full',new:'part'},{id:'n1',date:'2025-01-01',kind:'note',note:'<i>Raise</i>'}]},error:null};return {data:null,error:null};},from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:null,error:null})})})})};
+ currentProfile={id:'adm',role:'platform_admin',status:'active'};byId('hrShow').value='active';byId('hrQ').value='';await loadEmployees();
+ ok('employees: active people are listed, names escaped',byId('hrList').querySelectorAll('tbody tr').length===2&&byId('hrList').textContent.includes('<b>Amal</b>'));
+ ok('employees: a contract that ends soon is marked',[...byId('hrList').querySelectorAll('tbody tr')][1].textContent.includes('Soon')&&byId('hrList').textContent.includes('Not set'));
+ byId('hrShow').value='nostart';renderEmployees();ok('employees: filter without a start date',byId('hrList').querySelectorAll('tbody tr').length===1);
+ byId('hrShow').value='left';renderEmployees();ok('employees: people who left',byId('hrList').textContent.includes('Carla')&&!byId('hrList').textContent.includes('Bassam'));byId('hrShow').value='active';renderEmployees();
+ byId('hrList').querySelector('[data-hr-open]').click();await wait(40);let d=[...document.querySelectorAll('dialog')].pop();
+ ok('employees: the file shows documents and history',d.textContent.includes('Contract')&&d.textContent.includes('<i>Raise</i>')&&d.querySelectorAll('.hr-hist li').length===2&&d.textContent.includes('No start date yet'));
+ d.querySelector('[data-a="edit"]').click();await wait(30);d=[...document.querySelectorAll('dialog')].pop();
+ d.querySelector('#heStart').value='2021-05-01';d.querySelector('#heEnd').value='2020-01-01';d.querySelector('[data-ok]').click();await wait(20);
+ ok('employees: an end before the start is refused',!d.querySelector('[data-err]').classList.contains('hidden')&&!calls.some(c=>c[0]==='admin_save_employee'));
+ d.querySelector('#heEnd').value='';d.querySelector('#heType').value='part';d.querySelector('#heType').dispatchEvent(new window.Event('change'));ok('employees: part-time suggests half the target',d.querySelector('#heWeekly').value==='30');
+ d.querySelector('[data-ok]').click();await wait(50);const sv=calls.find(c=>c[0]==='admin_save_employee');
+ ok('employees: the file is saved',sv&&sv[1].p_id==='e1'&&sv[1].p_data.start_date==='2021-05-01'&&sv[1].p_data.part_time===true&&sv[1].p_data.weekly==='30');
+ d=[...document.querySelectorAll('dialog')].pop();d.querySelector('[data-a="close"]').click();await wait(20);
+ let em='';try{await prepareDocFile({type:'text/plain',size:5});}catch(x){em=x.message;}ok('employees: only photos and PDFs are accepted',em==='Choose a photo or a PDF.');
+ currentProfile={id:'m1',role:'member',status:'active'};const n0=calls.length;await loadEmployees();ok('employees: nothing is asked for a member',calls.length===n0);
+ ok('employees: Arabic is there',['Employee files','Contract ends','No start date','Kamal: the contract ends on 2027-01-02.'].every(k=>trAr(k)&&trAr(k)!==k));
+ document.querySelectorAll('dialog').forEach(x=>x.remove());supabaseClient=sc;currentProfile=cp;}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;

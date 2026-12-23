@@ -324,6 +324,7 @@
     // ---- Setup checklist for the administrator: what still stops the team from working ----
     const SETUP_ITEMS=[
       ["never_signed_in",n=>`People who have never signed in: ${n}`,["teams",["teams","people"]]],
+      ["no_start_date",n=>`People without a start date in their employee file: ${n}`,["teams",["teams","hr"]]],
       ["no_team",n=>`Members without a team: ${n}`,["teams",["teams","people"]]],
       ["no_supervisor",n=>`Teams with members but no supervisor: ${n}`,["teams",["teams","sup"]]],
       ["no_locations",n=>`Members without locations, who cannot record doctor visits: ${n}`,["doctors",["doctors","assign"]]],

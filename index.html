@@ -165,6 +165,11 @@
               <div class="admin-toolbar"><div><h2>Teams directory</h2><p class="hint" style="margin:4px 0 0">Activate or deactivate teams. A team with current members cannot be deactivated.</p></div><button id="refreshOrgButton" class="action-btn secondary" type="button">Refresh data</button></div>
               <div id="teamsTable" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading teams…</span><i></i><i></i><i></i></div></div>
             </section>
+            <section class="admin-card" data-sub="hr">
+              <div class="admin-toolbar"><div><h2>Employee files</h2><p class="hint" style="margin:4px 0 0">Start dates, contracts, work type, documents and history. Only you can open these files.</p></div><button id="hrRefresh" class="action-btn secondary" type="button">Refresh</button></div>
+              <div class="listbar"><select id="hrShow" class="inline-select" aria-label="Show"><option value="active">Active people</option><option value="nostart">No start date</option><option value="soon">Ending soon</option><option value="left">Left the company</option><option value="all">Everyone</option></select><input id="hrQ" type="search" placeholder="Search name, job or team" aria-label="Search name, job or team"></div>
+              <div id="hrList" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading…</span><i></i><i></i><i></i></div></div>
+            </section>
             <section class="admin-card" data-sub="people">
               <div class="admin-toolbar"><div><h2>People & account status</h2><p class="hint" style="margin:4px 0 0">Manage existing Medfield profiles. Status changes are recorded in the audit log.</p></div><label class="sr-only" for="peopleSearch">Search name, email or member code</label><div class="listbar"><select id="peopleTeamFilter" class="inline-select" aria-label="Team"><option value="">All teams</option></select><input id="peopleSearch" type="search" placeholder="Search name, email or member code"></div></div>
               <div class="admin-actions" style="margin:8px 0"><button type="button" class="action-btn secondary" id="peopleResetAllBtn">Reset passwords for everyone shown</button></div>
