@@ -132,7 +132,7 @@
     byId("exceptionType").addEventListener("change",()=>{const isDouble=byId("exceptionType").value==="double_visit";byId("exceptionOtherMemberField").classList.toggle("hidden",!isDouble);byId("exceptionDoctorCountField").classList.toggle("hidden",!isDouble);byId("exceptionOtherMember").required=isDouble;byId("exceptionDoctorCount").required=isDouble;});
     byId("dayExceptionForm").addEventListener("submit",async e=>{e.preventDefault();const btn=byId("submitExceptionButton");setButtonBusy(btn,true,"Submitting…");try{const isDouble=byId("exceptionType").value==="double_visit";const {error}=await supabaseClient.rpc("member_submit_day_exception",{p_exception_date:byId("exceptionDate").value,p_exception_type:byId("exceptionType").value,p_other_member_id:isDouble?byId("exceptionOtherMember").value:null,p_doctors_visited:isDouble?Number(byId("exceptionDoctorCount").value):null,p_reason:byId("exceptionReason").value.trim()||null});if(error)throw error;byId("dayExceptionForm").reset();byId("exceptionType").dispatchEvent(new Event("change"));await loadMemberExceptionHistory();showVisitsMessage("Day exception submitted for supervisor approval.");}catch(err){showVisitsMessage(err.message,"error");}finally{setButtonBusy(btn,false);}});
     byId("lateEntryForm").addEventListener("submit",async e=>{e.preventDefault();const btn=byId("lateEntryButton");setButtonBusy(btn,true,"Requesting…");try{const {error}=await supabaseClient.rpc("member_request_late_entry",{p_requested_date:byId("lateEntryDate").value,p_reason:byId("lateEntryReason").value.trim()});if(error)throw error;byId("lateEntryForm").reset();await loadMemberExceptionHistory();showVisitsMessage("Late-entry request sent to your supervisor.");}catch(err){showVisitsMessage(err.message,"error");}finally{setButtonBusy(btn,false);}});
-    byId("svGoRequests").addEventListener("click",()=>goPage("dayoff"));
+    byId("svGoRequests").addEventListener("click",()=>goPage("dayoff",["dayoff","requests"]));
     byId("refreshExceptionQueueButton").addEventListener("click",()=>loadSupervisorExceptionQueue().catch(e=>showVisitsMessage(e.message,"error")));
     byId("supervisorExceptionQueue").addEventListener("click",async e=>{const b=e.target.closest("[data-approve-request]");if(!b)return;const picked=await askNote(b.dataset.approve==="true"?"Approve this request?":"Reject this request?","The member will be notified.",{okLabel:b.dataset.approve==="true"?"Approve":"Reject",placeholder:"Optional review note",danger:b.dataset.approve!=="true"});if(!picked)return;const note=picked.note||null;setButtonBusy(b,true,"Saving…");try{const approve=b.dataset.approve==="true",args={p_approve:approve,p_review_note:note};const rk=b.dataset.requestKind,fn=rk==="late"?"supervisor_decide_late_entry":rk==="latereport"?"supervisor_decide_late_report":"supervisor_decide_day_exception";args[rk==="late"?"p_request_id":rk==="latereport"?"p_report_id":"p_exception_id"]=b.dataset.approveRequest;const {error}=await supabaseClient.rpc(fn,args);if(error)throw error;await loadSupervisorExceptionQueue();showVisitsMessage(approve?"Request approved and member notified.":"Request rejected and member notified.");}catch(err){showVisitsMessage(err.message,"error");}finally{setButtonBusy(b,false);}});
     function visitCorrectionDialog(v){return new Promise(resolve=>{
@@ -161,47 +161,6 @@
       setButtonBusy(b,true,"Deleting…");try{const {error}=await supabaseClient.rpc("member_delete_visit",{p_visit_id:v.id});if(error)throw error;await openOrLoadVisitReport(false);await applyMemberStock();loadMemberWeeklyTarget();showVisitsMessage("Visit deleted.");}catch(err){showVisitsMessage(err.message,"error");}finally{setButtonBusy(b,false);}});
     byId("dailyVisitRows").addEventListener("click",async e=>{const b=e.target.closest("[data-correct-visit]");if(!b)return;const v=visitData.visits.find(x=>x.id===b.dataset.correctVisit);if(!v)return;const r=await visitCorrectionDialog(v);if(!r)return;setButtonBusy(b,true,"Saving…");try{const {error}=await supabaseClient.rpc("member_correct_visit",{p_visit_id:v.id,p_doctor_id:v.visit_type==="doctor"?r.doctorId:null,p_doctor_name:null,p_specialty:r.specialty,p_pharmacy_name:v.visit_type==="pharmacy"?r.pharmacy:null,p_location_id:r.locationId,p_notes:r.notes,p_samples:r.samples});if(error)throw error;await openOrLoadVisitReport(false);if(r.samples)await applyMemberStock();loadMemberWeeklyTarget();showVisitsMessage("Visit corrected.");}catch(err){showVisitsMessage(err.message,"error");}finally{setButtonBusy(b,false);}});
 
-    function showDayOffMessage(message,type="success"){toast(message,type);}
     function localTimezone(){return DAMASCUS_TZ;}
     function todayLocal(){return todayISO();}
-    const dayOffUI={qPage:0,cPage:0};
-    async function loadDayOffPage(){
-      const role=currentProfile?.role,isMember=role==="member",isSupervisor=role==="supervisor",isAdmin=role==="platform_admin";
-      byId("memberDayOffRequestCard").classList.toggle("hidden",!isMember);
-      byId("supervisorDayOffQueueCard").classList.toggle("hidden",!(isSupervisor||isAdmin));byId("exceptionQueueCard").classList.toggle("hidden",!(isSupervisor||isAdmin));
-      byId("dayOffCalendarTitle").textContent=isMember?"My day-off requests": "Approved day-off calendar & request history";
-      byId("dayOffDate").min=todayLocal();
-      const jobs=[loadDayOffCalendar(isMember)];
-      if(isSupervisor||isAdmin)jobs.push(loadDayOffQueue(),loadSupervisorExceptionQueue().catch(err=>{byId("supervisorExceptionQueue").innerHTML='<div class="admin-empty">Could not load these requests. Press Refresh.</div>';console.warn(err);}));
-      await Promise.all(jobs);
-    }
-    async function loadDayOffQueue(){
-      const r=await supabaseClient.rpc("day_off_page",{p_kind:"pending",p_when:"all",p_search:"",p_offset:dayOffUI.qPage*PG_SIZE,p_limit:PG_SIZE});if(r.error)throw r.error;
-      const d=r.data||{},rows=d.rows||[];
-      if(!rows.length&&dayOffUI.qPage>0){dayOffUI.qPage=Math.max(0,Math.ceil((d.total||0)/PG_SIZE)-1);return loadDayOffQueue();}
-      byId("supervisorDayOffQueue").innerHTML=rows.length?`<table class="admin-table"><thead><tr><th>Requested</th><th>Member</th><th>Date off</th><th>Type</th><th>Reason</th><th>Decision</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${escapeHtml(new Date(x.created_at).toLocaleDateString())}</td><td>${escapeHtml(x.member_name)}</td><td>${escapeHtml(x.request_date)}</td><td>${escapeHtml(x.leave_type)}</td><td>${escapeHtml(x.reason)}</td><td><button class="action-btn" data-dayoff-decision="approve" data-dayoff-id="${escapeHtml(x.id)}">Approve</button> <button class="action-btn danger" data-dayoff-decision="reject" data-dayoff-id="${escapeHtml(x.id)}">Reject</button>${rqSlot("day_off",x.id)}</td></tr>`).join("")}</tbody></table>`:'<div class="admin-empty">No pending day-off requests in your supervision scope.</div>';
-      pgRender("dayOffQueuePager","dayoffq",Number(d.total||0),dayOffUI.qPage,dir=>{dayOffUI.qPage=Math.max(0,dayOffUI.qPage+dir);loadDayOffQueue().catch(e=>showDayOffMessage(e.message,"error"));});
-    }
-    async function loadDayOffCalendar(isMember){
-      const when=byId("dayOffWhen").value||"upcoming",q=byId("dayOffSearch").value.trim();
-      const r=await supabaseClient.rpc("day_off_page",{p_kind:"calendar",p_when:when,p_search:q,p_offset:dayOffUI.cPage*PG_SIZE,p_limit:PG_SIZE});if(r.error)throw r.error;
-      const d=r.data||{},rows=d.rows||[],total=Number(d.total||0);
-      if(!rows.length&&dayOffUI.cPage>0){dayOffUI.cPage=Math.max(0,Math.ceil(total/PG_SIZE)-1);return loadDayOffCalendar(isMember);}
-      byId("dayOffCount").textContent=total?`${total} ${total===1?"record":"records"}`:"";
-      byId("dayOffCalendarTable").innerHTML=rows.length?`<table class="admin-table"><thead><tr><th>Date</th><th>Member</th><th>Type</th><th>Status</th><th>Reason</th><th>Review note</th></tr></thead><tbody>${rows.map(x=>`<tr data-record="${escapeHtml(x.id||"")}"><td>${escapeHtml(x.request_date)}</td><td>${escapeHtml(x.member_name)}</td><td>${escapeHtml(x.leave_type)}</td><td><span class="status-tag ${x.status==='approved'?'active':x.status==='rejected'?'suspended':'pending'}">${escapeHtml(x.status)}</span>${x.status==='pending'?rqSlot("day_off",x.id):""}</td><td>${escapeHtml(x.reason)}</td><td>${escapeHtml(x.review_note||"—")}</td></tr>`).join("")}</tbody></table>`:`<div class="admin-empty">${q?"No records match your search.":when==="upcoming"?"No upcoming day-off records. Choose Past or All to see earlier ones.":"No day-off requests or approved days to display."}</div>`;
-      pgRender("dayOffCalPager","dayoffc",total,dayOffUI.cPage,dir=>{dayOffUI.cPage=Math.max(0,dayOffUI.cPage+dir);loadDayOffCalendar(isMember).catch(e=>showDayOffMessage(e.message,"error"));});
-    }
-    byId("dayOffWhen").addEventListener("change",()=>{dayOffUI.cPage=0;loadDayOffCalendar(currentProfile?.role==="member").catch(e=>showDayOffMessage(e.message,"error"));});
-    byId("dayOffSearch").addEventListener("input",debounce(()=>{dayOffUI.cPage=0;loadDayOffCalendar(currentProfile?.role==="member").catch(e=>showDayOffMessage(e.message,"error"));},350));
-    byId("dayOffRequestForm").addEventListener("submit",async e=>{
-      e.preventDefault();const date=byId("dayOffDate").value;if(!date)return;
-      const day=new Date(`${date}T12:00:00`).getDay();if(day===5){showDayOffMessage("Friday is the weekly holiday and cannot be requested.","error");return;}
-      const btn=byId("dayOffSubmitButton");setButtonBusy(btn,true,"Submitting…");
-      try{const {data,error}=await supabaseClient.rpc("member_submit_day_off_request",{p_request_date:date,p_leave_type:byId("dayOffType").value,p_reason:byId("dayOffReason").value.trim(),p_timezone:localTimezone()});if(error)throw error;
-        byId("dayOffRequestForm").reset();byId("dayOffDate").min=todayLocal();await loadDayOffPage();showDayOffMessage(data?.message||"Day-off request submitted.",data?.overlap_warning?"warning":"success");
-      }catch(err){showDayOffMessage(err.message,"error");}finally{setButtonBusy(btn,false);}
-    });
-    byId("supervisorDayOffQueue").addEventListener("click",async e=>{const btn=e.target.closest("[data-dayoff-decision]");if(!btn)return;const picked=await askNote(btn.dataset.dayoffDecision==="approve"?"Approve this day off?":"Reject this day off?","The member will be notified.",{okLabel:btn.dataset.dayoffDecision==="approve"?"Approve":"Reject",placeholder:"Optional review note",danger:btn.dataset.dayoffDecision!=="approve"});if(!picked)return;const note=picked.note||null;setButtonBusy(btn,true,"Saving…");try{const {error}=await supabaseClient.rpc("supervisor_decide_day_off_request",{p_request_id:btn.dataset.dayoffId,p_approve:btn.dataset.dayoffDecision==="approve",p_review_note:note});if(error)throw error;await loadDayOffPage();showDayOffMessage(btn.dataset.dayoffDecision==="approve"?"Day-off request approved and member notified.":"Day-off request rejected and member notified.");}catch(err){showDayOffMessage(err.message,"error");}finally{setButtonBusy(btn,false);}});
-    byId("refreshDayOffQueueButton").addEventListener("click",()=>loadDayOffPage().catch(e=>showDayOffMessage(e.message,"error")));
-    byId("refreshDayOffCalendarButton").addEventListener("click",()=>loadDayOffPage().catch(e=>showDayOffMessage(e.message,"error")));
 

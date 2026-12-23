@@ -37,10 +37,10 @@ const fire=(el,t='change')=>el.dispatchEvent(new Event(t,{bubbles:true}));
  supabaseClient=makeClient(true);
 
  // ---- dashboard: counts instead of downloads ----
- currentProfile={id:'s1',role:'supervisor',status:'active'};counts.day_off_requests=2;counts.member_day_exceptions=1;counts.late_entry_requests=0;counts.notifications=7;
+ currentProfile={id:'s1',role:'supervisor',status:'active'};counts.leave_requests=2;counts.member_day_exceptions=1;counts.late_entry_requests=0;counts.notifications=7;
  await loadDashboardData();await wait(40);
  const heads=fromCalls.filter(f=>f.opts&&f.opts.head).map(f=>f.t);
- ok('dashboard: pending requests are counted, not downloaded',['day_off_requests','member_day_exceptions','late_entry_requests'].every(t=>heads.includes(t))&&!fromCalls.some(f=>['day_off_requests','member_day_exceptions','late_entry_requests'].includes(f.t)&&!(f.opts&&f.opts.head)));
+ ok('dashboard: pending requests are counted, not downloaded',['leave_requests','member_day_exceptions','late_entry_requests'].every(t=>heads.includes(t))&&!fromCalls.some(f=>['leave_requests','member_day_exceptions','late_entry_requests'].includes(f.t)&&!(f.opts&&f.opts.head)));
  ok('dashboard: pending total adds the three counts',byId('dashPending').textContent==='3');
  ok('dashboard: only the latest 4 notifications are fetched',fromCalls.some(f=>f.t==='notifications'&&f.lim===4)&&byId('dashboardRecentNotifications').textContent.includes('Daily report reminder'));
  ok('dashboard: unread badge comes from the count',byId('notificationBadge').textContent==='7'&&!byId('notificationBadge').classList.contains('hidden')&&byId('dashUnread').textContent==='7');
@@ -103,7 +103,7 @@ const fire=(el,t='change')=>el.dispatchEvent(new Event(t,{bubbles:true}));
  ok('realtime: one channel, subscribed, started once',channels.length===1&&channels[0].subscribed&&channels[0].name==='medfield-live-m1');
  const nh=channels[0].handlers.find(h=>h.filter.table==='notifications');
  ok('realtime: notifications are filtered to the signed-in user',nh&&nh.filter.filter==='recipient_id=eq.m1'&&nh.type==='postgres_changes');
- ok('realtime: request and report tables are watched',['daily_reports','day_off_requests','late_entry_requests','member_day_exceptions'].every(t=>channels[0].handlers.some(h=>h.filter.table===t)));
+ ok('realtime: request and report tables are watched',['daily_reports','leave_requests','late_entry_requests','member_day_exceptions'].every(t=>channels[0].handlers.some(h=>h.filter.table===t)));
  counts.notifications=9;fromCalls.length=0;
  byId('overviewPage').classList.add('hidden');byId('notificationsManagementPage').classList.add('hidden');
  nh.cb({eventType:'INSERT',new:{title:'Team meeting updated'}});

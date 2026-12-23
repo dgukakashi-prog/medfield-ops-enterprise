@@ -43,7 +43,7 @@
       const canOpenDoctors = page === "doctors";
       const canOpenInventory = page === "inventory";
       const canOpenVisits = page === "visits";
-      const canOpenDayOff = page === "dayoff";
+      const canOpenDayOff = page === "dayoff"; if (canOpenDayOff) leaveRoles();
       const canOpenAnalytics = page === "reports";
       const canOpenNotifications = page === "notifications";
       const canOpenSchedule = page === "schedule";

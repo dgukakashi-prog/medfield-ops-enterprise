@@ -224,15 +224,15 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('tasks: Arabic strings',['Search tasks','In progress','Finished or cancelled'].every(x=>trAr(x)&&trAr(x)!==x));
  // day-off: server paging and filters
  currentProfile={id:'u9',role:'supervisor',status:'active'};
- const dcalls=[];const mkD=(n,o)=>Array.from({length:n},(_,i)=>({id:'d'+(o+i),member_id:'m1',member_name:'Member '+(o+i),request_date:'2026-12-20',leave_type:'paid',reason:'r',status:'approved',created_at:'2026-12-01T00:00:00Z',review_note:null}));
- supabaseClient={rpc:async(n,a)=>{dcalls.push([n,a]);if(n==='day_off_page'){if(a.p_kind==='pending')return {data:{total:2,pending:2,rows:mkD(2,0).map(x=>({...x,status:'pending'}))},error:null};return {data:{total:33,pending:2,rows:mkD(Math.min(15,33-a.p_offset),a.p_offset)},error:null};}return {data:{},error:null};},from:()=>{const q={select:()=>q,eq:()=>q,order:()=>q,then:r=>r({data:[],error:null})};return q;}};
+ const dcalls=[];const mkD=(n,o)=>Array.from({length:n},(_,i)=>({id:'d'+(o+i),member_id:'m1',member_name:'Member '+(o+i),person_id:'m1',person:'Member '+(o+i),type:'Annual leave',type_ar:'إجازة إدارية',from:'2026-12-20',to:'2026-12-22',days:3,reason:'r',status:'approved',created:'2026-12-01',review_note:null}));
+ supabaseClient={rpc:async(n,a)=>{dcalls.push([n,a]);if(n==='leave_page'){if(a.p_kind==='decide')return {data:{total:2,pending:2,rows:mkD(2,0).map(x=>({...x,status:'pending_supervisor',can_decide:true}))},error:null};return {data:{total:33,pending:2,rows:mkD(Math.min(15,33-a.p_offset),a.p_offset)},error:null};}return {data:{},error:null};},from:()=>{const q={select:()=>q,eq:()=>q,order:()=>q,then:r=>r({data:[],error:null})};return q;}};
  dayOffUI.qPage=0;dayOffUI.cPage=0;byId('dayOffWhen').value='upcoming';byId('dayOffSearch').value='';
  await loadDayOffPage();
- ok('day-off: calendar opens on upcoming, first 15',dcalls.some(c=>c[1].p_kind==='calendar'&&c[1].p_when==='upcoming'&&c[1].p_offset===0&&c[1].p_limit===15)&&byId('dayOffCalendarTable').querySelectorAll('tbody tr').length===15);
+ ok('day-off: calendar opens on upcoming, first 15',dcalls.some(c=>c[1].p_kind==='all'&&c[1].p_when==='upcoming'&&c[1].p_offset===0&&c[1].p_limit===15)&&byId('dayOffCalendarTable').querySelectorAll('tbody tr').length===15);
  ok('day-off: count and pager shown',byId('dayOffCount').textContent==='33 records'&&byId('dayOffCalPager').textContent.includes('1–15 of 33'));
  ok('day-off: pending queue lists requests without a pager for 2',byId('supervisorDayOffQueue').querySelectorAll('[data-dayoff-decision="approve"]').length===2&&byId('dayOffQueuePager').classList.contains('hidden'));
  dcalls.length=0;byId('dayOffCalPager').querySelector('[data-dir="1"]').click();await wait(40);
- ok('day-off: Next asks for offset 15',dcalls.some(c=>c[1].p_kind==='calendar'&&c[1].p_offset===15));
+ ok('day-off: Next asks for offset 15',dcalls.some(c=>c[1].p_kind==='all'&&c[1].p_offset===15));
  dcalls.length=0;byId('dayOffWhen').value='past';byId('dayOffWhen').dispatchEvent(new window.Event('change'));await wait(40);
  ok('day-off: changing the filter goes back to page one',dcalls.some(c=>c[1].p_when==='past'&&c[1].p_offset===0));
  dcalls.length=0;byId('dayOffSearch').value='ali';byId('dayOffSearch').dispatchEvent(new window.Event('input'));await wait(500);
@@ -268,10 +268,10 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('reports: search is sent to the server',rcalls.some(c=>c[0]==='reports_page'&&c[1].p_search==='ali'));
  // day-off export fetches every page, not just the one on screen
  currentProfile={id:'s1',role:'supervisor',status:'active'};
- const ecalls=[];supabaseClient={rpc:async(n,a)=>{ecalls.push([n,a]);const rows=Array.from({length:Math.min(50,120-a.p_offset)},(_,i)=>({request_date:'2026-12-20',member_name:'M'+(a.p_offset+i),leave_type:'paid',status:'approved',reason:'r',review_note:null}));return {data:{total:120,rows},error:null};}};
+ const ecalls=[];supabaseClient={rpc:async(n,a)=>{ecalls.push([n,a]);const rows=Array.from({length:Math.min(50,120-a.p_offset)},(_,i)=>({from:'2026-12-20',to:'2026-12-20',days:1,person:'M'+(a.p_offset+i),type:'Annual leave',status:'approved',reason:'r',review_note:null}));return {data:{total:120,rows},error:null};}};
  byId('dayOffWhen').value='all';byId('dayOffSearch').value='';
  const em=await fetchAllDayOff();
- ok('day-off export: all 120 records plus the header row',em.length===121&&ecalls.length===3&&ecalls.every(c=>c[1].p_limit===50)&&em[0][0]==='Date');
+ ok('day-off export: all 120 records plus the header row',em.length===121&&ecalls.length===3&&ecalls.every(c=>c[1].p_limit===50)&&em[0][0]==='Person'&&em[1][0]==='M0');
  // mark reviewed: button only while a report is still waiting
  currentProfile={id:'s1',role:'supervisor',status:'active'};
  supabaseClient={from:()=>{const q={select:()=>q,eq:()=>q,order:()=>q,then:r=>r({data:[],error:null})};return q;},rpc:async n=>n==='reports_page'?{data:{total:2,reports:2,doctors:3,pharmacies:0,review:1,late:0,rows:[{id:'a',visit_date:'2026-12-08',member_name:'A',status:'submitted',is_late:false,doctors:2,pharmacies:0},{id:'b',visit_date:'2026-12-07',member_name:'B',status:'under_review',is_late:false,doctors:1,pharmacies:0}]},error:null}:n==='team_cycle'?{data:{start:'2026-12-05',end:'2026-12-10'},error:null}:{data:[],error:null}};
@@ -1546,6 +1546,40 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  currentProfile={id:'m1',role:'member',status:'active'};const n0=calls.length;await loadEmployees();ok('employees: nothing is asked for a member',calls.length===n0);
  ok('employees: Arabic is there',['Employee files','Contract ends','No start date','Kamal: the contract ends on 2027-01-02.'].every(k=>trAr(k)&&trAr(k)!==k));
  document.querySelectorAll('dialog').forEach(x=>x.remove());supabaseClient=sc;currentProfile=cp;}
+ // ---- leave: asking, deciding, balances, setup ----
+ {const cp=currentProfile,sc=supabaseClient,calls=[];let rpc={};const D=n=>shiftISO(todayISO(),n);
+ const mk=rows=>{const q={};['select','eq','neq','order','in','is','not','limit','range','gte','lte','or'].forEach(k=>q[k]=()=>q);q.then=r=>r({data:rows||[],error:null,count:0});return q;};
+ supabaseClient={rpc:async(n,a)=>{calls.push([n,a]);const v=typeof rpc[n]==='function'?rpc[n](a):rpc[n];return v&&v.error?{data:null,error:v.error}:{data:v===undefined?null:v,error:null};},from:()=>mk([{id:'m1',full_name:'Kamal',role:'member',status:'active'}]),storage:{from:()=>({upload:async()=>({error:null}),remove:async()=>({}),createSignedUrl:async()=>({data:null,error:{message:'x'}})})}};
+ const types=[{id:'t1',name:'Annual leave',name_ar:'إجازة إدارية',is_paid:true,uses_balance:true,monthly_cap:2,past_days:0,balance:{yearly:12,left:9,used:3,carried:2,pending:0,opening:null}},{id:'t2',name:'<b>Sick</b>',is_paid:true,note_after_days:2,past_days:3,balance:null}];
+ const row={id:'q1',person_id:'m1',person:'<i>Kamal</i>',type:'Annual leave',type_ar:'إجازة إدارية',from:D(5),to:D(9),days:4,reason:'trip',status:'pending_supervisor',created:D(0),left:5,others:['Amal'],to_admin:true,can_decide:true,can_cancel:true};
+ rpc={leave_home:{types},leave_page:a=>({total:1,rows:[a.p_kind==='decide'?row:{...row,status:'approved',can_change:true,can_dates:true,note_due:D(-1)}]}),request_leave:a=>a.p_dry?{ok:true,days:4,left:9,others:1,note_due:null}:{id:'q9',status:'pending_supervisor',days:4},decide_leave:{status:'approved'}};
+ currentProfile={id:'m1',role:'member',status:'active'};leaveRoles();await loadLeaveHome();
+ ok('leave: a member sees the balance and the form, not the staff parts',byId('leaveBalanceTiles').textContent.includes('9 days left')&&byId('leaveBalanceTiles').textContent.includes('2 from last year')&&byId('leaveSetupCard').classList.contains('hidden')&&byId('leaveBalancesCard').classList.contains('hidden')&&byId('leavePersonField').classList.contains('hidden'));
+ ok('leave: type names are escaped',!byId('dayOffType').querySelector('b')&&byId('dayOffType').options.length===3);
+ byId('dayOffType').value='t1';byId('dayOffDate').value=D(5);byId('dayOffDate').dispatchEvent(new window.Event('change'));ok('leave: the last day follows the first',byId('leaveTo').value===D(5));
+ byId('leaveTo').value=D(9);await checkLeave();ok('leave: the check shows the days, what stays and teammates',byId('leaveCheck').textContent.includes('4 days')&&byId('leaveCheck').textContent.includes('5 left after this')&&byId('leaveCheck').textContent.includes('1 teammate')&&byId('leaveCheck').className.includes('ok'));
+ const rl=rpc.request_leave;rpc.request_leave=()=>({ok:false,problem:'Only 2 day(s) of this leave are allowed in one month.',days:4});await checkLeave();ok('leave: a broken rule is shown before sending',byId('leaveCheck').className.includes('bad')&&byId('leaveCheck').textContent.includes('Only 2'));rpc.request_leave=rl;
+ byId('dayOffReason').value='trip';calls.length=0;byId('dayOffRequestForm').dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));await wait(60);
+ const rq=calls.find(c=>c[0]==='request_leave'&&!c[1].p_dry);ok('leave: the range is sent once',rq&&rq[1].p_from===D(5)&&rq[1].p_to===D(9)&&rq[1].p_person===null&&rq[1].p_force===false);
+ currentProfile={id:'s1',role:'supervisor',status:'active'};leaveRoles();await loadDayOffQueue();const Q=byId('supervisorDayOffQueue');
+ ok('leave: the supervisor sees the facts before deciding',Q.textContent.includes('Amal')&&Q.textContent.includes('5 left if approved')&&Q.textContent.includes('goes to the administrator')&&Q.textContent.includes('<i>Kamal</i>')&&byId('leaveSetupCard').classList.contains('hidden')&&!byId('leaveBalancesCard').classList.contains('hidden'));
+ currentProfile={id:'adm',role:'platform_admin',status:'active'};leaveRoles();await loadDayOffCalendar();const C=byId('dayOffCalendarTable');
+ ok('leave: the administrator can change a decision and the dates',!!C.querySelector('[data-lv="unapprove"]')&&!!C.querySelector('[data-lv="dates"]')&&C.textContent.includes('missing since'));
+ calls.length=0;C.querySelector('[data-lv="unapprove"]').click();await wait(20);let d=document.querySelector('dialog');d.querySelector('[data-ok]').click();await wait(20);ok('leave: changing a decision needs a reason',!calls.some(c=>c[0]==='decide_leave'));
+ d.querySelector('[data-note]').value='needed at the event';d.querySelector('[data-ok]').click();await wait(60);const dc=calls.find(c=>c[0]==='decide_leave');ok('leave: the change is sent with its reason',dc&&dc[1].p_approve===false&&dc[1].p_note==='needed at the event');
+ let first=true;rpc.decide_leave=a=>{if(!a.p_force)return {error:{message:'The payroll of 2026-11 was already reviewed. This change can affect pay.',hint:'leave_force'}};return {status:'approved'};};calls.length=0;
+ const lp=leaveCall('decide_leave',{p_id:'q1',p_approve:true,p_note:null,p_force:false},'Approve anyway');await wait(20);ok('leave: a payroll warning asks first',document.querySelector('dialog').textContent.includes('already reviewed')&&calls.length===1);document.querySelector('dialog [data-ok]').click();const lr=await lp;ok('leave: and goes on only after a yes',lr.status==='approved'&&calls[1][1].p_force===true);
+ const lp2=leaveCall('decide_leave',{p_id:'q1',p_approve:true,p_force:false});await wait(20);document.querySelector('dialog [data-cancel]').click();ok('leave: a no changes nothing',await lp2===null&&!calls.slice(2).some(c=>c[1].p_force));
+ rpc.leave_balances={types:[types[0]],people:[{id:'m1',name:'Kamal',role:'member',start_date:null,balances:{t1:{yearly:12,left:9,used:3,carried:0,pending:0,personal:true}}}]};await loadLeaveBalances();
+ ok('leave: balances per person',byId('leaveBalTable').textContent.includes('9 days left')&&byId('leaveBalTable').textContent.includes('★')&&!!byId('leaveBalTable').querySelector('[data-lvb]'));
+ currentProfile={id:'s1',role:'supervisor',status:'active'};renderLeaveBalances();ok('leave: a supervisor only looks at balances',!byId('leaveBalTable').querySelector('[data-lvb]'));currentProfile={id:'adm',role:'platform_admin',status:'active'};
+ rpc.admin_leave_setup={settings:{same_day_until:'13:00'},types:[{...types[0],yearly_days:12,carry_over:true,seniority:[{years:5,days:21}],needs_approval:true,supervisor_max_days:3,min_months:3,is_active:true,used:0},{id:'t3',name:'Old',is_paid:false,is_active:false,used:2,seniority:[],needs_approval:true}]};await loadLeaveSetup();
+ ok('leave setup: the rules are written out',byId('leaveTypeList').textContent.includes('the supervisor decides up to 3 day(s), then you')&&byId('leaveTypeList').textContent.includes('Switched off')&&byId('leaveCutoff').value==='13:00');
+ byId('leaveTypeList').querySelector('[data-lt="t1"]').click();await wait(20);d=document.querySelector('dialog');ok('leave setup: the form opens with the values',d.querySelector('#lt_yearly_days').value==='12'&&d.querySelectorAll('[data-step]').length===1&&!!d.querySelector('[data-del]'));
+ d.querySelector('#lt_yearly_days').value='';d.querySelector('[data-ok]').click();await wait(20);ok('leave setup: a balance needs a number of days',!d.querySelector('[data-err]').classList.contains('hidden')&&!calls.some(c=>c[0]==='admin_save_leave_type'));
+ d.querySelector('#lt_yearly_days').value='14';d.querySelector('[data-ok]').click();await wait(60);const sv=calls.find(c=>c[0]==='admin_save_leave_type');ok('leave setup: saved with every rule',sv&&sv[1].p_id==='t1'&&sv[1].p_data.yearly_days==='14'&&sv[1].p_data.supervisor_max_days==='3'&&sv[1].p_data.carry_over===true&&sv[1].p_data.seniority[0].days==='21');
+ ok('leave: Arabic is there',['Leave setup','9 days left','Not enough days: 5 needed, 2 left for 2027.','the supervisor decides up to 3 day(s), then you','Kamal: Annual leave / إجازة إدارية, 2027-01-02 to 2027-01-04 (3 day(s)).'].every(k=>trAr(k)&&trAr(k)!==k)&&trAr('Kamal: Annual leave / إجازة إدارية, 2027-01-02 to 2027-01-04 (3 day(s)).').includes('إجازة إدارية، من 2027-01-02'));
+ document.querySelectorAll('dialog').forEach(x=>x.remove());byId('dayOffRequestForm').reset();supabaseClient=sc;currentProfile=cp;}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;

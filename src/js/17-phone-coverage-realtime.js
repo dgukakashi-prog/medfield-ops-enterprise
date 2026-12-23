@@ -177,7 +177,7 @@
       if(liveChannel||!supabaseClient||!currentProfile||typeof supabaseClient.channel!=="function")return;
       const uid=currentProfile.id,ch=supabaseClient.channel("medfield-live-"+uid);
       ch.on("postgres_changes",{event:"*",schema:"public",table:"notifications",filter:"recipient_id=eq."+uid},p=>{if(p.eventType==="INSERT")toast(p.new?.title||"New notification");scheduleLiveRefresh();});
-      ["daily_reports","day_off_requests","late_entry_requests","member_day_exceptions","gift_requests","task_assignees"].forEach(t=>ch.on("postgres_changes",{event:"*",schema:"public",table:t},scheduleLiveRefresh));
+      ["daily_reports","leave_requests","late_entry_requests","member_day_exceptions","gift_requests","task_assignees"].forEach(t=>ch.on("postgres_changes",{event:"*",schema:"public",table:t},scheduleLiveRefresh));
       ch.subscribe();liveChannel=ch;refreshNavBadges();
     }
     function stopRealtime(){clearTimeout(liveTimer);if(liveChannel&&supabaseClient){try{supabaseClient.removeChannel(liveChannel);}catch(_){}}liveChannel=null;}

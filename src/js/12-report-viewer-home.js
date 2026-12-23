@@ -255,7 +255,7 @@
       gift:{t:"Request a gift",i:"🎁",go:()=>goPage("gifts",["gifts","request"])},
       tasks:{t:"My tasks",i:"☑",go:()=>goPage("tasks",["tasks","mine"])},
       collect:{t:"Collect samples",i:"📦",go:()=>{goPage("inventory",["inventory","mine"]);setTimeout(()=>{const c=byId("memberCollectionCard");if(c&&!c.classList.contains("hidden")){c.scrollIntoView({behavior:"smooth",block:"start"});byId("collectProduct")?.focus({preventScroll:true});}},250);}},
-      approvals:{t:"Requests to decide",i:"✅",go:()=>goPage("dayoff")},
+      approvals:{t:"Requests to decide",i:"✅",go:()=>goPage("dayoff",["dayoff","requests"])},
       team:{t:"Team today",i:"👥",go:()=>{const s=byId("teamTodaySection");if(s&&!s.classList.contains("hidden"))s.scrollIntoView({behavior:"smooth",block:"start"});}},
       minutes:{t:"Meeting minutes",i:"🗒",go:()=>goPage("schedule",["schedule","minutes"])},
       reporting:{t:"Reporting",i:"📊",go:()=>goPage("coaching",["coaching","reporting"])}
@@ -305,10 +305,10 @@
         if(d.report_today==="open")add("warn",T("Today's report: not submitted yet"),["visits",["visits","report"],()=>{byId("visitReportDate").value=todayISO();window.__keepVisitDate=true;}]);else if(d.report_today==="submitted")add("ok",T("Today's report submitted"),null);
         // Reports that were started but never sent, older than yesterday: the visits are saved, only the submit is missing.
         (Array.isArray(d.reports_unsent)?d.reports_unsent:[]).forEach(r=>add("bad",`${T("Never submitted:")} <bdi dir="ltr">${e(r.date)}</bdi> · <b>${Number(r.visits)}</b> ${T("visit(s) saved")}`,["visits",["visits","report"],()=>{byId("visitReportDate").value=r.date;window.__keepVisitDate=true;}]));
-        if(n("my_requests_pending"))add("info",`<b>${n("my_requests_pending")}</b> ${T("request(s) waiting for a decision")}`,["dayoff"]);
+        if(n("my_requests_pending"))add("info",`<b>${n("my_requests_pending")}</b> ${T("request(s) waiting for a decision")}`,["dayoff",["dayoff","requests"]]);
       }else{
         if(n("missing"))add("bad",`<b>${n("missing")}</b> ${T("report(s) not submitted for")} <bdi dir="ltr">${e(d.missing_day||"")}</bdi>`,["coaching",["coaching","reporting"]]);
-        if(n("approvals"))add("warn",`<b>${n("approvals")}</b> ${T("request(s) to decide")}`,["dayoff"]);
+        if(n("approvals"))add("warn",`<b>${n("approvals")}</b> ${T("request(s) to decide")}`,["dayoff",["dayoff","requests"]]);
         if(n("gifts"))add("warn",`<b>${n("gifts")}</b> ${T("gift request(s) to review")}`,["gifts",["gifts","review"]]);
         if(n("registrations"))add("warn",`<b>${n("registrations")}</b> ${T("member registration(s) to review")}`,["approvals"]);
         if(n("tasks_sent_overdue"))add("bad",`<b>${n("tasks_sent_overdue")}</b> ${T("task(s) you assigned are overdue")}`,["tasks",["tasks","sent"]]);
@@ -364,7 +364,7 @@
         (async()=>{
       try{
         const pendingCount=t=>supabaseClient.from(t).select("id",{count:"exact",head:true}).eq("status","pending");
-        const counts=await Promise.all([pendingCount("day_off_requests"),pendingCount("member_day_exceptions"),pendingCount("late_entry_requests"),supabaseClient.from("daily_reports").select("id",{count:"exact",head:true}).eq("late_review","pending")]);
+        const counts=await Promise.all([supabaseClient.from("leave_requests").select("id",{count:"exact",head:true}).in("status",["pending_supervisor","pending_admin"]),pendingCount("member_day_exceptions"),pendingCount("late_entry_requests"),supabaseClient.from("daily_reports").select("id",{count:"exact",head:true}).eq("late_review","pending")]);
         const bad=counts.find(c=>c.error);if(bad)throw bad.error;
         const pending=counts.reduce((sum,c)=>sum+Number(c.count||0),0);byId("dashPending").textContent=pending.toLocaleString();
       }catch(_){byId("dashPending").textContent="—";}

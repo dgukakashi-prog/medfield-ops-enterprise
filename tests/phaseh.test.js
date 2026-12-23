@@ -35,10 +35,10 @@ const dlg=()=>document.querySelector('dialog');const press=async sel=>{dlg().que
  loadDayOffPage=async()=>{};
  byId('supervisorDayOffQueue').innerHTML='<button data-dayoff-decision="reject" data-dayoff-id="d1">Reject</button>';
  byId('supervisorDayOffQueue').querySelector('button').click();await wait(15);
- ok('day off: rejecting opens a dialog',!!dlg()&&dlg().textContent.includes('Reject this day off?'));
+ ok('day off: rejecting opens a dialog',!!dlg()&&dlg().textContent.includes('Reject this leave?'));
  await press('[data-cancel]');ok('day off: cancel sends nothing',rpcs.length===0);
  byId('supervisorDayOffQueue').querySelector('button').click();await wait(15);dlg().querySelector('[data-note]').value='clash';await press('[data-ok]');await wait(20);
- ok('day off: note is sent',rpcs.length===1&&rpcs[0][1].p_review_note==='clash'&&rpcs[0][1].p_approve===false);
+ ok('day off: note is sent',rpcs.length===1&&rpcs[0][0]==='decide_leave'&&rpcs[0][1].p_note==='clash'&&rpcs[0][1].p_approve===false);
  byId('permissionGrantTable').innerHTML='<button data-revoke-grant="g1">Revoke</button>';
  byId('permissionGrantTable').querySelector('button').click();await wait(15);ok('grant: revoke asks first',!!dlg());await press('[data-cancel]');
  // paging

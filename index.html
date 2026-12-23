@@ -490,37 +490,45 @@
         </div>
         <div id="dayOffManagementPage" class="hidden">
           <div class="doctor-wrap">
-            <div class="doctor-stats">
-              <div class="doctor-stat"><small>Paid allowance</small><strong>2 / month</strong></div>
-              <div class="doctor-stat"><small>Annual allowance</small><strong>12 days</strong></div>
-              <div class="doctor-stat"><small>Same-day deadline</small><strong>Before 2 PM</strong></div>
-              <div class="doctor-stat"><small>Weekly holiday</small><strong>Friday</strong></div>
-            </div>
-            <section class="doctor-card" id="memberDayOffRequestCard">
-              <div class="doctor-toolbar"><div><h2>Request a day off</h2><p class="hint" style="margin:4px 0 0">Requests are reviewed by your supervisor. Paid requests use your 2-days-per-month and 12-days-per-year allowance. Beyond either limit, choose unpaid.</p></div></div>
+            <div class="doctor-stats hidden" id="leaveBalanceTiles" data-sub="requests"></div>
+            <section class="doctor-card" id="memberDayOffRequestCard" data-sub="requests">
+              <div class="doctor-toolbar"><div><h2 id="leaveFormTitle">Ask for leave</h2><p class="hint" style="margin:4px 0 0" id="leaveFormHint">Your supervisor answers, and you get a notification.</p></div></div>
               <form id="dayOffRequestForm" class="doctor-form">
-                <div><label for="dayOffDate">Requested date *</label><input id="dayOffDate" type="date" required></div>
-                <div><label for="dayOffType">Request type *</label><select id="dayOffType" required><option value="paid">Paid day off (within allowance)</option><option value="unpaid">Unpaid day off (beyond allowance)</option></select></div>
-                <div class="wide"><label for="dayOffReason">Reason (visible to your supervisor) *</label><textarea id="dayOffReason" required maxlength="1000" placeholder="Enter the reason for your request"></textarea></div>
-                <div class="wide"><button class="action-btn" type="submit" id="dayOffSubmitButton">Submit request</button></div>
+                <div class="wide hidden" id="leavePersonField"><label for="leavePerson">Person *</label><select id="leavePerson"></select></div>
+                <div class="wide"><label for="dayOffType">Type *</label><select id="dayOffType" required></select><p class="fine" id="leaveRules" style="margin:4px 0 0"></p></div>
+                <div><label for="dayOffDate">First day *</label><input id="dayOffDate" type="date" required></div>
+                <div><label for="leaveTo">Last day *</label><input id="leaveTo" type="date" required></div>
+                <div class="wide leave-check hidden" id="leaveCheck" role="status"></div>
+                <div class="wide"><label for="dayOffReason">Reason</label><textarea id="dayOffReason" required maxlength="1000" dir="auto" placeholder="Your supervisor sees it"></textarea></div>
+                <div class="wide"><label for="leaveNoteFile">Doctor's note, if you have it (photo or PDF)</label><input id="leaveNoteFile" type="file" accept="image/*,application/pdf"><p class="fine" style="margin:4px 0 0">You can also add it later from the list below.</p></div>
+                <div class="wide"><button class="action-btn" type="submit" id="dayOffSubmitButton">Send request</button></div>
               </form>
-              <div class="admin-note" style="margin-top:12px">Requests must be made before the day off, or on the same day before 2:00 PM. Friday is the weekly holiday and cannot be requested. Same-team overlapping requests are flagged for your attention.</div>
             </section>
-            <section class="doctor-card" id="supervisorDayOffQueueCard">
-              <div class="doctor-toolbar"><div><h2>Days off to decide</h2><p class="hint" style="margin:4px 0 0">Review each member’s requests in earliest-requested order. Paid allowance is checked again when approving.</p></div><button class="action-btn secondary" id="refreshDayOffQueueButton" type="button">Refresh</button></div>
+            <section class="doctor-card" id="supervisorDayOffQueueCard" data-sub="requests">
+              <div class="doctor-toolbar"><div><h2>Leave to decide</h2><p class="hint" style="margin:4px 0 0">The oldest request is first. The rules and the balance are checked again when you approve.</p></div><button class="action-btn secondary" id="refreshDayOffQueueButton" type="button">Refresh</button></div>
               <div id="supervisorDayOffQueue" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading requests…</span><i></i><i></i><i></i></div></div>
               <div id="dayOffQueuePager" class="pager hidden"></div>
             </section>
-            <section class="doctor-card" id="exceptionQueueCard">
+            <section class="doctor-card" id="exceptionQueueCard" data-sub="requests">
               <div class="doctor-toolbar"><div><h2>Attendance, late entries and late reports</h2><p class="hint" style="margin:4px 0 0">Admin days, double visits, late-entry requests and the reasons for late reports.</p></div><button class="action-btn secondary" type="button" id="refreshExceptionQueueButton">Refresh</button></div>
               <div id="supervisorExceptionQueue" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading approvals…</span><i></i><i></i><i></i></div></div>
             </section>
-            <section class="doctor-card">
-              <div class="doctor-toolbar"><div><h2 id="dayOffCalendarTitle">Day-off calendar & request history</h2><p class="hint" style="margin:4px 0 0">Approved days are shown here for members and their supervisors.</p></div><button class="action-btn secondary" id="refreshDayOffCalendarButton" type="button">Refresh</button></div>
-              <div class="listbar"><select id="dayOffWhen" class="inline-select" aria-label="Show"><option value="upcoming">Upcoming</option><option value="past">Past</option><option value="all">All</option></select><input id="dayOffSearch" type="search" placeholder="Search day-off records" aria-label="Search day-off records" maxlength="60"></div>
+            <section class="doctor-card" data-sub="requests">
+              <div class="doctor-toolbar"><div><h2 id="dayOffCalendarTitle">Leave records</h2><p class="hint" style="margin:4px 0 0">Every request with its answer. History shows who decided what, and when.</p></div><button class="action-btn secondary" id="refreshDayOffCalendarButton" type="button">Refresh</button></div>
+              <div class="listbar"><select id="dayOffWhen" class="inline-select" aria-label="Show"><option value="upcoming">Upcoming</option><option value="past">Past</option><option value="all">All</option></select><input id="dayOffSearch" type="search" placeholder="Search leave records" aria-label="Search leave records" maxlength="60"><label class="leave-mine hidden" id="leaveMineField"><input type="checkbox" id="leaveMine"> <span>Only mine</span></label></div>
               <div id="dayOffCount" class="fine" role="status" style="margin:8px 0"></div>
               <div id="dayOffCalendarTable" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading day-off records…</span><i></i><i></i><i></i></div></div>
               <div id="dayOffCalPager" class="pager hidden"></div>
+            </section>
+            <section class="doctor-card hidden" id="leaveBalancesCard" data-sub="balances">
+              <div class="doctor-toolbar"><div><h2>Leave balances</h2><p class="hint" style="margin:4px 0 0">What each person has left today. ★ means a personal number of days a year.</p></div></div>
+              <div class="listbar"><input id="leaveBalQ" type="search" placeholder="Search a person" aria-label="Search a person"></div>
+              <div id="leaveBalTable" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading…</span><i></i><i></i><i></i></div></div>
+            </section>
+            <section class="doctor-card hidden" id="leaveSetupCard" data-sub="setup">
+              <div class="doctor-toolbar"><div><h2>Leave types</h2><p class="hint" style="margin:4px 0 0">Each type has its own rules. Change them to fit your company and your law.</p></div><button class="action-btn" id="leaveTypeAdd" type="button">New leave type</button></div>
+              <div id="leaveTypeList"><div class="skel" role="status"><span class="sr-only">Loading…</span><i></i><i></i><i></i></div></div>
+              <div class="doctor-form" style="margin-top:16px"><div><label for="leaveCutoff">Leave for the same day can be asked until</label><input id="leaveCutoff" type="time"></div></div>
             </section>
           </div>
         </div>

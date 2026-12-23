@@ -296,7 +296,7 @@
     // ---- Questions on pending requests (gifts, day off, late entry, day exceptions, doctor changes, registrations) ----
     // A list row includes rqSlot(kind,id); the watcher below fills every new slot with notes for the person deciding,
     // the question status and an "Ask a question" / "Reply" button. Everything is checked again in the database.
-    const RQ_LABEL={gift:"Gift request",day_off:"Day-off request",late_entry:"Late-entry request",late_report:"Late report",exception:"Day exception",doctor_edit:"Doctor change request",registration:"Member registration"};
+    const RQ_LABEL={gift:"Gift request",day_off:"Leave request",late_entry:"Late-entry request",late_report:"Late report",exception:"Day exception",doctor_edit:"Doctor change request",registration:"Member registration"};
     function rqSlot(kind,id){return id?`<div class="rq-slot" data-rq-kind="${escapeHtml(kind)}" data-rq-id="${escapeHtml(id)}"></div>`:"";}
     function rqNoteText(n){
       switch(n&&n.t){
