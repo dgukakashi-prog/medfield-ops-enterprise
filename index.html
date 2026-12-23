@@ -520,8 +520,15 @@
               <div id="dayOffCalendarTable" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading day-off records…</span><i></i><i></i><i></i></div></div>
               <div id="dayOffCalPager" class="pager hidden"></div>
             </section>
+            <section class="doctor-card" id="leaveCalendarCard" data-sub="calendar">
+              <div class="doctor-toolbar"><div><h2>Leave calendar</h2><p class="hint" style="margin:4px 0 0">Press a day to see who is off. Names with a dotted line are still waiting.</p></div></div>
+              <div class="lc-bar"><button type="button" class="action-btn secondary" id="lcPrev" aria-label="Previous month">‹</button><strong id="lcTitle"></strong><button type="button" class="action-btn secondary" id="lcNext" aria-label="Next month">›</button><button type="button" class="action-btn secondary" id="lcToday">Today</button><select id="lcTeam" class="inline-select" aria-label="Team"></select></div>
+              <div id="lcGrid" class="lc-grid"></div>
+              <div id="lcDay" class="lc-day" role="status"></div>
+            </section>
             <section class="doctor-card hidden" id="leaveBalancesCard" data-sub="balances">
               <div class="doctor-toolbar"><div><h2>Leave balances</h2><p class="hint" style="margin:4px 0 0">What each person has left today. ★ means a personal number of days a year.</p></div></div>
+              <div class="listbar" id="leaveReportBar"><select id="leaveReportYear" class="inline-select" aria-label="Year"></select><button type="button" class="action-btn secondary" id="leaveReportBtn">Yearly report (Excel)</button></div>
               <div class="listbar"><input id="leaveBalQ" type="search" placeholder="Search a person" aria-label="Search a person"></div>
               <div id="leaveBalTable" class="admin-table-wrap"><div class="skel" role="status"><span class="sr-only">Loading…</span><i></i><i></i><i></i></div></div>
             </section>
@@ -529,6 +536,11 @@
               <div class="doctor-toolbar"><div><h2>Leave types</h2><p class="hint" style="margin:4px 0 0">Each type has its own rules. Change them to fit your company and your law.</p></div><button class="action-btn" id="leaveTypeAdd" type="button">New leave type</button></div>
               <div id="leaveTypeList"><div class="skel" role="status"><span class="sr-only">Loading…</span><i></i><i></i><i></i></div></div>
               <div class="doctor-form" style="margin-top:16px"><div><label for="leaveCutoff">Leave for the same day can be asked until</label><input id="leaveCutoff" type="time"></div></div>
+            </section>
+            <section class="doctor-card hidden" id="leaveBlocksCard" data-sub="setup">
+              <div class="doctor-toolbar"><div><h2>Blocked dates</h2><p class="hint" style="margin:4px 0 0">Nobody can ask for leave on these dates, for example during a conference. You can still add leave yourself.</p></div></div>
+              <form id="leaveBlockForm" class="doctor-form"><div class="wide"><label for="lkName">Name *</label><input id="lkName" maxlength="120" required dir="auto" placeholder="For example: Aleppo conference"></div><div><label for="lkFrom">First day *</label><input id="lkFrom" type="date" required></div><div><label for="lkTo">Last day *</label><input id="lkTo" type="date" required></div><div><label for="lkTeam">Team</label><select id="lkTeam"></select></div><div class="wide"><button type="submit" class="action-btn">Block these dates</button></div></form>
+              <div id="leaveBlockList" style="margin-top:12px"></div>
             </section>
           </div>
         </div>

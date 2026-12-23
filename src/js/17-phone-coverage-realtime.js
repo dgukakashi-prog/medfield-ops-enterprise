@@ -136,7 +136,7 @@
     byId("cvRefreshButton").addEventListener("click",()=>loadCoverage());
     byId("cvXlsxButton").addEventListener("click",async()=>{
       if(!coverageData.length){toast("Nothing to export yet.","warning");return;}
-      try{const X=await ensureXLSX(),wb=X.utils.book_new();
+      try{const X=await ensureXLSX();if(!X)throw new Error("The spreadsheet library did not load. Check your connection and try again.");const wb=X.utils.book_new();
         coverageData.forEach(({t,d},i)=>{const head=["Doctor","Specialty","Classification","Area","Visits in period","Visited by","Last visit in period","Last visit","Days since"].map(T);
           const rows=(d.rows||[]).map(r=>[r.name,r.specialty||"",r.classification||"",r.locations||"",Number(r.visits),r.visited_by||"",r.last_in_period||"",r.last_any||"",r.last_any?Number(daysSince(r.last_any)):T("Never")]);
           const ws=X.utils.aoa_to_sheet([[`${T("Coverage details")}${t.label?" · "+t.label:""}`],[periodLine("coverage")||`${d.from} → ${d.to}`],[`${T("Doctors in scope")}: ${d.total} · ${T("Visited")}: ${d.covered} · ${T("Not visited")}: ${d.missed}`],[],head,...rows]);

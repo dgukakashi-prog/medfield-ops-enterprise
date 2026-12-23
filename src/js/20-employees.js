@@ -20,27 +20,37 @@
     const HR_KIND={start_date:"Start date",end_date:"Last working day",contract_end:"Contract ends",probation_end:"Probation ends",job_title:"Job title",work_type:"Work type",target:"Visit target",status:"Account status",role:"Role",team:"Joined team",supervises:"Supervises team",note:"Note"};
     const hrVal=(k,v)=>v==null||v===""?"—":k==="work_type"?`<span>${v==="part"?"Part-time":"Full-time"}</span>`:k==="status"||k==="role"?`<span>${escapeHtml(String(v).replaceAll("_"," "))}</span>`:`<bdi>${escapeHtml(v)}</bdi>`;
     function hrHistoryRow(h){return `<li><span class="hr-when" dir="ltr">${escapeHtml(h.date)}</span><div>${h.kind==="note"?`<span dir="auto">${escapeHtml(h.note||"")}</span> <button type="button" class="link-btn" data-a="notedel" data-id="${escapeHtml(h.id)}">Delete</button>`:`<strong>${HR_KIND[h.kind]||escapeHtml(h.kind)}</strong>: ${h.old?`${hrVal(h.kind,h.old)} ${getLang()==="ar"?"←":"→"} `:""}${hrVal(h.kind,h.new)}${h.supervisor?` <span class="fine">· <bdi>${escapeHtml(h.supervisor)}</bdi></span>`:""}`}</div></li>`;}
+    // Leaving checklist: the first lines count from the data, the last three are ticked by hand.
+    function hrLeavingHTML(v){
+      const e=escapeHtml,row=(ok,t,x)=>`<li><span class="hr-ok ${ok?"yes":"no"}" aria-hidden="true">${ok?"✓":"!"}</span><div>${t}${x||""}</div></li>`,n=(k,zero,some)=>row(!Number(v[k]),Number(v[k])?`<span>${some}: ${Number(v[k])}</span>`:zero),tick=(k,l)=>`<li><label class="leave-mine"><input type="checkbox" data-tick="${k}"${v.done?.[k]?" checked":""}> <span>${l}</span></label></li>`;
+      return `<section class="fin-sec"><div class="fin-sec-h"><h3>Leaving checklist</h3></div><ul class="hr-hist">${n("samples","No samples left with this person","Samples still with this person")}${n("reports","No open reports","Reports not submitted")}${n("tasks","No open tasks","Open tasks")}${n("requests","No leave requests waiting","Leave requests waiting")}${n("later_leave","No leave after the last day","Leave booked after the last day")}
+        ${row(v.status!=="active",v.status==="active"?"The account is still active.":"The account is closed.",v.status==="active"?' <button type="button" class="link-btn" data-a="account">Open account</button>':"")}
+        ${(v.left||[]).map(b=>`<li><span class="hr-ok" aria-hidden="true">•</span><div><span>Leave left on the last day</span> · ${e(lvName(b))}: <strong>${Number(b.days)}</strong></div></li>`).join("")}${tick("handover","Doctors and plans handed over")}${tick("company_items","Company items returned")}${tick("last_pay","Last pay settled")}</ul></section>`;
+    }
     async function openEmployeeFile(id){
       const e=escapeHtml;let changed=false;
       for(;;){
-        const r=await supabaseClient.rpc("admin_employee",{p_id:id});if(r.error){toast(r.error.message,"error");break;}const p=r.data,has=p.start_date;
+        const r=await supabaseClient.rpc("admin_employee",{p_id:id});if(r.error){toast(r.error.message,"error");break;}const p=r.data,has=p.start_date;let lvg=null;if(p.end_date){const x=await supabaseClient.rpc("admin_leaving",{p_id:id});if(!x.error)lvg=x.data;}
         const line=(l,v)=>`<div class="stage8-stat"><small>${l}</small><strong>${v}</strong></div>`,none='<span class="fine">—</span>';
         const act=await openDialog(`<div class="fin-file"><div class="fin-file-h"><div><h2><bdi>${e(p.full_name)}</bdi></h2><p class="fine"><span>${p.role==="member"?"Member":p.role==="supervisor"?"Supervisor":"Platform Admin"}</span>${p.teams?` · ${e(p.teams)}`:""}${p.status!=="active"?` · <span class="status-tag suspended">${e(p.status)}</span>`:""}</p></div><button type="button" class="action-btn" data-a="edit">Edit file</button></div>
           ${has?"":'<div class="admin-note" style="margin-top:12px">No start date yet. Add the real first day, even if it was years ago.</div>'}
           <div class="stage8-grid person-grid" style="margin-top:12px">${line("Job title",p.job_title?`<bdi>${e(p.job_title)}</bdi>`:none)}${line("Work type",p.part_time?"Part-time":"Full-time")}${p.weekly?line("Doctor visits a week",Number(p.weekly)):""}${line("Start date",has?hrDate(p.start_date):none)}${line("Contract ends",hrDue(p.contract_end,30))}${line("Probation ends",p.probation_end?hrDate(p.probation_end):none)}${p.end_date?line("Last working day",hrDate(p.end_date)):""}${line("Emergency contact",p.emergency_name||p.emergency_phone?`<bdi>${e(p.emergency_name||"")}</bdi>${p.emergency_phone?` <a href="tel:${e(String(p.emergency_phone).replace(/[^+\d]/g,""))}" dir="ltr">${e(p.emergency_phone)}</a>`:""}`:none)}</div>
           ${p.notes?`<p style="white-space:pre-line" dir="auto">${e(p.notes)}</p>`:""}
+          ${lvg?hrLeavingHTML(lvg):""}
           <section class="fin-sec"><div class="fin-sec-h"><h3>Documents</h3></div>${p.docs.length?`<table class="admin-table"><tbody>${p.docs.map(d=>`<tr><td><strong dir="auto">${e(d.title)}</strong><div class="metric-note"><span>Added on</span> ${hrDate(d.added)}</div></td><td>${d.expires_on?`<span class="fine">Expires</span> ${hrDue(d.expires_on,30)}`:""}</td><td><button type="button" class="link-btn" data-a="doc" data-id="${e(d.id)}">Open</button> <button type="button" class="link-btn" data-a="docdel" data-id="${e(d.id)}">Delete</button></td></tr>`).join("")}</tbody></table>`:'<p class="fine">No documents yet. Keep the signed contract here.</p>'}<button type="button" class="action-btn secondary" data-a="docadd" style="margin-top:8px">Add a document</button></section>
           <section class="fin-sec"><div class="fin-sec-h"><h3>History</h3></div>${p.history.length?`<ul class="hr-hist">${p.history.slice(0,60).map(hrHistoryRow).join("")}</ul>`:'<p class="fine">Nothing recorded yet.</p>'}<button type="button" class="action-btn secondary" data-a="note" style="margin-top:8px">Add a note</button></section>
           <div class="admin-actions" style="margin-top:16px"><button type="button" class="action-btn secondary" data-a="pay">Open pay file</button><button type="button" class="action-btn secondary" data-a="close">Close</button></div></div>`,
           (dlg,fin)=>{dlg.style.maxWidth="720px";dlg.style.width="94%";dlg.addEventListener("click",ev=>{const b=ev.target.closest("[data-a]");if(!b)return;
-            if(b.dataset.a==="doc"){hrOpenDoc(p.docs.find(d=>d.id===b.dataset.id),b);return;}
-            fin(b.dataset.a==="close"?null:{a:b.dataset.a,id:b.dataset.id});});});
+            if(b.dataset.a==="tick")return;if(b.dataset.a==="doc"){hrOpenDoc(p.docs.find(d=>d.id===b.dataset.id),b);return;}
+            fin(b.dataset.a==="close"?null:{a:b.dataset.a,id:b.dataset.id});});
+            dlg.addEventListener("change",async ev=>{const c=ev.target.closest("[data-tick]");if(!c)return;c.disabled=true;const x=await supabaseClient.rpc("admin_leaving_tick",{p_id:id,p_item:c.dataset.tick,p_done:c.checked});c.disabled=false;if(x.error){c.checked=!c.checked;toast(x.error.message,"error");}});});
         if(!act)break;
         if(act.a==="edit"){if(await hrEditDialog(p))changed=true;}
         else if(act.a==="docadd"){if(await hrDocDialog(p))changed=true;}
         else if(act.a==="docdel"){if(await askConfirm("Delete this document?","The file is removed for good.","Delete",true)){const x=await supabaseClient.rpc("admin_employee_document_delete",{p_doc:act.id});if(x.error)toast(x.error.message,"error");else{changed=true;Promise.resolve(supabaseClient.storage.from(HR_BUCKET).remove([x.data])).catch(()=>{});toast("Document deleted.");}}}
         else if(act.a==="note"){if(await hrNoteDialog(p))changed=true;}
         else if(act.a==="notedel"){if(await askConfirm("Delete this note?","","Delete",true)){const x=await supabaseClient.rpc("admin_employee_note_delete",{p_event:act.id});if(x.error)toast(x.error.message,"error");}}
+        else if(act.a==="account"){byId("peopleSearch").value=p.full_name;goPage("teams",["teams","people"]);break;}
         else if(act.a==="pay"){goPage("finance",["finance","people"]);break;}
       }
       if(changed){loadEmployees().catch(()=>null);if(orgData?.profiles?.length)loadOrganizationData();}

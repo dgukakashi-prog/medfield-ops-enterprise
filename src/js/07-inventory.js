@@ -1,11 +1,13 @@
     // Stage 4 — Sample catalogue and inventory
     // The spreadsheet library (about 900 KB) is loaded only when someone imports or exports Excel.
     let xlsxLoading=null;
+    // Gives the library itself, or says why there is no file.
+    async function needXLSX(){const X=await ensureXLSX();if(!X)throw new Error("The spreadsheet library did not load. Check your connection and try again.");return X;}
     function ensureXLSX(){
-      if(window.XLSX)return Promise.resolve(true);
+      if(window.XLSX)return Promise.resolve(window.XLSX);
       if(xlsxLoading)return xlsxLoading;
       xlsxLoading=new Promise(res=>{
-        const done=ok=>{clearTimeout(t);if(!ok)xlsxLoading=null;res(!!window.XLSX);};
+        const done=ok=>{clearTimeout(t);if(!ok)xlsxLoading=null;res(window.XLSX||false);};
         const t=setTimeout(()=>done(false),window.__xlsxTimeout||20000);
         const sc=document.createElement("script");sc.src="https://cdn.jsdelivr.net/npm/@e965/xlsx@0.20.3/dist/xlsx.full.min.js";sc.async=true;
         sc.onload=()=>done(true);sc.onerror=()=>done(false);document.head.appendChild(sc);});

@@ -124,7 +124,7 @@
       return out;
     }
     async function asExcel(){
-      const rows=asFiltered();if(!rows.length){toast("Nothing to export.","error");return;}const X=await ensureXLSX();const wb=X.utils.book_new();
+      const rows=asFiltered();if(!rows.length){toast("Nothing to export.","error");return;}const X=await needXLSX();const wb=X.utils.book_new();
       const a=[["Date","Member","Team","Type","Doctor visited","Area","By","Points","Out of","Score %","Items scored","Strengths","To improve","Comments"].map(T),...rows.map(r=>[r.assessed_on,memberNameOf(r.member_id),teamNameOf(r.member_id),T(asKindLbl(r.kind)),r.doctor_name||"",r.area||"",as.names[r.assessor_id]||"",r.total_points??"",r.max_points??"",Math.round(Number(r.avg_score)*10),Number(r.items_scored),r.strengths||"",r.improvements||"",r.comments||""])];
       const s=[["Date","Member","Type","Item","Points","Out of"].map(T)];rows.forEach(r=>(r.scores||[]).forEach(x=>s.push([r.assessed_on,memberNameOf(r.member_id),T(asKindLbl(r.kind)),T(x.label),Number(x.score),Number(x.max)||10])));
       X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet(a),T("Assessments").slice(0,31));X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet(s),T("Scores").slice(0,31));
@@ -191,7 +191,7 @@
     }
     async function rpExcel(){
       if(!rp.data||!rp.data.members.length){toast("Nothing to export.","error");return;}
-      const X=await ensureXLSX(),wb=X.utils.book_new(),m=rp.data.members;
+      const X=await needXLSX(),wb=X.utils.book_new(),m=rp.data.members;
       const head=["Member","Code","Team","Working days","Days off","Admin days","Double visits","Meeting days","Expected","Submitted","On time","Late","Submitted after deadline","Accepted after deadline","Not submitted","Still open","Late dates","Dates submitted after deadline","Dates accepted after deadline","Dates not submitted"].map(T);
       const n=v=>Number(v||0),rows=m.map(x=>[x.name,x.code||"",x.team||"",n(x.working),n(x.days_off),n(x.admin_days),n(x.other_exceptions),n(x.meeting_days),n(x.expected),n(x.submitted),n(x.on_time),n(x.late),n(x.after),n(x.after_ok),n(x.missed),n(x.pending),(x.late_dates||[]).join(", "),(x.after_dates||[]).join(", "),(x.after_ok_dates||[]).join(", "),(x.missed_dates||[]).join(", ")]);
       const ws=X.utils.aoa_to_sheet([[`${T("Report punctuality")} ${rp.data.from} → ${rp.data.to}`],[periodLine("rp")+(rp.data.counted_from&&rp.data.counted_from>rp.data.from?` · ${T("Counted from")} ${rp.data.counted_from}`:"")],[T("On time: submitted on the day. Late: submitted the next day. Submitted after deadline: sent after the next day ended. Not submitted: the deadline passed and nothing was sent. Still open: not sent yet, but there is still time.")+" "+T("Accepted after deadline: sent after the deadline, but the supervisor accepted the reason.")],[],head,...rows]);
@@ -204,7 +204,7 @@
         svPreset={member:x.id,from:ds[0],to:ds[ds.length-1]};subState.visits="team";document.querySelector('[data-page="visits"]')?.click();setTimeout(()=>loadSupervisorReports(false),50);return;}
       const b=ev.target.closest("[data-rp-open]");if(!b)return;const id=b.dataset.rpOpen;rp.open.has(id)?rp.open.delete(id):rp.open.add(id);renderPunctuality();});
     async function scExcel(){
-      if(!sc.data){toast("Nothing to export.","error");return;}const X=await ensureXLSX(),d=sc.data,wb=X.utils.book_new(),T0=scTotals(d);
+      if(!sc.data){toast("Nothing to export.","error");return;}const X=await needXLSX(),d=sc.data,wb=X.utils.book_new(),T0=scTotals(d);
       const pd=x=>{const w=Number(x.working_days)-Number(x.days_off);return w>0?Math.round(Number(x.doctor_visits)*10/w)/10:"";};const p=(a,b)=>b?Math.round(a*100/b)/100:"";
       const head=["Member","Code","Team","Working days","Days off","Reports","Late reports","Doctor visits","Per day","Doctors","Covered","Coverage","A-class doctors","A-class covered","A-class coverage","Planned","Plan followed","Pharmacy visits","Sample units","Sample value","Gifts","Gift value","Assessments","Assessment %","Missing reported"].map(T);
       const rows=(d.members||[]).map(x=>[x.name,x.code||"",x.team||"",Number(x.working_days),Number(x.days_off),Number(x.reports),Number(x.reports_late),Number(x.doctor_visits),pd(x),Number(x.doctors),Number(x.covered),p(x.covered,x.doctors),Number(x.a_doctors),Number(x.a_covered),p(x.a_covered,x.a_doctors),Number(x.planned),Number(x.plan_done),Number(x.pharmacy_visits),Number(x.sample_units),Number(x.sample_value),Number(x.gifts),Number(x.gift_value),Number(x.assessments),x.assessment_avg==null?"":Math.round(Number(x.assessment_avg)*10),Number(x.missing_reported)]);
@@ -250,7 +250,7 @@
         return `<tr><td><strong>${e(ar&&p.name_ar?p.name_ar:p.name)}</strong>${p.name_ar?`<div class="metric-note">${e(ar?p.name:p.name_ar)}</div>`:""}</td><td><span class="status-tag ${Number(p.times)>=5?"suspended":Number(p.times)>=2?"pending":"inactive"}">${Number(p.times)}</span></td><td>${Number(p.pharmacies)}</td><td>${Number(p.members)}</td><td><bdi dir="ltr">${e(p.last)}</bdi></td><td><button type="button" class="action-btn secondary" data-mp-open="${e(p.product_id)}" aria-expanded="${open}">${open?"Hide":"Where"}</button></td></tr>${open?`<tr class="mp-detail"><td colspan="6">${(p.details||[]).map(x=>`<div><bdi dir="ltr">${e(x.date)}</bdi> · <strong dir="auto">${e(x.pharmacy||"Pharmacy")}</strong> · <span>${e(x.member)}</span></div>`).join("")}</td></tr>`:""}`;}).join("")}</tbody></table>`
         :'<div class="admin-empty">No missing products were reported in this period.</div>';
     }
-    async function mpExcel(){const d=mp.report;if(!d||!(d.products||[]).length){toast("Nothing to export.","error");return;}const X=await ensureXLSX(),wb=X.utils.book_new();
+    async function mpExcel(){const d=mp.report;if(!d||!(d.products||[]).length){toast("Nothing to export.","error");return;}const X=await needXLSX(),wb=X.utils.book_new();
       X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet([["Product","Arabic name","Times reported","Pharmacies","Members","Last reported"].map(T),...d.products.map(p=>[p.name,p.name_ar||"",Number(p.times),Number(p.pharmacies),Number(p.members),p.last])]),T("Summary").slice(0,31));
       const rows=[["Date","Pharmacy","Member","Product"].map(T)];d.products.forEach(p=>(p.details||[]).forEach(x=>rows.push([x.date,x.pharmacy||"",x.member,p.name])));
       X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet(rows),T("Details").slice(0,31));X.writeFile(wb,`Missing products ${d.from} to ${d.to}.xlsx`);}

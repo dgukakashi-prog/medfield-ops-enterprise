@@ -11,7 +11,7 @@
     // Which parts each role gets; runs when the menu is built, so links straight to a sub-page work.
     function leaveRoles(){
       const role=currentProfile?.role,staff=role==="supervisor"||role==="platform_admin",adm=role==="platform_admin",show=(id,on)=>byId(id).classList.toggle("hidden",!on);
-      show("leaveBalanceTiles",!adm);show("supervisorDayOffQueueCard",staff);show("exceptionQueueCard",staff);show("leaveBalancesCard",staff);show("leaveSetupCard",adm);
+      show("leaveBalanceTiles",!adm);show("supervisorDayOffQueueCard",staff);show("exceptionQueueCard",staff);show("leaveBalancesCard",staff);show("leaveSetupCard",adm);show("leaveBlocksCard",adm);show("leaveReportBar",adm);
       show("leavePersonField",adm);byId("leaveFormTitle").textContent=adm?"Add leave for someone":"Ask for leave";
       byId("leaveFormHint").textContent=adm?"Leave you add is approved at once, and the person is told.":role==="supervisor"?"Your own leave goes to the administrator.":"Your supervisor answers, and you get a notification.";
       byId("dayOffReason").required=!adm;byId("dayOffSubmitButton").textContent=adm?"Add leave":"Send request";
@@ -22,6 +22,7 @@
       const staff=currentProfile?.role!=="member",jobs=[loadLeaveHome(),loadDayOffCalendar()];
       if(staff)jobs.push(loadDayOffQueue(),loadSupervisorExceptionQueue().catch(err=>{byId("supervisorExceptionQueue").innerHTML='<div class="admin-empty">Could not load these requests. Press Refresh.</div>';console.warn(err);}));
       await Promise.all(jobs);
+      if(activeSub("dayoff")==="calendar")loadLeaveCalendar().catch(()=>null);
       if(activeSub("dayoff")==="balances")loadLeaveBalances().catch(()=>null);
     }
     // ---- Asking ----
@@ -220,3 +221,59 @@
     byId("leaveTypeAdd").addEventListener("click",()=>leaveTypeDialog(null).then(leaveSaved).catch(err=>toast(err.message,"error")));
     byId("leaveTypeList").addEventListener("click",ev=>{const b=ev.target.closest("[data-lt]");if(b)leaveTypeDialog(lv.setup.types.find(t=>t.id===b.dataset.lt)).then(leaveSaved).catch(err=>toast(err.message,"error"));});
     byId("leaveCutoff").addEventListener("change",async()=>{const v=byId("leaveCutoff").value;if(!v)return;const r=await supabaseClient.rpc("admin_save_leave_settings",{p_same_day_until:v});toast(r.error?r.error.message:"Saved.",r.error?"error":"success");});
+    // ---- Leave calendar: one month, who is off, holidays and blocked dates ----
+    const lc={month:null,data:null,day:null,seq:0};
+    async function loadLeaveCalendar(){
+      const staff=currentProfile?.role!=="member",sel=byId("lcTeam");sel.classList.toggle("hidden",!staff);
+      if(staff){await loadScopeLists();const cur=sel.value;sel.innerHTML='<option value="">All teams</option>'+scopeData.teams.map(t=>`<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)}</option>`).join("");if([...sel.options].some(o=>o.value===cur))sel.value=cur;}
+      if(!lc.month)lc.month=todayISO().slice(0,7)+"-01";
+      const [y,m]=lc.month.split("-").map(Number),last=`${lc.month.slice(0,8)}${String(new Date(y,m,0).getDate()).padStart(2,"0")}`,seq=++lc.seq;
+      const r=await supabaseClient.rpc("leave_calendar",{p_from:lc.month,p_to:last,p_team:staff?(sel.value||null):null});if(seq!==lc.seq)return;if(r.error)throw r.error;
+      lc.data={...(r.data||{}),last};if(!lc.day||lc.day<lc.month||lc.day>last)lc.day=todayISO()>=lc.month&&todayISO()<=last?todayISO():lc.month;renderLeaveCalendar();
+    }
+    function renderLeaveCalendar(){
+      const e=escapeHtml,d=lc.data;if(!d)return;const L=d.leaves||[],H=d.holidays||[],B=d.blocks||[],off=new Set(d.off||[]),on=(x,day)=>x.from<=day&&x.to>=day,ar=getLang()==="ar";
+      byId("lcTitle").textContent=finMonthLabel(lc.month);
+      // The week starts on Saturday, like the work week.
+      const lead=(new Date(lc.month+"T12:00:00").getDay()+1)%7,n=Number(d.last.slice(8)),names=ar?["سبت","أحد","اثنين","ثلاثاء","أربعاء","خميس","جمعة"]:["Sat","Sun","Mon","Tue","Wed","Thu","Fri"];
+      let h=names.map(x=>`<div class="lc-h">${x}</div>`).join("")+'<div class="lc-pad"></div>'.repeat(lead);
+      for(let i=1;i<=n;i++){const day=lc.month.slice(0,8)+String(i).padStart(2,"0"),who=L.filter(x=>on(x,day)),hol=H.find(x=>on(x,day)),blk=B.find(x=>on(x,day));
+        h+=`<button type="button" class="lc-d${off.has(day)?" off":""}${blk?" blk":""}${day===todayISO()?" today":""}${day===lc.day?" sel":""}" data-lcd="${day}" aria-pressed="${day===lc.day}" aria-label="${e(`${day}: ${who.length} ${T("people off")}`)}"><b>${i}</b>${hol?`<span class="lc-hol">${e(hol.name)}</span>`:""}${off.has(day)?"":who.slice(0,2).map(x=>`<span class="lc-n${x.waiting?" wait":""}"><bdi>${e(x.person.split(" ")[0])}</bdi></span>`).join("")+(who.length>2?`<span class="lc-n more" dir="ltr">+${who.length-2}</span>`:"")+(who.length?`<i class="lc-c">${who.length}</i>`:"")}</button>`;}
+      byId("lcGrid").innerHTML=h;
+      const day=lc.day,who=L.filter(x=>on(x,day)),hol=H.filter(x=>on(x,day)),blk=B.filter(x=>on(x,day));
+      byId("lcDay").innerHTML=`<h3 style="margin:0 0 6px;font-size:15px"><bdi dir="ltr">${e(day)}</bdi></h3>${hol.map(x=>`<p style="margin:0 0 6px"><span class="status-tag active">Holiday</span> <span dir="auto">${e(x.name)}</span></p>`).join("")}${blk.map(x=>`<p style="margin:0 0 6px"><span class="status-tag suspended">No leave</span> <span dir="auto">${e(x.name)}</span>${x.team?` · <bdi>${e(x.team)}</bdi>`:""}</p>`).join("")}
+        ${who.length?`<ul class="hr-hist">${who.map(x=>`<li><div><strong><bdi>${e(x.person)}</bdi></strong> · ${e(lvName(x))} · ${lvSpan(x.from,x.to)}${x.waiting?' <span class="status-tag pending">Waiting</span>':""}</div></li>`).join("")}</ul>`:`<p class="fine" style="margin:0">${off.has(day)?"Nobody works on this day.":"Nobody is off on this day."}</p>`}`;
+    }
+    function lcMove(n){const [y,m]=lc.month.split("-").map(Number),d=new Date(y,m-1+n,1);lc.month=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-01`;loadLeaveCalendar().catch(e=>toast(e.message,"error"));}
+    byId("lcPrev").addEventListener("click",()=>lcMove(-1));byId("lcNext").addEventListener("click",()=>lcMove(1));
+    byId("lcToday").addEventListener("click",()=>{lc.month=todayISO().slice(0,7)+"-01";lc.day=todayISO();loadLeaveCalendar().catch(e=>toast(e.message,"error"));});
+    byId("lcTeam").addEventListener("change",()=>loadLeaveCalendar().catch(e=>toast(e.message,"error")));
+    byId("lcGrid").addEventListener("click",ev=>{const b=ev.target.closest("[data-lcd]");if(b){lc.day=b.dataset.lcd;renderLeaveCalendar();byId("lcGrid").querySelector(`[data-lcd="${lc.day}"]`)?.focus();}});
+    // ---- Blocked dates (Leave setup) ----
+    async function loadLeaveBlocks(){
+      const e=escapeHtml,r=await supabaseClient.rpc("admin_leave_blocks");if(r.error)throw r.error;const rows=Array.isArray(r.data)?r.data:[];
+      byId("leaveBlockList").innerHTML=rows.length?rows.map(k=>`<div class="leave-type"><div><strong dir="auto">${e(k.name)}</strong><div class="metric-note">${lvSpan(k.from,k.to)} · ${k.team?`<bdi>${e(k.team)}</bdi>`:"<span>All teams</span>"}</div></div><button type="button" class="link-btn" data-lkdel="${e(k.id)}">Delete</button></div>`).join(""):'<p class="fine">No blocked dates.</p>';
+      await loadScopeLists();byId("lkTeam").innerHTML='<option value="">All teams</option>'+scopeData.teams.map(t=>`<option value="${e(t.id)}">${e(t.name)}</option>`).join("");
+    }
+    byId("leaveBlockForm").addEventListener("submit",async ev=>{ev.preventDefault();const b=ev.submitter||byId("leaveBlockForm").querySelector("button"),v=id=>byId(id).value.trim();
+      if(v("lkTo")<v("lkFrom")){toast("Choose the first and the last day.","error");return;}setButtonBusy(b,true,"Saving…");
+      try{const r=await supabaseClient.rpc("admin_add_leave_block",{p_name:v("lkName"),p_from:v("lkFrom"),p_to:v("lkTo"),p_team:v("lkTeam")||null});if(r.error)throw r.error;byId("leaveBlockForm").reset();await loadLeaveBlocks();
+        if(Number(r.data))toast(`Saved. Leaves already on these dates: ${Number(r.data)}. They stay as they are.`,"warning");else toast("Saved.");}
+      catch(err){toast(err.message,"error");}finally{setButtonBusy(b,false);}});
+    byId("lkFrom").addEventListener("change",()=>{const a=byId("lkFrom").value,b=byId("lkTo");b.min=a;if(!b.value||b.value<a)b.value=a;});
+    byId("leaveBlockList").addEventListener("click",async ev=>{const b=ev.target.closest("[data-lkdel]");if(!b||!await askConfirm("Delete these blocked dates?","People can ask for leave on them again.","Delete",true))return;const r=await supabaseClient.rpc("admin_delete_leave_block",{p_id:b.dataset.lkdel});if(r.error)toast(r.error.message,"error");else loadLeaveBlocks().catch(()=>null);});
+    // ---- Yearly report ----
+    function leaveReportSheets(d){
+      const nm=t=>lvName(t),bal=d.types.filter(t=>t.uses_balance),rest=d.types.filter(t=>!t.uses_balance),n=v=>Number(v||0);
+      const head=["Name","Code","Role","Start date"].map(T);bal.forEach(t=>["Given this year","From last year","Changed by hand","Used","Left"].forEach(k=>head.push(`${nm(t)} · ${T(k)}`)));rest.forEach(t=>head.push(nm(t)));head.push(T("All leave days"),T("Unpaid days"));
+      const people=d.people.map(p=>{const row=[p.name,p.code||"",T(p.role==="supervisor"?"Supervisor":"Member"),p.start_date||""];bal.forEach(t=>{const b=p.balances[t.id]||{};row.push(n(b.granted)+n(b.opening),n(b.carried),n(b.adjusted),n(b.used),n(b.left));});rest.forEach(t=>row.push(n(p.days[t.id])));
+        row.push(d.types.reduce((s,t)=>s+n(p.days[t.id]),0),d.types.filter(t=>!t.is_paid).reduce((s,t)=>s+n(p.days[t.id]),0));return row;});
+      const list=[["Name","Leave","First day","Last day","Days","Pay","Reason","Doctor's note","Approved by"].map(T),...d.leaves.map(l=>[l.person,lvName(l),l.from,l.to,n(l.days),T(l.paid?"Paid":"Not paid"),l.reason||"",l.note?T("Yes"):"",l.decided_by||""])];
+      return {people:[head,...people],list};
+    }
+    byId("leaveReportBtn").addEventListener("click",async ev=>{const b=ev.currentTarget,y=Number(byId("leaveReportYear").value);setButtonBusy(b,true,"Preparing…");
+      try{const r=await supabaseClient.rpc("admin_leave_report",{p_year:y});if(r.error)throw r.error;const X=await ensureXLSX();if(!X)throw new Error("The spreadsheet library did not load. Check your connection and try again.");
+        const s=leaveReportSheets(r.data),wb=X.utils.book_new(),add=(rows,name)=>{const ws=X.utils.aoa_to_sheet(rows);ws["!cols"]=rows[0].map((h,i)=>({wch:Math.min(40,Math.max(10,...rows.map(x=>String(x[i]??"").length+2)))}));X.utils.book_append_sheet(wb,ws,name.slice(0,31));};
+        if(getLang()==="ar")wb.Workbook={Views:[{RTL:true}]};add(s.people,T("Balances"));add(s.list,T("Leaves"));X.writeFile(wb,`Leave report ${y}.xlsx`);toast("Excel file ready.");}
+      catch(err){toast(err.message,"error");}finally{setButtonBusy(b,false);}});
+    byId("leaveReportYear").innerHTML=(()=>{const y=new Date().getFullYear();return [y+1,y,y-1,y-2].filter(x=>x>=2026).map(x=>`<option${x===y?" selected":""}>${x}</option>`).join("");})();
