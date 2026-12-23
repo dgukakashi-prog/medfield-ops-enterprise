@@ -1014,7 +1014,7 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  const g=byId('teamTodayList').querySelectorAll('details.tt-team');
  ok("today's team: one collapsed row per team with its supervisor",g.length===2&&!g[0].open&&g[0].textContent.includes('Team 1')&&g[0].textContent.includes('Hani Khader')&&g[0].querySelector('table'));
  scopeData.mta=[{member_id:'a',team_id:'t1'},{member_id:'b',team_id:'t1'}];renderTeamToday({members:[{member_id:'a',name:'Kamal',status:'not_started'},{member_id:'b',name:'Fatima',status:'not_started'}]});
- ok("today's team: a single team opens by itself",byId('teamTodayList').querySelectorAll('details.tt-team').length===1&&byId('teamTodayList').querySelector('details.tt-team').open&&byId('teamTodayList').querySelector('table'));
+ ok("today's team: the admin's Overview starts closed, even with one team",byId('teamTodayList').querySelectorAll('details.tt-team').length===1&&!byId('teamTodayList').querySelector('details.tt-team').open&&byId('teamTodayList').querySelector('table'));
  scopeData.mta=sm;scopeData.teams=stt;tt.supByTeam=null;}
  // speed: team week remembered, saved copies shown at once, cleared on sign-out
  {const rr=supabaseClient.rpc;let n=0;supabaseClient.rpc=(f,a)=>{if(f==='team_cycle'){n++;return Promise.resolve({data:{start:'2026-12-13',end:'2026-12-19'},error:null});}return rr(f,a);};
@@ -1603,6 +1603,27 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  d.querySelector('[data-a="close"]').click();await wait(20);
  ok('Arabic: calendar and leaving texts',['Leave calendar','Blocked dates','Leaving checklist','Samples still with this person: 4','Yearly report (Excel)'].every(k=>trAr(k)&&trAr(k)!==k));
  document.querySelectorAll('dialog').forEach(x=>x.remove());Object.assign(scopeData,sd);supabaseClient=sc;currentProfile=cp;}
+ // ---- phone bars, swipe cards ----
+ {const cp=currentProfile,sm=scopeData.mta,stt=scopeData.teams,opened=new Set(tt.open);tt.open.clear();tt.closed.clear();
+ currentProfile={id:'adm9',role:'platform_admin',status:'active'};localStorage.removeItem(ttViewKey());
+ scopeData.mta=[{member_id:'a',team_id:'t1'},{member_id:'b',team_id:'t1'}];scopeData.teams=[{id:'t1',name:'Team 1'}];const mem=[{member_id:'a',name:'Kamal',state:'in_field',planned:3},{member_id:'b',name:'Fatima',state:'not_started',planned:0}];
+ renderTeamToday({members:mem});const L=byId('teamTodayList');
+ ok('swipe: cards are the default and count the people',L.classList.contains('tt-cards')&&L.querySelector('.tt-i').textContent.endsWith('/ 2'));
+ ok('swipe: the closed team still says who has no plan',!L.querySelector('details').open&&L.querySelector('summary').textContent.includes('without a plan'));
+ L.querySelector('[data-tt-view="list"]').click();ok('swipe: the switch shows everyone in rows',!L.classList.contains('tt-cards')&&L.querySelector('[data-tt-view="list"]').getAttribute('aria-pressed')==='true');
+ renderTeamToday({members:mem});ok('swipe: the choice is remembered',!L.classList.contains('tt-cards')&&ttView()==='list');
+ currentProfile={id:'adm8',role:'platform_admin',status:'active'};ok('swipe: and kept per person',ttView()==='cards');
+ currentProfile={id:'s9',role:'supervisor',status:'active'};renderTeamToday({members:mem});ok('swipe: a supervisor with one team still sees it open',L.querySelector('details').open);
+ const keys=()=>[...byId('tabBar').querySelectorAll('[data-tab]')].map(b=>b.dataset.tab).join();
+ currentProfile={id:'m9',role:'member',status:'active'};setupQuickAdd();ok('bottom bar: member buttons with the plus in the middle',keys()==='home,plan,add,samples,menu'&&document.body.classList.contains('has-tabs'));
+ let plus=0;const f0=ev=>{plus++;ev.stopImmediatePropagation();};quickBtn.addEventListener('click',f0,true);byId('tabBar').querySelector('[data-tab="add"]').click();ok('bottom bar: the plus opens the visit form',plus===1);quickBtn.removeEventListener('click',f0,true);
+ currentProfile={id:'s9',role:'supervisor',status:'active'};setupQuickAdd();ok('bottom bar: supervisor buttons',keys()==='home,requests,reports,schedule,menu');
+ tabCount('requests',3);const n=byId('tabBar').querySelector('[data-tab="requests"] .tab-n');ok('bottom bar: waiting requests are counted',n.textContent==='3'&&!n.classList.contains('hidden'));tabCount('requests',0);ok('bottom bar: no count when nothing waits',n.classList.contains('hidden'));
+ currentProfile={id:'adm9',role:'platform_admin',status:'active'};setupQuickAdd();ok('bottom bar: admin buttons',keys()==='home,requests,people,finance,menu');
+ currentProfile={id:'m9',role:'member',status:'suspended'};setupQuickAdd();ok('bottom bar: none for a suspended account',byId('tabBar').classList.contains('hidden')&&!document.body.classList.contains('has-tabs'));
+ ok('typing: text fields hide the bar, ticks do not',typesText(byId('visitNotes'))&&!typesText(Object.assign(document.createElement('input'),{type:'checkbox'})));
+ ok('Arabic: bars and views',['Main buttons','Everyone in rows','One by one','Samples'].every(k=>trAr(k)&&trAr(k)!==k));
+ localStorage.removeItem('zy.tt.view.adm9');tt.open.clear();opened.forEach(x=>tt.open.add(x));scopeData.mta=sm;scopeData.teams=stt;currentProfile=cp;}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;

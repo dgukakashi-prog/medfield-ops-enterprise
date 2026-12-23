@@ -98,13 +98,28 @@
       const table=arr=>`<table class="admin-table tt-table"><thead><tr><th>Member</th><th>Today</th><th>Where</th><th>Action</th></tr></thead><tbody>${arr.map(row).join("")}</tbody></table>`;
       const groups=new Map();states.forEach(x=>{const tid=x.m.team_id||ttTeamOf(x.m);if(!groups.has(tid))groups.set(tid,[]);groups.get(tid).push(x);});
       if(!list.length){byId("teamTodayList").innerHTML="";return;}
-      const single=groups.size<=1;
+      const single=groups.size<=1,cards=ttView()==="cards",at={};byId("teamTodayList").querySelectorAll(".tt-team").forEach(d=>{const s=d.querySelector("tbody");if(s)at[d.dataset.tt]=s.scrollLeft;});
       byId("teamTodayList").innerHTML=[...groups.entries()].sort((x,y)=>String(ttTeamInfo(x[0],x[1]).name).localeCompare(String(ttTeamInfo(y[0],y[1]).name),undefined,{numeric:true})).map(([tid,arr])=>{
         const info=ttTeamInfo(tid,arr),act=arr.filter(x=>!x.st.off).length,np=arr.filter(x=>x.np).length;
         const areas=[];arr.forEach(x=>ttPlaces(x.m).forEach(n=>{if(!areas.includes(n))areas.push(n);}));
-        const isOpen=tt.open.has(tid)||(single&&!tt.closed.has(tid));
-        return `<details class="tt-team" data-tt="${e(tid)}"${isOpen?" open":""}><summary><span class="tt-name"><strong><bdi>${e(info.name)}</bdi></strong>${info.sup?` <span class="tt-sup"><bdi>${e(info.sup)}</bdi></span>`:""}</span><span class="tt-sum"><span><bdi>${act}</bdi> <span>active today</span></span>${np?`<span class="status-tag pending tt-np"><b aria-hidden="true">!</b> <bdi>${np}</bdi> <span>without a plan</span></span>`:""}</span></summary><div class="tt-body"><p class="tt-areas"><strong>Today's areas:</strong> ${areas.length?areas.map(n=>`<bdi>${e(n)}</bdi>`).join(ttSep()):'<span class="metric-note">No plans yet</span>'}</p>${table(arr)}</div></details>`;}).join("");
+        const isOpen=tt.open.has(tid)||(single&&!admin&&!tt.closed.has(tid));
+        return `<details class="tt-team" data-tt="${e(tid)}"${isOpen?" open":""}><summary><span class="tt-name"><strong><bdi>${e(info.name)}</bdi></strong>${info.sup?` <span class="tt-sup"><bdi>${e(info.sup)}</bdi></span>`:""}</span><span class="tt-sum"><span><bdi>${act}</bdi> <span>active today</span></span>${np?`<span class="status-tag pending tt-np"><b aria-hidden="true">!</b> <bdi>${np}</bdi> <span>without a plan</span></span>`:""}</span></summary><div class="tt-body"><p class="tt-areas"><strong>Today's areas:</strong> ${areas.length?areas.map(n=>`<bdi>${e(n)}</bdi>`).join(ttSep()):'<span class="metric-note">No plans yet</span>'}</p>${arr.length>1?ttBar(arr.length,cards):""}${table(arr)}</div></details>`;}).join("");
+      byId("teamTodayList").classList.toggle("tt-cards",cards);
+      byId("teamTodayList").querySelectorAll(".tt-team").forEach(d=>{const s=d.querySelector("tbody");if(at[d.dataset.tt])s.scrollLeft=at[d.dataset.tt];ttCount(s);});
     }
+    // Two ways to see a team: one person at a time (swipe), or everyone in rows. The choice is remembered on the device.
+    const ttViewKey=()=>`zy.tt.view.${currentProfile?.id}`,ttView=()=>lsGet(ttViewKey())==="list"?"list":"cards";
+    const TT_VI={list:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',cards:'<rect x="6" y="4" width="12" height="16" rx="2"/><path d="M2.5 7v10M21.5 7v10"/>'};
+    function ttBar(n,cards){const ic=k=>`<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${TT_VI[k]}</svg>`,b=(k,l)=>`<button type="button" class="tt-vb" data-tt-view="${k}" aria-pressed="${(k==="cards")===cards}" aria-label="${l}" title="${l}">${ic(k)}</button>`;
+      return `<div class="tt-bar"><div class="tt-step"><button type="button" class="tt-vb" data-tt-step="-1" aria-label="Previous person">‹</button><span class="tt-i" dir="ltr">1 / ${n}</span><button type="button" class="tt-vb" data-tt-step="1" aria-label="Next person">›</button></div><div class="tt-views" role="group" aria-label="View">${b("cards","One by one")}${b("list","Everyone in rows")}</div></div>`;}
+    // Which card is in front: the one nearest to the starting edge, or the last when the end is reached.
+    function ttIndex(s){const r=[...s.children];if(!r.length||!s.clientWidth)return 0;if(Math.abs(s.scrollLeft)+s.clientWidth>=s.scrollWidth-4&&Math.abs(s.scrollLeft)>4)return r.length-1;const w=r.length>1?Math.abs(r[1].offsetLeft-r[0].offsetLeft):1;return Math.min(r.length-1,Math.round(Math.abs(s.scrollLeft)/(w||1)));}
+    function ttCount(s){const x=s?.closest(".tt-body")?.querySelector(".tt-i");if(x)x.textContent=`${ttIndex(s)+1} / ${s.children.length}`;}
+    byId("teamTodayList")?.addEventListener("scroll",ev=>{if(ev.target.tagName==="TBODY")ttCount(ev.target);},true);
+    byId("teamTodayList")?.addEventListener("click",ev=>{
+      const v=ev.target.closest("[data-tt-view]"),st=ev.target.closest("[data-tt-step]");
+      if(v){lsSet(ttViewKey(),v.dataset.ttView);const cards=ttView()==="cards";byId("teamTodayList").classList.toggle("tt-cards",cards);byId("teamTodayList").querySelectorAll("[data-tt-view]").forEach(b=>b.setAttribute("aria-pressed",String((b.dataset.ttView==="cards")===cards)));byId("teamTodayList").querySelectorAll("tbody").forEach(s=>{s.scrollLeft=0;ttCount(s);});}
+      else if(st){const s=st.closest(".tt-body").querySelector("tbody"),r=s.children,w=r.length>1?r[1].offsetLeft-r[0].offsetLeft:0;s.scrollBy({left:w*Number(st.dataset.ttStep),behavior:"smooth"});}});
     async function ttNote(memberId,to,kind,body){
       const {data,error}=await supabaseClient.rpc("overview_send_note",{p_member_id:memberId,p_to:to,p_kind:kind,p_body:body||null});if(error)throw error;
       if(data&&data.sent)toast(to==="supervisor"?"The supervisor was told.":"Note sent.","success");
@@ -262,6 +277,7 @@
     };
     function scSet(k,txt,cls){const el=document.querySelector(`#scBar [data-sc="${k}"] .sc-s`);if(!el)return;el.textContent=txt?T(txt):"";el.className="sc-s"+(cls?" "+cls:"");}
     function renderShortcuts(d){
+      tabCount("requests",Number(d&&d.approvals||0));
       const bar=byId("scBar");if(!bar)return;const role=currentProfile?.role;
       const keys=role==="member"&&currentProfile.status!=="suspended"?["plan","gift","tasks","collect"]:role==="supervisor"?["approvals","team","minutes","reporting"]:[];
       if(!keys.length){bar.classList.add("hidden");bar.innerHTML="";return;}
@@ -340,7 +356,7 @@
       const hid=setupHidden(),e=escapeHtml,count=v=>Array.isArray(v)?v.length:Number(v||0);
       const all=SETUP_ITEMS.map(([k,t,go])=>({k,go,v:r.data[k],n:count(r.data[k]),t})).filter(x=>x.n>0),open=all.filter(x=>!hid.includes(x.k));
       if(!open.length){c.classList.add("hidden");return;}
-      const wasOpen=c.querySelector("details")?.open!==false;
+      const wasOpen=c.querySelector("details")?.open===true;
       c.innerHTML=`<details${wasOpen?" open":""}><summary style="cursor:pointer"><strong style="font-size:17px">Setup checklist</strong> <span class="status-tag pending"><bdi>${open.length}</bdi> <span>left</span></span></summary><ul class="setup-list">${open.map(x=>{const i=SETUP_ITEMS.findIndex(s=>s[0]===x.k),names=Array.isArray(x.v)?x.v:[];
         return `<li><div class="setup-t"><strong>${e(x.t(x.n))}</strong>${names.length?`<div class="fine">${names.slice(0,6).map(nm=>`<bdi>${e(nm)}</bdi>`).join(ttSep())}${names.length>6?` <span dir="ltr">+${names.length-6}</span>`:""}</div>`:""}</div><div class="setup-a">${x.go?`<button type="button" class="action-btn secondary" data-setup-go="${i}">Open</button>`:""}<button type="button" class="action-btn secondary" data-setup-hide="${e(x.k)}">Not needed</button></div></li>`;}).join("")}</ul></details>`;
       c.classList.remove("hidden");

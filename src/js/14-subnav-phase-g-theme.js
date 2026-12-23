@@ -122,7 +122,7 @@
     document.addEventListener("click",e=>{if(e.target.closest('[data-page="gifts"],[data-sub="gifts-request"],#navigation'))setTimeout(()=>{if(currentProfile&&!byId("giftDescription").value)restoreGiftDraft();if(currentProfile&&!byId("taskTitle").value)restoreTaskDraft();},300);});
     // Quick-add: one tap from anywhere to a ready visit form (members only)
     const quickBtn=document.createElement("button");quickBtn.type="button";quickBtn.id="quickAddVisit";quickBtn.className="hidden";quickBtn.setAttribute("aria-label","Add a visit");quickBtn.title="Add a visit";quickBtn.textContent="+";document.body.appendChild(quickBtn);
-    function setupQuickAdd(){quickBtn.classList.toggle("hidden",currentProfile?.role!=="member"||currentProfile?.status==="suspended");}
+    function setupQuickAdd(){quickBtn.classList.toggle("hidden",currentProfile?.role!=="member"||currentProfile?.status==="suspended");setupTabBar();}
     quickBtn.addEventListener("click",async()=>{
       byId("visitReportDate").value=todayISO();
       document.querySelector('#navigation [data-page="visits"]').click();
