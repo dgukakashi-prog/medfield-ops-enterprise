@@ -1,5 +1,5 @@
     // ---- Report pack: one-click week / month pack for admins and supervisors ----
-    const T=s=>{if(getLang()!=="ar"||s==null)return s;const v=trAr(String(s));return v==null?s:v;};
+    function T(s){if(getLang()!=="ar"||s==null)return s;const v=trAr(String(s));return v==null?s:v;}
     const GIFT_STATUS={pending_supervisor:"Waiting for supervisor",pending_admin:"Waiting for admin",approved:"Approved",rejected:"Rejected",cancelled:"Cancelled"};
     function packRange(){
       const v=byId("packPeriod").value,t=todayISO();

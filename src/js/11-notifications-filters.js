@@ -144,7 +144,9 @@
       if(anchor&&anchor!==b0&&!anchor.children.length)anchor.remove();
       (cfg.remove||[]).forEach(id=>{const el=byId(id);if(el&&!el.querySelector("select,input"))el.remove();});
       const entry={bar,more,btn,chips};FBARS.push(entry);
-      bar.addEventListener("change",()=>setTimeout(()=>fbRefresh(entry),0));fbRefresh(entry);return entry;
+      bar.addEventListener("change",()=>setTimeout(()=>fbRefresh(entry),0));
+      setTimeout(()=>fbRefresh(entry),0); // after the whole script: a reopened page can hold old filter values already
+      return entry;
     }
     function fbRefresh(entry){if(!entry||!entry.chips)return;const e=escapeHtml,on=[];
       entry.more.forEach(x=>{const f=x.field;if(f.classList.contains("hidden"))return;const ctl=f.matches("select,input")?f:f.querySelector("select,input");if(!ctl)return;

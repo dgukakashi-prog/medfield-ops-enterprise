@@ -2,8 +2,8 @@
     // OFFLINE SUPPORT: cached reference data, offline visit queue, background sync
     // ------------------------------------------------------------------
     function isNetworkError(err){const m=String(err?.message||err||"");if(err instanceof TypeError&&ERR_TECH.test(m))noteError(err,"handled");return !navigator.onLine||err instanceof TypeError||/failed to fetch|networkerror|network request failed|load failed|fetch failed/i.test(m);}
-    const lsGet=k=>{try{return localStorage.getItem(k);}catch(_){return null;}};
-    const lsSet=(k,v)=>{try{localStorage.setItem(k,v);return true;}catch(_){return false;}};
+    function lsGet(k){try{return localStorage.getItem(k);}catch(_){return null;}}
+    function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(_){return false;}}
     const queueKey=()=>`medfield_offline_queue_${currentProfile?.id}`;
     const refKey=()=>`medfield_ref_${currentProfile?.id}`;
     function loadQueue(){try{return JSON.parse(lsGet(queueKey())||"[]");}catch(_){return [];}}
