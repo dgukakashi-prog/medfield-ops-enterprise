@@ -54,7 +54,7 @@
     async function loadDashPerson(){
       const sec=byId("dashPersonSection");if(currentProfile?.role!=="member"){sec.classList.add("hidden");return;}
       sec.classList.remove("hidden");
-      try{const {data,error}=await supabaseClient.rpc("person_info");if(error)throw error;const e=escapeHtml;
+      try{const {data,error}=await homeGet("person",()=>supabaseClient.rpc("person_info"));if(error)throw error;const e=escapeHtml;
         byId("dashPerson").innerHTML=`<div class="stage8-stat"><small>Team</small><strong style="font-size:17px">${e(data.team?.name||"Not assigned")}</strong></div><div class="stage8-stat"><small>Supervisor</small><strong style="font-size:17px">${e(data.supervisor?.name||"—")}</strong>${data.supervisor?.phone?`<span dir="ltr">${e(data.supervisor.phone)}</span>`:""}</div><div class="stage8-stat"><small>Doctors assigned to me</small><strong>${Number(data.doctors_count||0)}</strong><span>${Number(data.locations_count||0)} location(s)</span></div>`;}
       catch(err){byId("dashPerson").innerHTML='<div class="admin-empty">Your team details could not be loaded.</div>';console.warn(err);}
     }
@@ -165,9 +165,9 @@
         }
         pick.classList.add("hidden");
         await loadScopeLists();
-        const supJob=(async()=>{if(!tt.supByTeam){tt.supByTeam={};try{const r=await supabaseClient.from("supervisor_team_assignments").select("team_id,supervisor_id").eq("is_active",true);(r.data||[]).forEach(x=>{const n=((scopeData.supervisors||[]).find(p=>p.id===x.supervisor_id)||{}).full_name;if(n)tt.supByTeam[x.team_id]=tt.supByTeam[x.team_id]?tt.supByTeam[x.team_id]+", "+n:n;});}catch(_){}
+        const supJob=(async()=>{if(!tt.supByTeam){tt.supByTeam={};try{const r=await homeGet("sup_assign",()=>supabaseClient.from("supervisor_team_assignments").select("team_id,supervisor_id").eq("is_active",true));(r.data||[]).forEach(x=>{const n=((scopeData.supervisors||[]).find(p=>p.id===x.supervisor_id)||{}).full_name;if(n)tt.supByTeam[x.team_id]=tt.supByTeam[x.team_id]?tt.supByTeam[x.team_id]+", "+n:n;});}catch(_){}
           if(currentProfile.role==="supervisor")(scopeData.teams||[]).forEach(t=>{if(!tt.supByTeam[t.id])tt.supByTeam[t.id]=byId("userName").textContent||"";});}})();
-        const [{data,error}]=await Promise.all([supabaseClient.rpc("team_today_status",{p_team_id:null}),supJob]);if(error)throw error;renderTeamToday(data);
+        const [{data,error}]=await Promise.all([homeGet("team_today",()=>supabaseClient.rpc("team_today_status",{p_team_id:null})),supJob]);if(error)throw error;renderTeamToday(data);
       }
       catch(err){byId("teamTodaySummary").textContent="Could not load today's team.";byId("teamTodayList").innerHTML="";byId("teamTodayChips").innerHTML="";console.warn("team_today_status failed:",err);}
     }
@@ -203,7 +203,7 @@
     async function loadMyDay(){
       const card=byId("myDayCard");if(!card)return;
       if(!currentProfile||currentProfile.role!=="member"||currentProfile.status==="suspended"||!supabaseClient){card.classList.add("hidden");return;}
-      try{const {data,error}=await supabaseClient.rpc("my_today_state");if(error)throw error;renderMyDay(data);}catch(err){card.classList.add("hidden");console.warn("my_today_state failed:",err);}
+      try{const {data,error}=await homeGet("my_today",()=>supabaseClient.rpc("my_today_state"));if(error)throw error;renderMyDay(data);}catch(err){card.classList.add("hidden");console.warn("my_today_state failed:",err);}
     }
     byId("myDaySteps")?.addEventListener("click",async e=>{
       const b=e.target.closest("[data-field-status]");if(!b||b.disabled)return;
@@ -295,7 +295,7 @@
       if(scPending&&keys.includes(scPending)){const k=scPending;scPending=null;try{history.replaceState(null,"",location.pathname+location.hash);}catch(_){}setTimeout(()=>SC[k].go(),50);}
     }
     async function loadScPlan(){
-      try{const r=await supabaseClient.rpc("plan_week",{p_member_id:null,p_week_start:null});if(r.error)throw r.error;
+      try{const r=await homeGet("plan_week",()=>supabaseClient.rpc("plan_week",{p_member_id:null,p_week_start:null}));if(r.error)throw r.error;
         const day=(r.data?.days||[]).find(x=>x.today);
         if(!day){scSet("plan","");return;}
         if(day.blocked){scSet("plan","Nothing planned today");return;}
@@ -304,7 +304,7 @@
       }catch(_){scSet("plan","");}
     }
     async function loadScGifts(){
-      try{const r=await supabaseClient.from("gift_requests").select("id",{count:"exact",head:true}).eq("member_id",currentProfile.id).in("status",["pending_supervisor","pending_admin"]);if(r.error)throw r.error;
+      try{const r=await homeGet("gifts_waiting",()=>supabaseClient.from("gift_requests").select("id",{count:"exact",head:true}).eq("member_id",currentProfile.id).in("status",["pending_supervisor","pending_admin"]));if(r.error)throw r.error;
         const c=Number(r.count||0);scSet("gift",c?`${c} waiting`:"");}catch(_){scSet("gift","");}
     }
     byId("scBar")?.addEventListener("click",e=>{const b=e.target.closest("[data-sc]");if(b&&SC[b.dataset.sc])SC[b.dataset.sc].go();});
@@ -312,7 +312,7 @@
     function goPage(page,sub,before){if(sub){const [k,v]=sub;subState[k]=v;}if(before)before();document.querySelector(`[data-page="${page}"]`)?.click();}
     async function loadAttention(){
       const host=byId("attnStrip");if(!currentProfile){host.classList.add("hidden");return;}
-      let d;try{const r=await supabaseClient.rpc("dashboard_attention");if(r.error)throw r.error;d=r.data||{};}catch(err){host.classList.add("hidden");console.warn(err);renderShortcuts({});return;}
+      let d;try{const r=await homeGet("attention",()=>supabaseClient.rpc("dashboard_attention"));if(r.error)throw r.error;d=r.data||{};}catch(err){host.classList.add("hidden");console.warn(err);renderShortcuts({});return;}
       renderShortcuts(d);
       const e=escapeHtml,items=[],n=k=>Number(d[k]||0),add=(cls,text,go)=>items.push({cls,text,go});
       const isM=currentProfile.role==="member";
@@ -354,7 +354,7 @@
     const setupHidden=()=>{try{return JSON.parse(lsGet(setupKey())||"[]");}catch(_){return [];}};
     async function loadSetupCard(){
       const c=byId("setupCard");if(!c)return;if(currentProfile?.role!=="platform_admin"){c.classList.add("hidden");return;}
-      const r=await supabaseClient.rpc("admin_setup_status");if(r.error||!r.data||typeof r.data!=="object"){c.classList.add("hidden");return;}
+      const r=await homeGet("setup",()=>supabaseClient.rpc("admin_setup_status"));if(r.error||!r.data||typeof r.data!=="object"){c.classList.add("hidden");return;}
       const hid=setupHidden(),e=escapeHtml,count=v=>Array.isArray(v)?v.length:Number(v||0);
       const all=SETUP_ITEMS.map(([k,t,go])=>({k,go,v:r.data[k],n:count(r.data[k]),t})).filter(x=>x.n>0),open=all.filter(x=>!hid.includes(x.k));
       if(!open.length){c.classList.add("hidden");return;}
@@ -366,8 +366,32 @@
     byId("setupCard").addEventListener("click",ev=>{const g=ev.target.closest("[data-setup-go]"),h=ev.target.closest("[data-setup-hide]");
       if(g){const go=SETUP_ITEMS[Number(g.dataset.setupGo)][2];goPage(go[0],go[1]);}
       else if(h){lsSet(setupKey(),JSON.stringify([...setupHidden(),h.dataset.setupHide]));loadSetupCard().catch(()=>null);}});
+    // ---- The Overview in one request ----
+    // home_bundle returns every card's data together. Each card asks homeGet for its part; a part that is missing is asked for on its own, as before.
+    // The last answer is kept on the device: the same day, it is shown at once while the fresh one is on its way.
+    const home={p:null,seq:0,shown:null};
+    async function homeGet(key,ask){const b=home.p?await home.p:null;return b&&b[key]!=null?{data:b[key],count:b[key],error:null}:ask();}
+    async function homeAsk(args){try{const r=await supabaseClient.rpc("home_bundle",args);return !r.error&&r.data&&r.data.v===1?{b:r.data}:{err:r.error};}catch(err){return {err};}}
+    const homeBusy=on=>byId("homeFresh").classList.toggle("hidden",!on||byId("overviewPage").classList.contains("hidden"));
     async function loadDashboardData(){
       if(!supabaseClient||!currentProfile)return;
+      if(currentProfile.status==="suspended")return drawDashboard();
+      let period;try{period=readPeriod("dash");}catch(_){return drawDashboard();}
+      const uid=currentProfile.id,seq=++home.seq,args={p_from:period.from,p_to:period.to,p_recent:period.mode==="today"?recentWorkdaysFrom():period.from},key=[todayISO(),args.p_from,args.p_to,args.p_recent].join("|");
+      const asked=homeAsk(args),mine=()=>seq===home.seq&&currentProfile?.id===uid;
+      if(home.shown!==uid){
+        const old=swrGet("home",864e5);
+        if(old&&old.key===key&&old.b&&old.b.v===1){home.shown=uid;homeBusy(true);const p=home.p=Promise.resolve(old.b);try{await drawDashboard();}catch(err){console.warn(err);}if(home.p===p)home.p=null;}
+      }
+      const fresh=asked.then(r=>r.b||null),p=home.p=fresh;
+      const got=await asked;if(!mine()){if(home.p===p)home.p=null;return;}
+      homeBusy(false);
+      if(!got.b&&home.shown===uid&&isNetworkError(got.err)){home.p=null;return;} // no connection: the last view stays
+      if(got.b){home.shown=uid;swrSet("home",{key,b:got.b});if(got.b.scope)applyScope(got.b.scope);tt.supByTeam=null;}
+      refreshNavBadges();
+      try{await drawDashboard();}finally{setTimeout(()=>{if(home.p===p)home.p=null;},300);}
+    }
+    async function drawDashboard(){
       {const pg=byId("overviewPage"),pq=byId("pqCard");if(pg&&pq){if(currentProfile.role==="member")pg.prepend(pq);else pg.appendChild(pq);const oc=byId("objCard");if(oc)pg.prepend(oc);const sc=byId("scBar");if(sc&&oc)oc.after(sc);}if(typeof loadObjectiveCard==="function")loadObjectiveCard();const h=byId("teamTodaySection")?.querySelector("h2");if(h)h.textContent=currentProfile.role==="platform_admin"?"Teams today":"Today's team";}
       loadAttention();loadAlertsCard().catch(()=>null);loadSetupCard().catch(()=>null);
       loadDashboardMeeting();
@@ -382,7 +406,8 @@
         (async()=>{
       try{
         const pendingCount=t=>supabaseClient.from(t).select("id",{count:"exact",head:true}).eq("status","pending");
-        const counts=await Promise.all([supabaseClient.from("leave_requests").select("id",{count:"exact",head:true}).in("status",["pending_supervisor","pending_admin"]),pendingCount("member_day_exceptions"),pendingCount("late_entry_requests"),supabaseClient.from("daily_reports").select("id",{count:"exact",head:true}).eq("late_review","pending")]);
+        const all=await homeGet("pending",async()=>({data:null}));
+        const counts=all.data?all.data.map(count=>({count})):await Promise.all([supabaseClient.from("leave_requests").select("id",{count:"exact",head:true}).in("status",["pending_supervisor","pending_admin"]),pendingCount("member_day_exceptions"),pendingCount("late_entry_requests"),supabaseClient.from("daily_reports").select("id",{count:"exact",head:true}).eq("late_review","pending")]);
         const bad=counts.find(c=>c.error);if(bad)throw bad.error;
         const pending=counts.reduce((sum,c)=>sum+Number(c.count||0),0);byId("dashPending").textContent=pending.toLocaleString();
       }catch(_){byId("dashPending").textContent="—";}
@@ -391,28 +416,28 @@
       byId("dashLowStockNote").textContent=currentProfile.role==='member'?"Your inventory · 5 units or fewer":"Central office stock · Admin/supervisor";
       if(currentProfile.role==='member'){
         try{
-          const own=await fetchAllStage8Rows(()=>supabaseClient.from("member_inventory_ledger").select("product_id,quantity_delta").eq("member_id",currentProfile.id).order("id",{ascending:true}));
+          const own=(await homeGet("ledger",async()=>({data:await fetchAllStage8Rows(()=>supabaseClient.from("member_inventory_ledger").select("product_id,quantity_delta").eq("member_id",currentProfile.id).order("id",{ascending:true}))}))).data;
           byId("dashLowStock").textContent=ownLowStockCount(own).toLocaleString();
         }catch(_){byId("dashLowStock").textContent="—";}
       }else{
         try{
-          const stock=await fetchAllStage8Rows(()=>supabaseClient.from("central_stock").select("product_id,quantity,minimum_quantity").order("product_id",{ascending:true}));
+          const stock=(await homeGet("stock",async()=>({data:await fetchAllStage8Rows(()=>supabaseClient.from("central_stock").select("product_id,quantity,minimum_quantity").order("product_id",{ascending:true}))}))).data;
           const low=stock.filter(x=>isLowStock(Number(x.quantity),Number(x.minimum_quantity))).length,withMin=stock.filter(x=>Number(x.minimum_quantity)>0).length;byId("dashLowStock").textContent=low.toLocaleString();byId("dashLowStockNote").textContent=withMin?"Below their minimum · "+withMin+" products have a minimum":"No minimum stock set yet";
         }catch(_){byId("dashLowStock").textContent="—";}
       }
         })(),
         (async()=>{
       try{const [recent,unread]=await Promise.all([
-        supabaseClient.from("notifications").select("id,event_type,title,body,related_record_id,created_at,read_at").eq("recipient_id",currentProfile.id).order("created_at",{ascending:false}).limit(4),
-        supabaseClient.from("notifications").select("id",{count:"exact",head:true}).eq("recipient_id",currentProfile.id).is("read_at",null)]);
+        homeGet("notes",()=>supabaseClient.from("notifications").select("id,event_type,title,body,related_record_id,created_at,read_at").eq("recipient_id",currentProfile.id).order("created_at",{ascending:false}).limit(4)),
+        homeGet("unread",()=>supabaseClient.from("notifications").select("id",{count:"exact",head:true}).eq("recipient_id",currentProfile.id).is("read_at",null))]);
         if(recent.error)throw recent.error;if(unread.error)throw unread.error;
         setUnreadBadge(Number(unread.count||0));renderNotificationItems("dashboardRecentNotifications",recent.data||[],true);}catch(err){byId("dashboardRecentNotifications").innerHTML='<div class="stage8-empty">Notifications could not be loaded.</div>';console.warn(err);}
             })()];
       const sidePromise=Promise.all(sideJobs());
       const [sumRes,recentRes,memberRes]=await Promise.all([
-        supabaseClient.rpc("analytics_summary",{p_from:from,p_to:to}),
-        supabaseClient.rpc("recent_reports",{p_from:period.mode==="today"?recentWorkdaysFrom():from,p_to:to,p_limit:100}),
-        supabaseClient.from("profiles").select("id",{count:"exact",head:true}).eq("role","member").eq("status","active")
+        homeGet("analytics",()=>supabaseClient.rpc("analytics_summary",{p_from:from,p_to:to})),
+        homeGet("recent",()=>supabaseClient.rpc("recent_reports",{p_from:period.mode==="today"?recentWorkdaysFrom():from,p_to:to,p_limit:100})),
+        homeGet("members_count",()=>supabaseClient.from("profiles").select("id",{count:"exact",head:true}).eq("role","member").eq("status","active"))
       ]);
       if(sumRes.error)throw sumRes.error;if(recentRes.error)throw recentRes.error;const a=sumRes.data;
       byId("dashDoctorVisits").textContent=Number(a.doctor_visits).toLocaleString();byId("dashPharmacyVisits").textContent=Number(a.pharmacy_visits).toLocaleString();byId("dashReports").textContent=Number(a.reports_total).toLocaleString();byId("dashSubmittedNote").textContent=`${Number(a.reports_submitted).toLocaleString()} submitted or reviewed`;

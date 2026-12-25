@@ -284,6 +284,7 @@
     const scopeData={uid:null,teams:[],members:[],mta:[],supervisors:[]};
     async function loadScopeLists(){
       if(scopeData.uid===currentProfile.id)return scopeData;
+      const sh=(await homeGet("scope",async()=>({data:null}))).data;if(sh)return applyScope(sh);
       const rows=fn=>fetchAllStage8Rows(fn).catch(()=>[]),isAdmin=currentProfile.role==="platform_admin";
       const [members,mta,teams,sta,sups]=await Promise.all([
         rows(()=>supabaseClient.from("profiles").select("id,full_name,member_code").eq("role","member").order("full_name").order("id")),
@@ -291,9 +292,11 @@
         rows(()=>supabaseClient.from("teams").select("id,name").order("name").order("id")),
         isAdmin?Promise.resolve([]):rows(()=>supabaseClient.from("supervisor_team_assignments").select("team_id").eq("supervisor_id",currentProfile.id).eq("is_active",true).order("team_id")),
         isAdmin?rows(()=>supabaseClient.from("profiles").select("id,full_name").eq("role","supervisor").eq("status","active").order("full_name").order("id")):Promise.resolve([])]);
-      const mine=new Set(sta.map(x=>x.team_id));
-      Object.assign(scopeData,{uid:currentProfile.id,members,mta,supervisors:sups,teams:isAdmin?teams:teams.filter(t=>mine.has(t.id))});
-      return scopeData;
+      return applyScope({members,mta,teams,sta,sups});
+    }
+    function applyScope({members,mta,teams,sta,sups}){
+      const mine=new Set(sta.map(x=>x.team_id)),isAdmin=currentProfile.role==="platform_admin";
+      return Object.assign(scopeData,{uid:currentProfile.id,members,mta,supervisors:isAdmin?sups:[],teams:isAdmin?teams:teams.filter(t=>mine.has(t.id))});
     }
     async function fillScope(teamId,memberId,teamFieldId){
       const sd=await loadScopeLists(),isAdmin=currentProfile.role==="platform_admin",showTeam=isAdmin||sd.teams.length>1;

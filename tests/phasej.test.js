@@ -1682,6 +1682,48 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('double visit sheet: the supervisor fills the same levels',sv&&sv.p_scores.length===1&&sv.p_scores[0].score==='1'&&sv.p_objections[0]==='real');
  document.querySelectorAll('dialog').forEach(d=>d.remove());
  askConfirm=cf;currentProfile=keep;supabaseClient.rpc=rr;supabaseClient.from=rf;}
+ // the Overview in one request, and the last one shown at once
+ {const keep=currentProfile,rr=supabaseClient.rpc,rf=supabaseClient.from,kr=reloadApp;document.querySelectorAll('dialog').forEach(d=>d.remove());
+ swrClear();home.shown=null;home.p=null;currentProfile={id:'hs1',role:'supervisor',status:'active',full_name:'Hani'};scopeData.uid=null;byId('dashPMode').value='today';const ovh=byId('overviewPage').classList.contains('hidden');byId('overviewPage').classList.remove('hidden');
+ const mk=(docs,name)=>({v:1,attention:{approvals:2,tasks_open:1},analytics:{doctor_visits:docs,pharmacy_visits:1,reports_total:3,reports_submitted:2},recent:[],notes:[],unread:4,badge_tasks:1,badge_ann:0,pending:[1,0,1,0],members_count:7,
+  team_today:{members:[{member_id:'a',name,team_id:'t1',state:'in_field',doctors:3,planned:1,places:[]}]},scope:{members:[{id:'a',full_name:name}],mta:[{member_id:'a',team_id:'t1'}],teams:[{id:'t1',name:'Team 1'},{id:'t9',name:'Other'}],sta:[{team_id:'t1'}],sups:[{id:'hs1',full_name:'Hani'}]},sup_assign:[{team_id:'t1',supervisor_id:'hs1'}],stock:[{product_id:'p',quantity:1,minimum_quantity:5}],badge_gifts:0,objective:[],meetings:[],telegram:{linked:true}});
+ let asked=[],answer=async()=>({data:mk(11,'Amal'),error:null});
+ supabaseClient.rpc=async(n,a)=>{asked.push(n);if(n==='home_bundle')return answer();return {data:n==='analytics_summary'?{doctor_visits:0,pharmacy_visits:0,reports_total:0,reports_submitted:0}:null,error:null};};
+ supabaseClient.from=t=>{asked.push(t);const q=new Proxy({},{get:(_,k)=>k==='then'?res=>res({data:[],error:null,count:0}):()=>q});return q;};
+ await loadDashboardData();await wait(20);
+ ok('overview: one request fills every card',asked.join()==='home_bundle'&&byId('dashDoctorVisits').textContent==='11'&&byId('dashPending').textContent==='2'&&byId('dashMembers').textContent==='7'&&byId('dashLowStock').textContent==='1'&&byId('teamTodayList').textContent.includes('Amal')&&byId('attnStrip').textContent.includes('2'));
+ ok('overview: a supervisor gets only their own teams',scopeData.teams.length===1&&scopeData.teams[0].id==='t1'&&scopeData.supervisors.length===0);
+ await wait(320);ok('overview: later requests are not answered from the old data',home.p===null);
+ // next opening: the kept copy first, then the fresh one
+ home.shown=null;scopeData.uid=null;let go;answer=()=>new Promise(r=>{go=r;});const p=loadDashboardData();await wait(20);
+ ok('overview: the last view shows at once and says it is updating',byId('dashDoctorVisits').textContent==='11'&&byId('teamTodayList').textContent.includes('Amal')&&!byId('homeFresh').classList.contains('hidden'));
+ go({data:mk(12,'Basma'),error:null});await p;await wait(20);
+ ok('overview: the fresh answer replaces it, names included',byId('dashDoctorVisits').textContent==='12'&&byId('teamTodayList').textContent.includes('Basma')&&scopeData.members[0].full_name==='Basma'&&byId('homeFresh').classList.contains('hidden'));
+ // no connection: the last view stays
+ home.shown=null;asked=[];answer=async()=>{throw new TypeError('Failed to fetch');};await loadDashboardData();await wait(20);
+ ok('overview: with no connection the last view stays',byId('dashDoctorVisits').textContent==='12'&&byId('teamTodayList').textContent.includes('Basma')&&asked.join()==='home_bundle');
+ // yesterday's copy is never shown
+ const v=swrGet('home');swrSet('home',{...v,key:'2020-01-01|x'});home.shown=null;byId('dashDoctorVisits').textContent='—';answer=()=>new Promise(r=>{go=r;});const p2=loadDashboardData();await wait(20);
+ ok('overview: a copy from another day is not shown',byId('dashDoctorVisits').textContent==='—');go({data:mk(13,'Amal'),error:null});await p2;
+ // a missing part, or no bundle at all, is asked for the old way
+ await wait(320);asked=[];answer=async()=>{const b=mk(14,'Amal');delete b.attention;return {data:b,error:null};};await loadDashboardData();await wait(20);
+ ok('overview: only a missing part is asked for on its own',asked.join()==='home_bundle,dashboard_attention');
+ await wait(320);asked=[];answer=async()=>({data:null,error:{message:'x'}});await loadDashboardData();await wait(20);
+ ok('overview: without the bundle every card asks for itself',asked.includes('analytics_summary')&&asked.includes('team_today_status')&&asked.includes('notifications'));
+ // opening with the kept profile
+ let reloads=0;reloadApp=()=>{reloads++;};const sa=showApp;let shows=[];showApp=x=>{shows.push(x.role);currentProfile=x;};const au=supabaseClient.auth;let need='aal1',row={id:'hp1',role:'member',status:'active',full_name:'Kamal'};
+ supabaseClient.auth={...(au||{}),mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:'aal1',nextLevel:need},error:null})},signOut:async()=>({error:null})};
+ supabaseClient.from=()=>{const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:row,error:null})};return q;};
+ currentProfile=null;ok('open: a device that never saw this person waits for the server',(await openFromDevice({id:'nobody'}))===false&&shows.length===0);
+ cacheProfile(row);need='aal2';ok('open: two-step sign-in is never skipped',(await openFromDevice({id:'hp1'}))===false&&shows.length===0);need='aal1';
+ cacheProfile({...row,status:'suspended'});ok('open: only an active kept profile opens',(await openFromDevice({id:'hp1'}))===false);
+ cacheProfile(row);await openFromDevice({id:'hp1'});row={...row,full_name:'Kamal Aldin'};await loadProfile({id:'hp1'});
+ ok('open: the kept profile opens at once and is updated quietly',shows.join()==='member'&&currentProfile.full_name==='Kamal Aldin'&&reloads===0);
+ cacheProfile({...row,role:'supervisor'});currentProfile=null;await openFromDevice({id:'hp1'});await loadProfile({id:'hp1'});
+ ok('open: a changed role starts the app again',reloads===1&&readCachedProfile('hp1').role==='member');
+ cacheProfile(row);currentProfile=null;await openFromDevice({id:'hp1'});row={...row,status:'suspended',role:'supervisor'};let threw='';try{await loadProfile({id:'hp1'});}catch(e){threw=e.message;}
+ ok('open: an account that is no longer active is refused',threw.includes('not active'));
+ byId('overviewPage').classList.toggle('hidden',ovh);shownFromDevice=false;showApp=sa;reloadApp=kr;supabaseClient.auth=au;swrClear();home.shown=null;home.p=null;scopeData.uid=null;currentProfile=keep;supabaseClient.rpc=rr;supabaseClient.from=rf;}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;

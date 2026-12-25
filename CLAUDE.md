@@ -76,6 +76,12 @@ This repo is public. Never commit secrets, emails, user ids or passwords here.
 4. Commit and push to `main`. Watch `gh run list`: the Tests workflow and the "Deploy to GitHub Pages" workflow (it tests, builds and publishes `dist/`). If the deploy times out, re-run it.
 5. Tell the owner in plain words what changed. Users may need to reopen the app once.
 
+## Opening the app (since 2026-12-25)
+- The Overview comes from one request, `home_bundle(from, to, recent)`: the caller's own rights, each part separate, a failed part left out. `loadDashboardData` asks for it; every card reads its part with `homeGet(key, ask)`, and `ask` is the old request, used only when the part is missing. A new Overview card needs a part in `home_bundle` and a `homeGet` call, never its own request at start.
+- The last answer is kept on the device (`swrSet("home")`, cleared on sign-out) and shown at once on the same day with the same filter, with "Updating…" beside the title; without a connection it stays. `applyScope` refreshes the team lists from each fresh answer.
+- `openFromDevice` opens with the kept profile while `loadProfile` checks it on the server. Only for an active profile, never past two-step sign-in; an account that is no longer active is signed out, a changed role or status reloads the app.
+- Only the screens opened most are loaded ahead (`PRELOAD_BY_ROLE`), after the Overview, one at a time; the others load on touch or hover.
+
 ## Overview shortcuts
 - `#scBar` on the Overview (right after the team objective): members get My plan, Request a gift (label: own gift requests still waiting), My tasks (open/overdue from `dashboard_attention`), Collect samples (inventory › My samples, scrolls to the collection form); supervisors get Requests to decide, Team today, Meeting minutes, Reporting; the admin gets none. Code: `SC`, `renderShortcuts(d)` (called from `loadAttention` with `dashboard_attention` data), `loadScPlan` (plan_week, today's doctors), `tt.scLabel` from `renderTeamToday`.
 - Android icon shortcuts in `manifest.webmanifest` open `./?go=plan|gift|tasks|collect`; `renderShortcuts` runs the matching shortcut once and removes `?go` from the address.

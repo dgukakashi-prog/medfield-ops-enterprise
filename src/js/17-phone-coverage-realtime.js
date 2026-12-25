@@ -158,9 +158,8 @@
       liveTimer=setTimeout(async()=>{
         if(!currentProfile||endingSession)return;
         try{
-          refreshNavBadges();
           if(!byId("overviewPage").classList.contains("hidden"))await loadDashboardData();
-          else{
+          else{refreshNavBadges();
             const {count,error}=await supabaseClient.from("notifications").select("id",{count:"exact",head:true}).eq("recipient_id",currentProfile.id).is("read_at",null);
             if(!error)setUnreadBadge(Number(count||0));
             const open=id=>!byId(id).classList.contains("hidden"),staff=currentProfile.role!=="member";

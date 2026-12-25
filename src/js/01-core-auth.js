@@ -80,7 +80,22 @@
         throw new Error("Your account is not active. Please contact the Platform Administrator.");
       }
       await mfaGate(data);
-      cacheProfile(data);showApp(data);
+      cacheProfile(data);
+      if (currentProfile && currentProfile.id === data.id && shownFromDevice) {
+        // The app is already open with the copy kept on this device. A new role or status starts from a clean page.
+        shownFromDevice = false;
+        if (currentProfile.role !== data.role || currentProfile.status !== data.status) { try{swrClear();}catch(_){} reloadApp(); return; }
+        Object.assign(currentProfile, data);document.getElementById("userName").textContent = data.full_name || data.email || "Medfield User";renderAvatar(currentProfile);return;
+      }
+      showApp(data);
+    }
+    let shownFromDevice = false;
+    // Someone who used this device before: open with the kept profile and check it in the background. The server still decides what can be read.
+    async function openFromDevice(user) {
+      const p = readCachedProfile(user.id);if (!p || p.id !== user.id || p.status !== "active" || !p.role) return false;
+      const a = await supabaseClient.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (a.error || (a.data?.nextLevel === "aal2" && a.data?.currentLevel !== "aal2")) return false;
+      shownFromDevice = true;showApp(p);return true;
     }
     // ---- Two-step sign-in (TOTP). Required at sign-in only once a person has turned it on. ----
     const mfaRole=r=>r==="platform_admin"||r==="supervisor";

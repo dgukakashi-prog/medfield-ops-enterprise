@@ -115,7 +115,7 @@
     async function loadObjectiveCard(){
       const card=byId("objCard");if(!card)return;
       if(!currentProfile||!supabaseClient||!["member","supervisor"].includes(currentProfile.role)){card.classList.add("hidden");return;}
-      try{const {data,error}=await supabaseClient.rpc("my_team_objective");if(error)throw error;renderObjectiveCard(data||[]);}catch(err){card.classList.add("hidden");console.warn(err);}
+      try{const {data,error}=await homeGet("objective",()=>supabaseClient.rpc("my_team_objective"));if(error)throw error;renderObjectiveCard(data||[]);}catch(err){card.classList.add("hidden");console.warn(err);}
     }
     function renderObjectiveCard(list){
       const card=byId("objCard"),e=escapeHtml;if(!list.length){card.classList.add("hidden");card.innerHTML="";return;}

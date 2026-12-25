@@ -259,7 +259,7 @@
     const ann={rows:[],sent:[],unread:0,seq:0};
     async function annCheck(){
       if(!supabaseClient||!currentProfile||currentProfile.status==="suspended")return;
-      try{const r=await supabaseClient.from("announcement_recipients").select("announcement_id",{count:"exact",head:true}).eq("recipient_id",currentProfile.id).is("read_at",null);
+      try{const r=await homeGet("badge_ann",()=>supabaseClient.from("announcement_recipients").select("announcement_id",{count:"exact",head:true}).eq("recipient_id",currentProfile.id).is("read_at",null));
         if(r.error)return;ann.unread=Number(r.count||0);const b=byId("annBanner");b.classList.toggle("hidden",!ann.unread);
         if(ann.unread)b.innerHTML=`<span>${ann.unread===1?"You have a new announcement.":`You have ${ann.unread} new announcements.`}</span> <button type="button" class="action-btn" data-ann-go>Read now</button>`;}catch(_){}
     }

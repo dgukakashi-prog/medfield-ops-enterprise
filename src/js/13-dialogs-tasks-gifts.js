@@ -241,8 +241,8 @@
       try{
         const me=currentProfile.id,role=currentProfile.role;
         const [t,r]=await Promise.all([
-          supabaseClient.from("task_assignees").select("task_id,tasks!inner(cancelled_at)",{count:"exact",head:true}).eq("user_id",me).eq("status","open").is("tasks.cancelled_at",null),
-          role==="member"?Promise.resolve(null):supabaseClient.from("gift_requests").select("id",{count:"exact",head:true}).eq("status",role==="platform_admin"?"pending_admin":"pending_supervisor")]);
+          homeGet("badge_tasks",()=>supabaseClient.from("task_assignees").select("task_id,tasks!inner(cancelled_at)",{count:"exact",head:true}).eq("user_id",me).eq("status","open").is("tasks.cancelled_at",null)),
+          role==="member"?Promise.resolve(null):homeGet("badge_gifts",()=>supabaseClient.from("gift_requests").select("id",{count:"exact",head:true}).eq("status",role==="platform_admin"?"pending_admin":"pending_supervisor"))]);
         setNavBadge("tasks",t&&!t.error?Number(t.count||0):0);
         setNavBadge("gifts",r&&!r.error?Number(r.count||0):0);
       }catch(_){}

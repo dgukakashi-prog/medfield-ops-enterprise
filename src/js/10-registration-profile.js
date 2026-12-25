@@ -20,7 +20,7 @@
         return `<div class="stage8-stat"><small>${escapeHtml(m.team_name)}</small>${body}</div>`;}).join("")}</div>`;
     }
     async function fetchMeetings(){
-      const {data,error}=await supabaseClient.rpc("meeting_overview");
+      const {data,error}=await homeGet("meetings",()=>supabaseClient.rpc("meeting_overview"));
       if(error)throw error;
       meetingData=Array.isArray(data)?data:[];
     }
@@ -241,7 +241,7 @@
     async function loadAlertsCard(){
       const c=byId("alertsCard");if(!c)return;const uid=currentProfile?.id,hide=()=>{c.classList.add("hidden");c.innerHTML="";};
       if(!["member","supervisor"].includes(currentProfile?.role)||currentProfile.status!=="active"||Date.now()-Number(lsGet(alertsKey())||0)<7*864e5)return hide();
-      let tg={};try{const r=await supabaseClient.rpc("telegram_status");if(!r.error&&r.data&&typeof r.data==="object")tg=r.data;}catch(_){}
+      let tg={};try{const r=await homeGet("telegram",()=>supabaseClient.rpc("telegram_status"));if(!r.error&&r.data&&typeof r.data==="object")tg=r.data;}catch(_){}
       if(tg.linked||await currentPushSub())return hide();
       if(currentProfile?.id!==uid)return;
       const can=pushSupported(),blocked=can&&Notification.permission==="denied",iosFirst=!can&&isIOS();

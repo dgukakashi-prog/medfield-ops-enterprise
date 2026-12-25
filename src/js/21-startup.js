@@ -20,8 +20,9 @@
       const { data: { session } } = await supabaseClient.auth.getSession();
       if (session && idleTooLong(session.user.id)) { try { localStorage.removeItem(lastUseKey(session.user.id)); } catch (_) {} await signOutAndReset(IDLE_MESSAGE); return; }
       if (session) {
+        let opened = false;try { opened = await openFromDevice(session.user); } catch (_) {}
         try { await loadProfile(session.user); saveLastUse(session.user.id); checkSession(); }
-        catch (error) { const cached = readCachedProfile(session.user.id); if (cached && isNetworkError(error)) { showApp(cached); saveLastUse(session.user.id); } else { showLogin(); showError(error.message); } }
+        catch (error) { const cached = readCachedProfile(session.user.id); if (cached && isNetworkError(error)) { shownFromDevice = false; if (!opened) showApp(cached); saveLastUse(session.user.id); } else if (opened) { await signOutAndReset(error.message); } else { showLogin(); showError(error.message); } }
       }
       supabaseClient.auth.onAuthStateChange((event, session) => {
         // Signed out elsewhere, or another account signed in on this device: start from a clean page.

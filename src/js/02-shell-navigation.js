@@ -1,6 +1,7 @@
     // ---- Speed: warm sections ahead of the click (preload after sign-in, prefetch on hover/touch) ----
     const PAGE_LOADERS={/* finance asks for the password, so it never loads ahead of the click */coaching:()=>loadCoaching(),plan:()=>loadPlanPage(),dayoff:()=>loadDayOffPage(),reports:()=>loadAnalytics(),notifications:()=>loadNotifications(),schedule:()=>loadSchedulePage(),approvals:()=>loadApprovalsPage(),coverage:()=>loadCoverage(),tasks:()=>loadTasksData(),gifts:()=>loadGiftsData(),doctors:()=>loadDoctorsData(),inventory:()=>loadInventoryData(),visits:()=>loadVisitsData(),history:()=>loadAccountHistory()};
-    const PRELOAD_BY_ROLE={member:["visits","doctors","tasks"],supervisor:["visits","coverage","approvals"],platform_admin:["visits","doctors","approvals"]};
+    // Only the screens opened most, one at a time and after the Overview is ready; every other one loads on touch or hover.
+    const PRELOAD_BY_ROLE={member:["visits","tasks"],supervisor:["visits","coverage"],platform_admin:["visits"]};
     let pageWarm={};let preloadTimers=[];
     function pageIsWarm(page,maxAge){const t=pageWarm[page];return !!t&&Date.now()-t<(maxAge||20000);}
     function warmPage(page){
@@ -17,7 +18,7 @@
       preloadTimers.forEach(clearTimeout);preloadTimers=[];pageWarm={};
       const conn=navigator.connection;if(conn&&conn.saveData)return;
       const list=PRELOAD_BY_ROLE[currentProfile&&currentProfile.role]||[];
-      list.forEach((page,i)=>preloadTimers.push(setTimeout(()=>warmPage(page),2000+i*900)));
+      list.forEach((page,i)=>preloadTimers.push(setTimeout(()=>warmPage(page),4000+i*2000)));
     }
     (function(){
       const nav=document.getElementById("navigation");if(!nav)return;
@@ -94,6 +95,7 @@
       if (page === "doctors" && !warmNow) { await loadDoctorsData(); }
       if (page === "inventory" && !warmNow) { await loadInventoryData(); }
       if (page === "visits" && !warmNow) { await loadVisitsData(); }
+      if (page !== "overview") homeBusy(false);
       if (page === "overview") loadDashboardData().catch(err => console.warn("Dashboard refresh failed:",err));
     });
 

@@ -184,3 +184,4 @@
     @keyframes pullspin{to{rotate:360deg}}
     @media(prefers-reduced-motion:reduce){.topbar,#pullRefresh{transition:none!important}}
     @media print{.tabbar,#pullRefresh{display:none!important}}
+    #homeFresh{float:inline-end;margin-top:10px}

@@ -138,12 +138,14 @@
       if(currentProfile?.role!=="member"||currentProfile?.status==="suspended"||!supabaseClient){card.classList.add("hidden");return;}
       const today=todayISO();let report=null,visits=0,open=0;
       try{
+        const h=(await homeGet("today_report",async()=>({data:null}))).data;
+        if(h){report=h.report||null;visits=Number(h.visits||0);open=Number(h.open||0);}else{
         const r=await supabaseClient.from("daily_reports").select("id,status").eq("member_id",currentProfile.id).eq("visit_date",today).maybeSingle();report=r.data||null;
         if(report){const v=await supabaseClient.from("visits").select("id",{count:"exact",head:true}).eq("daily_report_id",report.id);visits=v.count||0;}
-        const t=await supabaseClient.from("task_assignees").select("task_id",{count:"exact",head:true}).eq("user_id",currentProfile.id).eq("status","open");open=t.count||0;
+        const t=await supabaseClient.from("task_assignees").select("task_id",{count:"exact",head:true}).eq("user_id",currentProfile.id).eq("status","open");open=t.count||0;}
       }catch(_){card.classList.add("hidden");return;}
       const submitted=!!report&&report.status!=="open";
-      let day=null;try{const dr=await supabaseClient.rpc("my_today_state");if(!dr.error)day=dr.data;}catch(_){}
+      let day=null;try{const dr=await homeGet("my_today",()=>supabaseClient.rpc("my_today_state"));if(!dr.error)day=dr.data;}catch(_){}
       const taskItem={t:open?`Open tasks (${open})`:"No open tasks",done:open===0,go:"tasks",label:"View"};
       const blockMsg={friday:"Friday is the weekly holiday. Nothing planned today.",holiday:"National holiday. Nothing planned today.",day_off:"You are on a day off today. Nothing planned."};
       const mtg=!!day&&!day.block&&!!day.meeting_today&&(!!day.meeting_submitted||!day.meeting_used_week);
