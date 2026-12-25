@@ -57,6 +57,7 @@ This repo is public. Never commit secrets, emails, user ids or passwords here.
 
 ## Database (Supabase)
 - Row-level security is on; the app reads through policies. Every write goes through SECURITY DEFINER functions with `search_path = public`, revoked from public/anon and granted to `authenticated`.
+- Read rules (since 2026-12-25): a rule must be worked out once per query, never once per row. Write `(select is_platform_admin())` and `member_id in (select my_team_member_ids())` (the members of the signed-in supervisor's active teams); never `is_personal_supervisor(member_id)` or `is_member_in_supervised_team(member_id)` in a policy. With a year of visits the old way took over 6 seconds. After changing a rule, compare what each kind of user sees before and after, in a rolled-back transaction.
 - Change functions with a migration, or patch with `pg_get_functiondef` + replace, after checking the anchor.
 - Test as a user with `set_config('request.jwt.claims', …)` in the same statement. Never put a real fix inside a rolled-back test.
 - After changing database functions or permissions, run `tools/db-role-audit.sql` (once as 'member', once as 'supervisor'; instructions at the top). It is rolled back and sends nothing. Every function it lists must be checked by reading its code.
