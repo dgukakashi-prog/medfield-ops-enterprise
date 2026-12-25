@@ -456,6 +456,11 @@
               <div class="sectionhead" style="margin-top:22px"><h2>Visits in this report</h2><button class="action-btn" type="button" id="submitVisitReportButton" disabled>Submit daily report</button></div>
               <div id="dailyVisitRows" class="admin-table-wrap"><div class="admin-empty">Open a daily report to view visits.</div></div>
             </section>
+            <section class="doctor-card hidden" id="doubleReportsCard" data-sub="attend">
+              <h2>Double visit reports</h2>
+              <p class="hint">After a double visit is approved, write about the visit and your colleague's work. Only the supervisor reads it.</p>
+              <div id="doubleReportsList"></div>
+            </section>
             <section class="doctor-card" id="memberExceptionsCard" data-sub="attend">
               <h2>Attendance & day exceptions</h2>
               <p class="hint">Submit an Admin Day or Double Visit record. Your supervisor must review it.</p>
@@ -776,14 +781,14 @@
             <div id="coachMembers" class="admin-table-wrap" style="margin-top:12px"><div class="skel" role="status"><span class="sr-only">Loading…</span><i></i><i></i><i></i></div></div>
           </section>
           <section class="stage8-panel" id="assessCard" data-sub="assess">
-            <div class="admin-toolbar"><div><h2>Assessments</h2><p class="hint" style="margin:4px 0 0">Score sheets filled after a coaching double visit, a quiz or a report review. Each item has its own maximum points. Members never see them.</p></div><div class="admin-actions"><button type="button" class="action-btn" data-as-new>New assessment</button><button type="button" class="action-btn secondary hidden" id="asCritBtn">Edit assessment items</button><button type="button" class="action-btn secondary" id="asExcelBtn">Excel</button></div></div>
+            <div class="admin-toolbar"><div><h2>Assessments</h2><p class="hint" style="margin:4px 0 0">Double visit reports from your team, and the score sheets you fill after a double visit, a quiz or a report review. The assessed member never sees them.</p></div><div class="admin-actions"><button type="button" class="action-btn" data-as-new>New assessment</button><button type="button" class="action-btn secondary" id="asCompareBtn">Compare</button><button type="button" class="action-btn secondary hidden" id="asCritBtn">Edit assessment items</button><button type="button" class="action-btn secondary" id="asExcelBtn">Excel</button></div></div>
             <div class="listbar" style="margin-top:10px"><select id="asTeam" class="inline-select hidden" aria-label="Team"></select><select id="asMember" class="inline-select" aria-label="Member"><option value="">All members</option></select><select id="asKind" class="inline-select" aria-label="Type"><option value="">All types</option><option value="double_visit">Coaching double visit</option><option value="quiz">Quiz</option><option value="report_review">Report review</option></select><select id="asPeriod" class="inline-select" aria-label="Period"><option value="3m">Last 3 months</option><option value="6m">Last 6 months</option><option value="12m">Last 12 months</option><option value="">All time</option></select></div>
             <div id="asPortfolio" class="as-portfolio hidden"></div>
             <div class="fine" id="asCount" role="status" style="margin:10px 0 6px"></div>
             <div id="asList" class="admin-table-wrap"></div><div id="asPager" class="pager hidden"></div>
           </section>
           <section class="stage8-panel" id="punctualityPanel" data-sub="reporting">
-            <div class="admin-toolbar"><div><h2>Report punctuality</h2><p class="hint" style="margin:4px 0 0">On time: submitted on the day. Late: submitted the next day. Submitted after deadline: sent after the next day ended. Not submitted: the deadline passed and nothing was sent. Still open: not sent yet, but there is still time. Days off, approved exceptions, meeting days, Fridays and holidays are not counted.</p></div><div class="listbar"><select id="rpTeam" class="inline-select hidden" aria-label="Team"></select><button type="button" class="action-btn secondary" id="rpExcelBtn">Excel</button></div></div>
+            <div class="admin-toolbar"><div><h2>Report punctuality</h2><p class="hint" style="margin:4px 0 0">On time: submitted on the day. Late: submitted the next day. Submitted after deadline: sent after the next day ended. Not submitted: the deadline passed and nothing was sent. Still open: not sent yet, but there is still time. Days off, admin days, meeting days, Fridays and holidays are not counted. On a double visit day, the double visit report is the one expected.</p></div><div class="listbar"><select id="rpTeam" class="inline-select hidden" aria-label="Team"></select><button type="button" class="action-btn secondary" id="rpExcelBtn">Excel</button></div></div>
             <div class="doctor-form" style="margin-top:10px"><div id="rpPeriod"></div></div>
             <div id="rpTiles" class="rp-chips"></div>
             <div id="rpTable" class="admin-table-wrap" style="margin-top:14px"></div>

@@ -108,6 +108,7 @@
     });
 
     async function loadMemberExceptionHistory(){
+      loadDoubleReports().catch(err=>console.warn(err));
       const [exceptions,lateRequests,lateReports]=await Promise.all([
         fetchAllStage8Rows(()=>supabaseClient.from("member_day_exceptions").select("id,exception_date,exception_type,status,review_note,created_at").eq("member_id",currentProfile.id).order("exception_date",{ascending:false}).order("id",{ascending:false})),
         fetchAllStage8Rows(()=>supabaseClient.from("late_entry_requests").select("id,requested_date,reason,status,review_note,created_at").eq("member_id",currentProfile.id).order("requested_date",{ascending:false}).order("id",{ascending:false})),

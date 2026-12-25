@@ -1639,6 +1639,49 @@ const out=[];const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);const wait=ms=>new 
  ok('safety notifications: labels and type filter',notifTypeLabel('security_alert')==='Security alert'&&NOTIF_CATS.safety.length===3&&!!byId('notificationCategory').querySelector('option[value=safety]'));
  ok('Arabic: safety texts',['App errors','Mark as solved','Finance unlocked on a new device','There is no backup from the last 3 days','Amal is now Administrator (was Member). Changed by Bassam. If you did not do this, act now.','Chrome on Windows · Owner. If this was not you, change your password and sign out your other devices in My profile.'].every(k=>trAr(k)&&trAr(k)!==k));
  currentProfile=cp;supabaseClient=sc;}
+ // double visit report and comparisons
+ {const keep=currentProfile,rr=supabaseClient.rpc,rf=supabaseClient.from,cf=askConfirm;document.querySelectorAll('dialog').forEach(d=>d.remove());
+ currentProfile={id:'m1',role:'member',status:'active'};
+ const crit=[{id:'c1',kind:'double_visit',label:'Punctuality',section:'Before the visit',scale:['Early','On time','Late','Very late'],max_points:4},{id:'c2',kind:'double_visit',label:'Post-call notes written',section:'After the visit',scale:['Yes','','','No'],max_points:4}];
+ let list=[{id:'x1',date:'2026-12-24',member_id:'m2',member_name:'Fatima',approved_doctors:3,due:'2026-12-26',state:'due',can_edit:true,report:null}],sent=null;
+ supabaseClient.rpc=async(n,a)=>{if(n==='my_double_reports')return {data:list,error:null};if(n==='double_report_form')return {data:{criteria:crit,areas:[{id:'l1',name:'Mezzeh'},{id:'l2',name:'Malki'}],doctors:[{id:'d1',name:'Dr Sami',specialty:'x',areas:['l1']},{id:'d2',name:'Dr Rana',specialty:'y',areas:['l2']}],pharmacies:['Al Shifa']},error:null};if(n==='submit_double_report'){sent=a;return {data:'a1',error:null};}return {data:null,error:null};};
+ await loadDoubleReports();
+ ok('double visit: the approved visit shows with a write button',!byId('doubleReportsCard').classList.contains('hidden')&&byId('doubleReportsList').querySelector('[data-dv-open="x1"]').textContent==='Write report');
+ const p=openDoubleReport('x1');await wait(30);let dlg=document.querySelector('dialog');
+ ok('double visit: the form shows levels in words, and only the ones in use',dlg.querySelectorAll('.as-row.lv').length===2&&dlg.querySelector('[data-c="c1"]').querySelectorAll('[data-lv]').length===5&&dlg.querySelector('[data-c="c2"]').querySelectorAll('[data-lv]').length===3);
+ dlg.querySelector('[data-area="l1"]').click();
+ ok('double visit: choosing an area shows its doctors only',dlg.querySelectorAll('[data-docs] input').length===1&&dlg.querySelector('[data-docs]').textContent.includes('Dr Sami'));
+ dlg.querySelector('[data-docs] input').click();dlg.querySelector('[data-ph]').value='New Pharmacy';dlg.querySelector('[data-phadd]').click();
+ ok('double visit: picked doctors and pharmacies show as chips',dlg.querySelector('[data-docchips]').textContent.includes('Dr Sami')&&dlg.querySelector('[data-phchips]').textContent.includes('New Pharmacy'));
+ dlg.querySelector('[data-c="c1"] [data-lv="3"]').click();dlg.querySelector('[data-ok]').click();await wait(10);
+ ok('double visit: an unanswered item stops the sending and is marked',!sent&&dlg.querySelector('[data-c="c2"]').classList.contains('need')&&!dlg.querySelector('[data-err]').classList.contains('hidden'));
+ dlg.querySelector('#dvImp').value='Closing';dlg.querySelector('#dvImp').dispatchEvent(new Event('input',{bubbles:true}));dlg.querySelector('[data-cancel]').click();await p;
+ const p2=openDoubleReport('x1');await wait(30);dlg=document.querySelector('dialog');
+ ok('double visit: what was written comes back after closing',dlg.querySelector('#dvImp').value==='Closing'&&dlg.querySelector('[data-c="c1"] [data-lv="3"]').getAttribute('aria-pressed')==='true'&&!dlg.querySelector('[data-c="c2"]').dataset.answered&&dlg.querySelector('[data-docchips]').textContent.includes('Dr Sami'));
+ dlg.querySelector('[data-c="c2"] [data-lv=""]').click();dlg.querySelector('[data-obj="price"]').click();
+ ok('double visit: not seen does not count in the total',dlg.querySelector('[data-avg]').textContent.includes('3 / 4'));
+ askConfirm=async()=>true;dlg.querySelector('[data-ok]').click();await p2;
+ ok('double visit: sends areas, doctors, pharmacies, every item and the objections',sent&&sent.p_area_ids[0]==='l1'&&sent.p_doctor_ids[0]==='d1'&&sent.p_pharmacies[0]==='New Pharmacy'&&sent.p_scores.length===2&&sent.p_scores.find(s=>s.c==='c2').score===''&&sent.p_objections[0]==='price'&&sent.p_improvements==='Closing');
+ ok('double visit: the copy on the device is removed after sending',swrGet('dvr.x1')===null);
+ const S=(c,l,s,w)=>({c,label:l,score:s,max:4,word:w,section:'Before the visit'});
+ const rep={id:'r2',member_id:'m2',assessor_id:'m1',assessor_name:'Kamal',exception_id:'x1',kind:'double_visit',assessed_on:'2026-12-24',avg_score:8.8,total_points:7,max_points:8,scores:[S('c1','Punctuality',4,'Early'),S('c2','Closing',3,'Good')],visited:{areas:[{id:'l1',name:'Mezzeh'}],doctors:[{id:'d1',name:'Dr Sami'}],pharmacies:['Al Shifa'],approved_doctors:3},objections:['price'],improvements:'More probing'};
+ currentProfile={id:'s1',role:'supervisor',status:'active'};Object.assign(scopeData,{uid:'s1',members:[{id:'m1',full_name:'Kamal'},{id:'m2',full_name:'Fatima'}],mta:[],teams:[]});
+ as.loaded=true;as.crit=crit;as.rows=[rep,{id:'r1',member_id:'m2',assessor_id:'s1',assessor_name:'Hani',kind:'double_visit',assessed_on:'2026-12-01',avg_score:5,total_points:4,max_points:8,scores:[S('c1','Punctuality',2,'Late'),S('c2','Closing',2,'Needs work')]},{id:'r3',member_id:'m1',assessor_id:'s1',assessor_name:'Hani',kind:'double_visit',assessed_on:todayISO(),avg_score:10,total_points:4,max_points:4,scores:[S('c1','Punctuality',4,'Early')]}];
+ rep.assessed_on=todayISO();
+ openAssessmentRow(rep);await wait(10);dlg=document.querySelector('dialog');
+ ok('double visit: the supervisor reads who scored, names, words and the approved count, with nothing to edit',['Kamal','Dr Sami','Al Shifa','Early','More probing','Doctors in the approved request'].every(t=>dlg.textContent.includes(t))&&!dlg.querySelector('[data-ok],textarea'));
+ dlg.querySelector('[data-cancel]').click();
+ byId('asTeam').value='';byId('asMember').innerHTML='<option value="m2">Fatima</option>';byId('asMember').value='m2';byId('asKind').value='';
+ openCompare();await wait(10);dlg=document.querySelector('dialog');let tx=dlg.querySelector('[data-out]').textContent;
+ ok('compare: then and now shows both dates, both scorers and the change',tx.includes('Hani')&&tx.includes('Kamal')&&tx.includes('Late')&&tx.includes('▲ 50')&&tx.includes('▲ 38'));
+ dlg.querySelector('[data-mode="people"]').click();dlg.querySelector('#cmB').value='m1';dlg.querySelector('#cmB').dispatchEvent(new Event('change',{bubbles:true}));tx=dlg.querySelector('[data-out]').textContent;
+ ok('compare: two people shows averages per item and who scored',tx.includes('75%')&&tx.includes('100%')&&tx.includes('Hani')&&tx.includes('Not scored')&&tx.includes('2 assessment(s)'));
+ dlg.querySelector('[data-cancel]').click();
+ let sv=null;supabaseClient.rpc=async(n,a)=>{if(n==='save_assessment')sv=a;return {data:'z',error:null};};loadAssess=(orig=>async f=>f?null:orig(f))(loadAssess);
+ openAssessment(null,'m2');await wait(20);dlg=document.querySelector('dialog');dlg.querySelector('[data-c="c1"] [data-lv="1"]').click();dlg.querySelector('[data-obj="real"]').click();dlg.querySelector('[data-ok]').click();await wait(20);
+ ok('double visit sheet: the supervisor fills the same levels',sv&&sv.p_scores.length===1&&sv.p_scores[0].score==='1'&&sv.p_objections[0]==='real');
+ document.querySelectorAll('dialog').forEach(d=>d.remove());
+ askConfirm=cf;currentProfile=keep;supabaseClient.rpc=rr;supabaseClient.from=rf;}
  // @@TESTS@@
 }catch(e){out.push('ERROR '+e.message+' '+((e.stack||'').split('\\n')[1]||''));}
 window.__out=out;})();`;

@@ -321,6 +321,7 @@
         if(d.report_today==="open")add("warn",T("Today's report: not submitted yet"),["visits",["visits","report"],()=>{byId("visitReportDate").value=todayISO();window.__keepVisitDate=true;}]);else if(d.report_today==="submitted")add("ok",T("Today's report submitted"),null);
         // Reports that were started but never sent, older than yesterday: the visits are saved, only the submit is missing.
         (Array.isArray(d.reports_unsent)?d.reports_unsent:[]).forEach(r=>add("bad",`${T("Never submitted:")} <bdi dir="ltr">${e(r.date)}</bdi> · <b>${Number(r.visits)}</b> ${T("visit(s) saved")}`,["visits",["visits","report"],()=>{byId("visitReportDate").value=r.date;window.__keepVisitDate=true;}]));
+        (Array.isArray(d.double_reports)?d.double_reports:[]).forEach(r=>add(r.state==="overdue"?"bad":"warn",`${T(r.state==="overdue"?"Double visit report not submitted:":"Double visit report to send:")} <bdi>${e(r.member_name)}</bdi> · <bdi dir="ltr">${e(r.date)}</bdi>`,["visits",["visits","attend"],()=>setTimeout(()=>openDoubleReport(r.id).catch(err=>toast(err.message,"error")),0)]));
         if(n("my_requests_pending"))add("info",`<b>${n("my_requests_pending")}</b> ${T("request(s) waiting for a decision")}`,["dayoff",["dayoff","requests"]]);
       }else{
         if(n("missing"))add("bad",`<b>${n("missing")}</b> ${T("report(s) not submitted for")} <bdi dir="ltr">${e(d.missing_day||"")}</bdi>`,["coaching",["coaching","reporting"]]);

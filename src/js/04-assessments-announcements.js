@@ -15,7 +15,7 @@
       byId("asCritBtn").classList.toggle("hidden",!isAdminRole());
       if(!as.loaded||force){
         byId("asList").innerHTML='<div class="skel" role="status"><span class="sr-only">Loading…</span><i></i><i></i></div>';
-        const [crit,rows]=await Promise.all([fetchAllStage8Rows(()=>supabaseClient.from("assessment_criteria").select("id,kind,label,sort,is_active,max_points").eq("is_active",true).order("kind").order("sort").order("id")),
+        const [crit,rows]=await Promise.all([fetchAllStage8Rows(()=>supabaseClient.from("assessment_criteria").select("id,kind,label,sort,is_active,max_points,section,scale").eq("is_active",true).order("kind").order("sort").order("id")),
           fetchAllStage8Rows(()=>supabaseClient.from("member_assessments").select("*").order("assessed_on",{ascending:false}).order("created_at",{ascending:false}))]);
         as.crit=crit;as.rows=rows;as.loaded=true;
         const need=[...new Set(rows.map(r=>r.assessor_id).filter(id=>!as.names[id]))];
@@ -38,7 +38,7 @@
       byId("asPortfolio").innerHTML=mem?asPortfolioHtml(mem,rows):"";byId("asPortfolio").classList.toggle("hidden",!mem);
       const total=rows.length,pages=Math.max(1,Math.ceil(total/PG_SIZE));if(as.page>=pages)as.page=pages-1;const slice=rows.slice(as.page*PG_SIZE,(as.page+1)*PG_SIZE);
       byId("asCount").textContent=total?`${total} assessment(s)`:"";
-      byId("asList").innerHTML=total?`<table class="admin-table"><thead><tr><th>Date</th><th>Member</th><th>Type</th><th>Score</th><th>By</th><th></th></tr></thead><tbody>${slice.map(r=>`<tr><td><bdi dir="ltr">${e(r.assessed_on)}</bdi></td><td><strong>${e(memberNameOf(r.member_id))}</strong><div class="metric-note">${e(teamNameOf(r.member_id))}</div></td><td>${e(asKindLbl(r.kind))}</td><td><span class="status-tag ${scoreCls(Number(r.avg_score))}"><bdi dir="ltr">${fmtPct(r.avg_score)}</bdi></span> <span class="fine">${r.max_points?`<bdi dir="ltr">${Number(r.total_points)} / ${Number(r.max_points)}</bdi>`:`<span>${Number(r.items_scored)}</span> <span>items</span>`}</span>${r.doctor_name?`<div class="metric-note" dir="auto">${e(r.doctor_name)}</div>`:""}</td><td>${e(as.names[r.assessor_id]||"Supervisor")}</td><td><button type="button" class="action-btn secondary" data-as-open="${e(r.id)}">Open</button></td></tr>`).join("")}</tbody></table>`
+      byId("asList").innerHTML=total?`<table class="admin-table"><thead><tr><th>Date</th><th>Member</th><th>Type</th><th>Score</th><th>By</th><th></th></tr></thead><tbody>${slice.map(r=>`<tr><td><bdi dir="ltr">${e(r.assessed_on)}</bdi></td><td><strong>${e(memberNameOf(r.member_id))}</strong><div class="metric-note">${e(teamNameOf(r.member_id))}</div></td><td>${e(asKindLbl(r.kind))}</td><td><span class="status-tag ${scoreCls(Number(r.avg_score))}"><bdi dir="ltr">${fmtPct(r.avg_score)}</bdi></span> <span class="fine">${r.max_points?`<bdi dir="ltr">${Number(r.total_points)} / ${Number(r.max_points)}</bdi>`:`<span>${Number(r.items_scored)}</span> <span>items</span>`}</span>${r.doctor_name?`<div class="metric-note" dir="auto">${e(r.doctor_name)}</div>`:""}</td><td>${e(asWho(r))}</td><td><button type="button" class="action-btn secondary" data-as-open="${e(r.id)}">Open</button></td></tr>`).join("")}</tbody></table>`
         :`<div class="admin-empty">No assessments yet.${currentProfile?.role!=="member"?' <button type="button" class="action-btn secondary" data-as-new>New assessment</button>':""}</div>`;
       pgRender("asPager","as",total,as.page,d=>{as.page+=d;renderAssess();});
     }
@@ -60,7 +60,7 @@
     }
     function asScoreRows(kind,existing){
       const crit=as.crit.filter(c=>c.kind===kind),prev=existing?.kind===kind?(existing.scores||[]):[];
-      const used=new Set();const rows=crit.map(c=>{const p=prev.find(s=>s.c===c.id)||prev.find(s=>s.label===c.label);if(p)used.add(p);return {c:c.id,label:c.label,score:p?p.score:"",max:Number(c.max_points)||10};});
+      const used=new Set();const rows=crit.map(c=>{const p=prev.find(s=>s.c===c.id)||prev.find(s=>s.label===c.label);if(p)used.add(p);return {c:c.id,label:c.label,score:p?p.score:"",max:Number(c.max_points)||10,section:c.section,scale:c.scale};});
       prev.forEach(p=>{if(!used.has(p))rows.push({c:p.c||"",label:p.label,score:p.score,max:Number(p.max)||10});});return rows;
     }
     async function openAssessment(existing,presetMember){
@@ -69,9 +69,9 @@
       const members=scopeMembersOf(sd,"");const mid=existing?.member_id||presetMember||byId("asMember").value||"";
       let kind=existing?.kind||byId("asKind").value||"double_visit";
       const scoreSel=(v,mx)=>`<select data-score data-max="${mx}" aria-label="Score"${ro?" disabled":""}><option value="">—</option>${Array.from({length:mx+1},(_,i)=>`<option value="${i}"${String(v)===String(i)?" selected":""}>${i}</option>`).join("")}</select>`;
-      const rowsHtml=k=>asScoreRows(k,existing).map(r=>`<div class="as-row" data-c="${e(r.c)}" data-label="${e(r.label)}" data-max="${r.max}"><span dir="auto">${e(r.label)}</span><span class="as-max" dir="ltr">/ ${r.max}</span>${scoreSel(r.score,r.max)}</div>`).join("")||'<div class="fine">No items for this type yet. The administrator can add them with “Edit assessment items”.</div>';
+      const rowsHtml=k=>{const all=asScoreRows(k,existing),lv=all.filter(r=>r.scale).map(r=>({...r,answered:!!existing}));return (lv.length?levelRowsHtml(lv,ro):"")+all.filter(r=>!r.scale).map(r=>`<div class="as-row" data-c="${e(r.c)}" data-label="${e(r.label)}" data-max="${r.max}"><span dir="auto">${e(r.label)}</span><span class="as-max" dir="ltr">/ ${r.max}</span>${scoreSel(r.score,r.max)}</div>`).join("")+(lv.length?objectionBoxes(existing?.objections,ro):"")||'<div class="fine">No items for this type yet. The administrator can add them with “Edit assessment items”.</div>';};
       const out=await openDialog(`<div class="doctor-form as-form" style="min-width:0"><h2 class="wide" style="margin:0;font-size:17px">${existing?(ro?"Assessment":"Edit assessment"):"New assessment"}</h2>
-        <p class="hint wide" style="margin:0">Score each item up to its maximum. Leave an item empty to skip it. Members never see assessments.</p>
+        <p class="hint wide" style="margin:0">Score each item. Leave an item empty to skip it. Members never see assessments.</p>
         <div><label for="asfMember">Member *</label><select id="asfMember"${ro?" disabled":""}><option value="">Choose a member</option>${members.map(m=>`<option value="${e(m.id)}"${m.id===mid?" selected":""}>${e(m.full_name)}</option>`).join("")}</select></div>
         <div><label for="asfKind">Type *</label><select id="asfKind"${ro?" disabled":""}>${AS_KINDS.map(([k,l])=>`<option value="${k}"${k===kind?" selected":""}>${l}</option>`).join("")}</select></div>
         <div><label for="asfDate">Date of the review *</label><input id="asfDate" type="date" max="${todayISO()}" value="${e(existing?.assessed_on||todayISO())}"${ro?" disabled":""}></div>
@@ -88,7 +88,7 @@
         (dlg,fin)=>{dlg.style.maxWidth="680px";dlg.style.width="94%";const $=q=>dlg.querySelector(q);
           const calc=()=>{let t=0,m=0,n=0;dlg.querySelectorAll("[data-score]").forEach(s=>{if(s.value!==""){t+=Number(s.value);m+=Number(s.dataset.max)||10;n++;}});$("[data-avg]").textContent=n?`${t} / ${m} · ${Math.round(t*100/m)}%`:"—";};
           const dv=()=>dlg.querySelectorAll("[data-dv]").forEach(x=>x.classList.toggle("hidden",$("#asfKind").value!=="double_visit"));dv();
-          calc();dlg.addEventListener("change",ev=>{if(ev.target.matches("[data-score]"))calc();});
+          calc();dlg.addEventListener("click",ev=>{pressLevel(ev)||pressObjection(ev);});dlg.addEventListener("change",ev=>{if(ev.target.matches("[data-score]"))calc();});
           $("#asfKind").addEventListener("change",()=>{kind=$("#asfKind").value;$("[data-rows]").innerHTML=rowsHtml(kind);calc();dv();});
           $("[data-cancel]").addEventListener("click",()=>fin(null));
           $("[data-del]")?.addEventListener("click",async()=>{if(!await askConfirm("Delete this assessment?","It is removed from the member's portfolio. This cannot be undone.","Delete"))return;
@@ -97,26 +97,27 @@
             const member=$("#asfMember").value,date=$("#asfDate").value;if(!member)return bad("Choose a member.");if(!date)return bad("Choose the date of the review.");
             const scores=[...dlg.querySelectorAll(".as-row")].map(r=>({c:r.dataset.c||null,label:r.dataset.label,max:Number(r.dataset.max)||10,score:r.querySelector("[data-score]").value})).filter(s=>s.score!=="");
             if(!scores.length)return bad("Give a score to at least one item.");
-            setButtonBusy(b,true,"Saving…");const r=await supabaseClient.rpc("save_assessment",{p_id:existing?.id||null,p_member:member,p_kind:$("#asfKind").value,p_date:date,p_scores:scores,p_strengths:$("#asfStr").value,p_improvements:$("#asfImp").value,p_comments:$("#asfCom").value,p_doctor:$("#asfKind").value==="double_visit"?$("#asfDoctor").value:null,p_area:$("#asfKind").value==="double_visit"?$("#asfArea").value:null});
+            setButtonBusy(b,true,"Saving…");const r=await supabaseClient.rpc("save_assessment",{p_id:existing?.id||null,p_member:member,p_kind:$("#asfKind").value,p_date:date,p_scores:scores,p_strengths:$("#asfStr").value,p_improvements:$("#asfImp").value,p_comments:$("#asfCom").value,p_doctor:$("#asfKind").value==="double_visit"?$("#asfDoctor").value:null,p_area:$("#asfKind").value==="double_visit"?$("#asfArea").value:null,p_objections:$("#asfKind").value==="double_visit"?pickedObjections(dlg):null});
             if(r.error){bad(r.error.message);setButtonBusy(b,false);return;}fin("saved");});});
       if(out){toast(out==="deleted"?"Assessment deleted.":"Assessment saved.");await loadAssess(true);}
     }
     async function editCriteria(){
       if(!isAdminRole())return;if(!as.loaded)await loadAssess();const e=escapeHtml;let kind=byId("asKind").value||"double_visit";
-      const mx=v=>`<input type="number" data-max min="1" max="100" value="${Number(v)||10}" aria-label="Maximum points" class="as-crit-max">`;const list=k=>as.crit.filter(c=>c.kind===k).map(c=>`<div class="as-crit"><input data-id="${e(c.id)}" value="${e(c.label)}" maxlength="120" dir="auto" aria-label="Item">${mx(c.max_points)}<button type="button" class="chip-x" data-x aria-label="Remove item">×</button></div>`).join("");
+      const mx=v=>`<input type="number" data-max min="1" max="100" value="${Number(v)||10}" aria-label="Maximum points" class="as-crit-max">`;const lvIn=(sc,sec)=>`<div class="as-crit-lv"><input data-sec value="${e(sec||"")}" maxlength="60" dir="auto" placeholder="Section" aria-label="Section">${[0,1,2,3].map(i=>`<input data-w value="${e((sc||["Excellent","Good","Needs work","Weak"])[i]||"")}" maxlength="40" dir="auto" placeholder="${["Best level","Second level","Third level","Lowest level"][i]}" aria-label="${["Best level","Second level","Third level","Lowest level"][i]}">`).join("")}</div>`;
+      const list=k=>as.crit.filter(c=>c.kind===k).map(c=>k==="double_visit"?`<div class="as-crit as-crit-dv"><input data-id="${e(c.id)}" value="${e(c.label)}" maxlength="120" dir="auto" aria-label="Item"><button type="button" class="chip-x" data-x aria-label="Remove item">×</button>${lvIn(c.scale,c.section)}</div>`:`<div class="as-crit"><input data-id="${e(c.id)}" value="${e(c.label)}" maxlength="120" dir="auto" aria-label="Item">${mx(c.max_points)}<button type="button" class="chip-x" data-x aria-label="Remove item">×</button></div>`).join("");
       const out=await openDialog(`<div class="doctor-form" style="grid-template-columns:1fr;min-width:0"><h2 style="margin:0;font-size:17px">Edit assessment items</h2>
-        <p class="hint" style="margin:0">Write each item and its maximum points (for example 5 or 10). Changes apply to new assessments; old ones keep their items.</p><div class="fine" data-sum></div>
+        <p class="hint" style="margin:0">Write each item and its maximum points (for example 5 or 10). For a double visit, write the levels from best to lowest; leave a level empty if you do not need it. Changes apply to new assessments; old ones keep their items.</p><div class="fine" data-sum></div>
         <div><label for="crKind">Type</label><select id="crKind">${AS_KINDS.map(([k,l])=>`<option value="${k}"${k===kind?" selected":""}>${l}</option>`).join("")}</select></div>
         <div data-list>${list(kind)}</div><button type="button" class="action-btn secondary" data-add>Add an item</button>
         <p class="hidden" data-err style="margin:0;color:var(--badfg)"></p>
         <div class="admin-actions"><button type="button" class="action-btn" data-ok>Save</button> <button type="button" class="action-btn secondary" data-cancel>Close</button></div></div>`,
         (dlg,fin)=>{const $=q=>dlg.querySelector(q);
           $("#crKind").addEventListener("change",()=>{kind=$("#crKind").value;$("[data-list]").innerHTML=list(kind);setTimeout(()=>dlg.dispatchEvent(new Event("input")));});
-          const sum=()=>{const t=[...dlg.querySelectorAll(".as-crit input[data-max]")].reduce((a,i)=>a+(Number(i.value)||0),0);$("[data-sum]").textContent=`Total: ${t} points`;};sum();dlg.addEventListener("input",sum);dlg.addEventListener("click",()=>setTimeout(sum));
-          $("[data-add]").addEventListener("click",()=>{$("[data-list]").insertAdjacentHTML("beforeend",`<div class="as-crit"><input data-id="" maxlength="120" dir="auto" aria-label="Item">${mx(10)}<button type="button" class="chip-x" data-x aria-label="Remove item">×</button></div>`);$("[data-list]").lastElementChild.querySelector("input").focus();});
+          const sum=()=>{const t=[...dlg.querySelectorAll(".as-crit input[data-max]")].reduce((a,i)=>a+(Number(i.value)||0),0);$("[data-sum]").textContent=kind==="double_visit"?"":`Total: ${t} points`;};sum();dlg.addEventListener("input",sum);dlg.addEventListener("click",()=>setTimeout(sum));
+          $("[data-add]").addEventListener("click",()=>{$("[data-list]").insertAdjacentHTML("beforeend",kind==="double_visit"?`<div class="as-crit as-crit-dv"><input data-id="" maxlength="120" dir="auto" aria-label="Item"><button type="button" class="chip-x" data-x aria-label="Remove item">×</button>${lvIn(null,"")}</div>`:`<div class="as-crit"><input data-id="" maxlength="120" dir="auto" aria-label="Item">${mx(10)}<button type="button" class="chip-x" data-x aria-label="Remove item">×</button></div>`);$("[data-list]").lastElementChild.querySelector("input").focus();});
           $("[data-list]").addEventListener("click",ev=>{const x=ev.target.closest("[data-x]");if(x)x.closest(".as-crit").remove();});
           $("[data-cancel]").addEventListener("click",()=>fin(null));
-          $("[data-ok]").addEventListener("click",async()=>{const b=$("[data-ok]");const items=[...dlg.querySelectorAll(".as-crit")].map(r=>{const i=r.querySelector("input[data-id]");return {id:i.dataset.id||null,label:i.value.trim(),max:Number(r.querySelector("[data-max]").value)||10};}).filter(i=>i.label);
+          $("[data-ok]").addEventListener("click",async()=>{const b=$("[data-ok]");const items=[...dlg.querySelectorAll(".as-crit")].map(r=>{const i=r.querySelector("input[data-id]");return {id:i.dataset.id||null,label:i.value.trim(),max:Number(r.querySelector("[data-max]")?.value)||10,...(kind==="double_visit"?{section:r.querySelector("[data-sec]").value.trim(),scale:[...r.querySelectorAll("[data-w]")].map(w=>w.value.trim())}:{})};}).filter(i=>i.label);
             if(!items.length){const er=$("[data-err]");er.textContent="Keep at least one item.";er.classList.remove("hidden");return;}
             setButtonBusy(b,true,"Saving…");const r=await supabaseClient.rpc("admin_save_criteria",{p_kind:kind,p_items:items});setButtonBusy(b,false);
             if(r.error){const er=$("[data-err]");er.textContent=r.error.message;er.classList.remove("hidden");return;}
@@ -125,8 +126,8 @@
     }
     async function asExcel(){
       const rows=asFiltered();if(!rows.length){toast("Nothing to export.","error");return;}const X=await needXLSX();const wb=X.utils.book_new();
-      const a=[["Date","Member","Team","Type","Doctor visited","Area","By","Points","Out of","Score %","Items scored","Strengths","To improve","Comments"].map(T),...rows.map(r=>[r.assessed_on,memberNameOf(r.member_id),teamNameOf(r.member_id),T(asKindLbl(r.kind)),r.doctor_name||"",r.area||"",as.names[r.assessor_id]||"",r.total_points??"",r.max_points??"",Math.round(Number(r.avg_score)*10),Number(r.items_scored),r.strengths||"",r.improvements||"",r.comments||""])];
-      const s=[["Date","Member","Type","Item","Points","Out of"].map(T)];rows.forEach(r=>(r.scores||[]).forEach(x=>s.push([r.assessed_on,memberNameOf(r.member_id),T(asKindLbl(r.kind)),T(x.label),Number(x.score),Number(x.max)||10])));
+      const a=[["Date","Member","Team","Type","Doctor visited","Pharmacies","Area","By","Points","Out of","Score %","Items scored","Strengths","To improve","Comments"].map(T),...rows.map(r=>[r.assessed_on,memberNameOf(r.member_id),teamNameOf(r.member_id),T(asKindLbl(r.kind)),(r.visited?.doctors||[]).map(d=>d.name).join(", ")||r.doctor_name||"",(r.visited?.pharmacies||[]).join(", "),r.area||"",asWho(r),r.total_points??"",r.max_points??"",Math.round(Number(r.avg_score)*10),Number(r.items_scored),r.strengths||"",r.improvements||"",r.comments||""])];
+      const s=[["Date","Member","Type","Item","Level","Points","Out of"].map(T)];rows.forEach(r=>(r.scores||[]).forEach(x=>s.push([r.assessed_on,memberNameOf(r.member_id),T(asKindLbl(r.kind)),T(x.label),x.word?T(x.word):"",Number(x.score),Number(x.max)||10])));
       X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet(a),T("Assessments").slice(0,31));X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet(s),T("Scores").slice(0,31));
       X.writeFile(wb,`Assessments ${todayISO()}.xlsx`);
     }
@@ -333,7 +334,7 @@
         <div class="admin-actions"><button type="button" class="action-btn secondary" data-cancel>Close</button></div></div>`,(dlg,fin)=>{dlg.querySelector("[data-cancel]").addEventListener("click",()=>fin(null));});
     }
     byId("assessCard").addEventListener("click",e=>{const n=e.target.closest("[data-as-new]");if(n){openAssessment(null).catch(err=>toast(err.message,"error"));return;}
-      const o=e.target.closest("[data-as-open]");if(o){const r=as.rows.find(x=>x.id===o.dataset.asOpen);if(r)openAssessment(r).catch(err=>toast(err.message,"error"));}});
+      const o=e.target.closest("[data-as-open]");if(o){const r=as.rows.find(x=>x.id===o.dataset.asOpen);if(r)openAssessmentRow(r).catch(err=>toast(err.message,"error"));}});
     byId("asCritBtn").addEventListener("click",()=>editCriteria().catch(err=>toast(err.message,"error")));
     byId("asExcelBtn").addEventListener("click",()=>asExcel().catch(err=>toast(err.message,"error")));
     byId("asTeam").addEventListener("change",()=>{fillAsMembers();as.page=0;renderAssess();});

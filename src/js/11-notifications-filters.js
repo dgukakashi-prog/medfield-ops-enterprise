@@ -28,7 +28,7 @@
       return stage8Data;
     }
     const NOTIF_PAGE=15,NOTIF_CATS={
-      reports:["daily_report_submitted","daily_report_alert","daily_report_late","daily_report_late_decision","daily_report_review","report_reminder","missing_reports","field_status"],
+      reports:["daily_report_submitted","daily_report_alert","daily_report_late","daily_report_late_decision","daily_report_review","report_reminder","missing_reports","field_status","double_report_submitted","double_report_reminder"],
       requests:["day_off_request","day_off_decision","day_off_cancelled","day_off_note","late_entry_request","late_entry_decision","day_exception_request","day_exception_decision","pending_reminder","rq_question_day_off","rq_reply_day_off","rq_question_late_entry","rq_reply_late_entry","rq_question_late_report","rq_reply_late_report","rq_question_exception","rq_reply_exception","rq_question_doctor_edit","rq_reply_doctor_edit","rq_question_registration","rq_reply_registration"],
       tasks:["task_assigned","task_done","task_cancelled"],
       gifts:["gift_request","gift_decision","gift_for_admin","gift_cancelled","rq_question_gift","rq_reply_gift"],
@@ -82,6 +82,9 @@
             const route={gift:toReviewer?"gift_request":"gift_decision",day_off:"day_off_request",late_entry:"late_entry_request",late_report:"daily_report_late",exception:"day_exception_request",doctor_edit:"doctor_edit_request",registration:"member_registration_request"}[k];
             if(route)await openNotificationItem({...item,event_type:route});await rqOpenThread(k,item.related_record_id);return;}
           if(/^daily_report/.test(et)&&item?.related_record_id){await openReportViewer(item.related_record_id);return;}
+          if(et==='double_report_submitted'&&item?.related_record_id){await openAssessmentById(item.related_record_id);return;}
+          if(et==='double_report_reminder'&&item?.related_record_id){goPage('visits',['visits','attend']);await openDoubleReport(item.related_record_id);return;}
+          if(et==='day_exception_decision')subState.visits='attend';
           if(et==='missing_reports'){subState.coaching='reporting';document.querySelector('[data-page="coaching"]')?.click();return;}if(/^product_/.test(et))subState.inventory='cards';if(et==='product_distributor_list'&&item?.related_record_id){tp.wantDist=item.related_record_id;tp.rows=null;document.querySelector('[data-page="inventory"]').click();return;}if(et==='announcement'){subState.notifications='ann';showSub('notifications');loadAnnouncements().catch(()=>null);return;}if(et==='doctor_birthday'){if(canPersonal()&&item?.related_record_id){const nm=(doctorData.doctors||[]).find(d=>d.id===item.related_record_id)?.full_name||'';subState.doctors='birthdays';document.querySelector('[data-page="doctors"]').click();openDoctorPersonal(item.related_record_id,nm);return;}subState.doctors='browse';}
           const destination=/^(security_alert|app_error)$/.test(et)?'audit':et==='backup_missing'?'overview':/^plan_(reminder|changed)$/.test(et)?'plan':/^(plan_missing|staff_note)$/.test(et)?'overview':/^product_/.test(et)?'inventory':/^task_/.test(et)?'tasks':/^gift_/.test(et)?'gifts':/^(meeting_changed|supervisor_permission)/.test(et)?'schedule':/^(locations_changed|doctor_)/.test(et)?'doctors':/^member_registration/.test(et)?'approvals':et==='account_activated'||et==='national_holiday'?'overview':et==='hr_reminder'?'teams':/day_off|pending_reminder/.test(et)||(currentProfile?.role!=='member'&&/^(late_entry|day_exception)_request$/.test(et))?'dayoff':'visits';
           if(destination==='teams')subState.teams='hr';if(destination==='dayoff')subState.dayoff='requests';
